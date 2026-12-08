@@ -49,7 +49,7 @@ export function Home() {
 
   return (
     <div className="screen">
-      <div style={{ height: 'calc(env(safe-area-inset-top) + 24px)' }} />
+      <div className="top-pad" />
       <h1 className="big-title">Главная</h1>
       <div className="body">
         {s.remindDays.includes((new Date().getDay() + 6) % 7) && !sets.some((x) => x.date === today()) && (

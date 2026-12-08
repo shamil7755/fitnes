@@ -26,7 +26,7 @@ export function MoreMenu() {
   const nav = useNav();
   return (
     <div className="screen">
-      <div style={{ height: 'calc(env(safe-area-inset-top) + 24px)' }} />
+      <div className="top-pad" />
       <h1 className="big-title">Ещё</h1>
       <div className="body">
         <div className="card flush list">

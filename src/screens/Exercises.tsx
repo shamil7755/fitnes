@@ -22,7 +22,7 @@ export function Groups() {
   });
   return (
     <div className="screen">
-      <div style={{ height: 'calc(env(safe-area-inset-top) + 24px)' }} />
+      <div className="top-pad" />
       <div className="row-between" style={{ paddingRight: 8 }}>
         <h1 className="big-title">Упражнения</h1>
         <button className="icon-btn" aria-label="Своё упражнение" onClick={() => nav.push({ s: 'exerciseEdit' })}>

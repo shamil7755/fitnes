@@ -38,7 +38,7 @@ img, svg { -webkit-user-drag: none; }
 @media (display-mode: standalone), (display-mode: fullscreen) {
   html { height: 100vh; height: min(100lvh, calc(100% + env(safe-area-inset-top))); }
   .top-edge { display: block; position: fixed; top: 0; left: 0; right: 0; z-index: 40; height: env(safe-area-inset-top);
-    background: var(--bg); border-bottom: 1px solid var(--line); pointer-events: none; }
+    background: var(--bg); border-bottom: min(1px, env(safe-area-inset-top)) solid var(--line); pointer-events: none; }
 }
 body { background: var(--bg); color: var(--text); font: 15px/1.4 var(--body); overscroll-behavior: none; }
 button, input, select, textarea { font: inherit; color: inherit; }
@@ -63,6 +63,10 @@ button { cursor: pointer; }
 .bar .side { display: flex; gap: 4px; }
 .bar .side.right { justify-content: flex-end; }
 .big-title { font: 700 26px/1.15 var(--display); margin: 4px 16px 14px; }
+/* Экраны без шапки (Главная, Упражнения, Ещё): закреплённая непрозрачная полоса у верхнего края.
+   Содержимое уходит под неё с чёткой кромкой. iOS 26 размывает верх страницы, только если у края нет
+   закреплённого непрозрачного элемента шириной с экран и выше 10 px — у остальных экранов это шапка .bar. */
+.top-pad { position: sticky; top: 0; z-index: 5; height: calc(env(safe-area-inset-top) + 24px); background: var(--bg); }
 
 .link { background: none; border: 0; color: var(--accent); padding: 10px 4px; min-height: 44px; font-weight: 600; display: inline-flex; align-items: center; gap: 2px; }
 .icon-btn { background: none; border: 0; width: 44px; height: 44px; display: grid; place-items: center; color: var(--accent); border-radius: 12px; }
