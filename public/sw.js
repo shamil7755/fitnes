@@ -1,5 +1,5 @@
 // Работа без интернета: страница — из сети, при ошибке из кэша; остальные файлы — из кэша.
-const CACHE = 'fitnes-v8';
+const CACHE = 'fitnes-v9';
 const CORE = ['./', './index.html', './manifest.webmanifest', './favicon.svg', './icons/icon-192.png'];
 
 self.addEventListener('install', (e) => {

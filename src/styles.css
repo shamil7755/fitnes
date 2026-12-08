@@ -29,7 +29,9 @@ html, body, #root { height: 100%; margin: 0; }
 * { -webkit-tap-highlight-color: transparent; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
 input, textarea, [contenteditable] { -webkit-user-select: text; user-select: text; -webkit-touch-callout: default; }
 img, svg { -webkit-user-drag: none; }
-/* Жёсткая граница под строкой состояния: непрозрачная полоса, iOS 26 не размывает под ней содержимое. */
+/* Линия на верхней границе приложения. У значков, добавленных до версии 0.8, страница лежит под строкой
+   состояния: там это ещё и непрозрачная полоса, которая прячет уезжающее вверх содержимое. Системное
+   размытие iOS 26 она не убирает — его рисует сама система поверх страницы. */
 .top-edge { display: none; }
 /* Приложение с экрана «Домой»: iOS делает окно короче экрана на высоту строки состояния, и снизу
    остаётся пустая полоса (WebKit 301108). Корень высотой во весь экран заставляет систему растянуть окно. */

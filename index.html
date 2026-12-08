@@ -11,9 +11,22 @@
     <link rel="apple-touch-icon" href="icons/apple-180.png" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="mobile-web-app-capable" content="yes" />
-    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <!-- Режима black-translucent здесь нет намеренно: со страницей под строкой состояния iOS 26 размывает
+         верх экрана, и убрать это со страницы нельзя. Без него строка состояния — отдельная полоса цвета
+         страницы, приложение начинается под ней. iPhone запоминает режим при добавлении значка. -->
     <meta name="apple-mobile-web-app-title" content="Дневник" />
     <title>Дневник тренировок</title>
+    <script>
+      // До первой отрисовки: тема и цвет строки состояния из прошлого запуска, чтобы iPhone сразу взял нужный цвет.
+      try {
+        var boot = JSON.parse(localStorage.getItem('fitnes.boot') || 'null');
+        if (boot && boot.theme && /^#[0-9a-f]{6}$/i.test(boot.bg)) {
+          document.documentElement.dataset.theme = boot.theme;
+          document.querySelector('meta[name="theme-color"]').setAttribute('content', boot.bg);
+          document.querySelector('meta[name="color-scheme"]').setAttribute('content', boot.light ? 'light' : 'dark');
+        }
+      } catch (e) {}
+    </script>
   </head>
   <body>
     <div id="root"></div>

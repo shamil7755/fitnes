@@ -464,6 +464,7 @@ function VersionInfo() {
       {sc && (
         <div className="faint" style={{ fontSize: 11, lineHeight: 1.5 }}>
           Экран {sc.screen}, окно {sc.window}, страница {sc.page}, слой {sc.fixed}; отступы сверху {sc.top}, снизу {sc.bottom}; {sc.standalone ? 'с экрана «Домой»' : 'в браузере'}
+          {sc.standalone ? (sc.top > 0 ? '; страница под строкой состояния (старый значок)' : '; строка состояния отдельно') : ''}
         </div>
       )}
     </section>
