@@ -1,0 +1,217 @@
+import { useState } from 'react';
+import { useLiveQuery } from 'dexie-react-hooks';
+import { db, type Day, type DayItem, type Program } from '../data/db';
+import { iconMuscles } from '../data/catalog';
+import { BodyMap } from '../body/BodyMap';
+import { Bar, Icon, useNav } from '../nav';
+
+function AddRow({ placeholder, onAdd }: { placeholder: string; onAdd: (v: string) => void }) {
+  const [v, setV] = useState('');
+  const go = () => {
+    if (v.trim()) onAdd(v.trim());
+    setV('');
+  };
+  return (
+    <div style={{ display: 'flex', gap: 8 }}>
+      <input className="input" placeholder={placeholder} value={v} onChange={(e) => setV(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && go()} />
+      <button className="btn" onClick={go} disabled={!v.trim()} aria-label="Добавить" style={{ width: 52, padding: 0, flex: 'none' }}>
+        <Icon name="plus" />
+      </button>
+    </div>
+  );
+}
+
+function EditToggle({ on, set }: { on: boolean; set: (v: boolean) => void }) {
+  return <button className="link" onClick={() => set(!on)}>{on ? 'Готово' : 'Изменить'}</button>;
+}
+
+function DelBtn({ label, onClick }: { label: string; onClick: () => void }) {
+  return (
+    <button className="icon-btn" style={{ color: 'var(--danger)' }} aria-label={label} onClick={onClick}>
+      <Icon name="trash" size={20} />
+    </button>
+  );
+}
+
+export function Programs() {
+  const nav = useNav();
+  const [edit, setEdit] = useState(false);
+  const list = useLiveQuery(() => db.programs.orderBy('order').toArray());
+  const remove = async (p: Program) => {
+    const days = await db.days.where('programId').equals(p.id).toArray();
+    await db.dayItems.where('dayId').anyOf(days.map((d) => d.id)).delete();
+    await db.days.where('programId').equals(p.id).delete();
+    await db.programs.delete(p.id);
+  };
+  return (
+    <div className="screen">
+      <Bar title="Тренировки" right={<EditToggle on={edit} set={setEdit} />} />
+      <div className="body">
+        {list && list.length > 0 && (
+          <div className="card flush list">
+            {list.map((p) => (
+              <div className="item" key={p.id} style={{ padding: 0 }}>
+                <button className="item" style={{ borderTop: 0 }} onClick={() => nav.push({ s: 'program', id: p.id })}>
+                  <span className="grow">{p.name}</span>
+                  {!edit && <span className="chev"><Icon name="chev" size={18} /></span>}
+                </button>
+                {edit && <DelBtn label={`Удалить программу ${p.name}`} onClick={() => remove(p)} />}
+              </div>
+            ))}
+          </div>
+        )}
+        {list?.length === 0 && <div className="empty">Программ пока нет. Добавьте первую — например, «Верх / низ».</div>}
+        <AddRow placeholder="Новая программа" onAdd={(name) => db.programs.add({ name, order: Date.now() } as Program)} />
+      </div>
+    </div>
+  );
+}
+
+export function ProgramDays({ id }: { id: number }) {
+  const nav = useNav();
+  const [edit, setEdit] = useState(false);
+  const program = useLiveQuery(() => db.programs.get(id), [id]);
+  const days = useLiveQuery(() => db.days.where('programId').equals(id).sortBy('order'), [id]);
+  return (
+    <div className="screen">
+      <Bar title={program?.name} backLabel="Тренировки" right={<EditToggle on={edit} set={setEdit} />} />
+      <div className="body">
+        {edit && program && (
+          <label className="field">
+            <span>Название программы</span>
+            <input className="input" defaultValue={program.name} onBlur={(e) => e.target.value.trim() && db.programs.update(id, { name: e.target.value.trim() })} />
+          </label>
+        )}
+        {days && days.length > 0 && (
+          <div className="card flush list">
+            {days.map((d) => (
+              <div className="item" key={d.id} style={{ padding: 0 }}>
+                <button className="item" style={{ borderTop: 0 }} onClick={() => nav.push({ s: 'day', id: d.id })}>
+                  <span className="grow">{d.name}</span>
+                  {!edit && <span className="chev"><Icon name="chev" size={18} /></span>}
+                </button>
+                {edit && (
+                  <DelBtn
+                    label={`Удалить ${d.name}`}
+                    onClick={async () => (await db.dayItems.where('dayId').equals(d.id).delete(), await db.days.delete(d.id))}
+                  />
+                )}
+              </div>
+            ))}
+          </div>
+        )}
+        {days?.length === 0 && <div className="empty">Добавьте дни тренировок: «Понедельник», «День А» или «Ноги».</div>}
+        <AddRow placeholder="Новый день" onAdd={(name) => db.days.add({ programId: id, name, note: '', order: Date.now() } as Day)} />
+      </div>
+    </div>
+  );
+}
+
+export function DayPlan({ id }: { id: number }) {
+  const nav = useNav();
+  const [edit, setEdit] = useState(false);
+  const day = useLiveQuery(() => db.days.get(id), [id]);
+  const items = useLiveQuery(async () => {
+    const list = await db.dayItems.where('dayId').equals(id).sortBy('order');
+    const exs = await db.exercises.bulkGet(list.map((i) => i.exerciseId));
+    return list.map((it, i) => ({ it, ex: exs[i] }));
+  }, [id]);
+  const move = async (idx: number, dir: -1 | 1) => {
+    if (!items) return;
+    const a = items[idx]?.it;
+    const b = items[idx + dir]?.it;
+    if (!a || !b) return;
+    await db.dayItems.update(a.id, { order: b.order });
+    await db.dayItems.update(b.id, { order: a.order });
+  };
+  return (
+    <div className="screen">
+      <Bar title={day?.name} right={<EditToggle on={edit} set={setEdit} />} />
+      <div className="body">
+        {edit && day ? (
+          <>
+            <label className="field">
+              <span>Название дня</span>
+              <input className="input" defaultValue={day.name} onBlur={(e) => e.target.value.trim() && db.days.update(id, { name: e.target.value.trim() })} />
+            </label>
+            <label className="field">
+              <span>Подсказка к дню</span>
+              <textarea className="input" rows={2} defaultValue={day.note} onBlur={(e) => db.days.update(id, { note: e.target.value.trim() })} />
+            </label>
+          </>
+        ) : (
+          day?.note && <div className="muted" style={{ fontSize: 14 }}>{day.note}</div>
+        )}
+        {items && items.length > 0 && (
+          <div className="card flush list">
+            {items.map(({ it, ex }, idx) => (
+              <div className="item" key={it.id} style={{ padding: edit ? '8px 8px 8px 16px' : 0 }}>
+                {edit ? (
+                  <>
+                    <div className="grow">
+                      <div>{ex?.name}</div>
+                      <input className="input" style={{ marginTop: 6 }} defaultValue={it.plan} aria-label="План" onBlur={(e) => db.dayItems.update(it.id, { plan: e.target.value.trim() })} />
+                    </div>
+                    <div style={{ display: 'flex', flexDirection: 'column' }}>
+                      <button className="icon-btn" aria-label="Выше" onClick={() => move(idx, -1)} disabled={idx === 0} style={{ transform: 'rotate(90deg)' }}><Icon name="back" size={18} /></button>
+                      <button className="icon-btn" aria-label="Ниже" onClick={() => move(idx, 1)} disabled={idx === items.length - 1} style={{ transform: 'rotate(-90deg)' }}><Icon name="back" size={18} /></button>
+                    </div>
+                    <DelBtn label={`Убрать ${ex?.name}`} onClick={() => db.dayItems.delete(it.id)} />
+                  </>
+                ) : (
+                  <button className="item" style={{ borderTop: 0 }} onClick={() => ex && nav.push({ s: 'exercise', id: ex.id })}>
+                    <BodyMap muscles={iconMuscles(ex?.groups ?? [])} size={48} side="auto" />
+                    <span className="grow">
+                      {ex?.name ?? 'Упражнение удалено'}
+                      <div className="sub">{it.plan}</div>
+                    </span>
+                    <span className="chev"><Icon name="chev" size={18} /></span>
+                  </button>
+                )}
+              </div>
+            ))}
+          </div>
+        )}
+        {items?.length === 0 && <div className="empty">В этом дне пока нет упражнений.</div>}
+        <button className="btn ghost" onClick={() => nav.push({ s: 'pick', dayId: id })}>
+          <Icon name="plus" size={20} /> Добавить упражнение
+        </button>
+      </div>
+    </div>
+  );
+}
+
+export function PickExercise({ dayId }: { dayId: number }) {
+  const nav = useNav();
+  const [q, setQ] = useState('');
+  const list = useLiveQuery(() => db.exercises.orderBy('name').toArray());
+  const words = q.toLowerCase().split(/\s+/).filter(Boolean);
+  const matched = (list ?? []).filter((e) => words.every((w) => `${e.name} ${e.equipment}`.toLowerCase().includes(w)));
+  const shown = matched.slice(0, 60);
+  const pick = async (exerciseId: number) => {
+    await db.dayItems.add({ dayId, exerciseId, plan: '3 подхода по 10–12 повторений', order: Date.now() } as DayItem);
+    nav.back();
+  };
+  return (
+    <div className="screen">
+      <Bar title="Выберите упражнение" />
+      <div className="body">
+        <input className="input" type="search" placeholder="Поиск: название или снаряд" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Поиск упражнения" />
+        <div className="card flush list">
+          {shown.map((e) => (
+            <button className="item" key={e.id} onClick={() => pick(e.id)}>
+              <BodyMap muscles={iconMuscles(e.groups)} size={48} side="auto" />
+              <span className="grow">{e.name}</span>
+              <Icon name="plus" size={20} />
+            </button>
+          ))}
+        </div>
+        {matched.length > shown.length && (
+          <div className="faint" style={{ textAlign: 'center', fontSize: 13 }}>
+            Показаны первые {shown.length} из {matched.length}. Уточните поиск.
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}

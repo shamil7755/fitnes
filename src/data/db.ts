@@ -1,0 +1,169 @@
+import Dexie, { type EntityTable } from 'dexie';
+import { SEED_EXERCISES } from './catalog';
+
+export interface Exercise {
+  id: number;
+  name: string;
+  groups: string[];
+  equipment: string;
+  howTo: string;
+  custom: boolean;
+  /** Номер в каталоге; у своих и стартовых упражнений нет. */
+  catalogId?: number;
+  /** Язык описания техники, если не русский. */
+  howLang?: 'en';
+}
+
+export interface WorkSet {
+  id: number;
+  exerciseId: number;
+  date: string;
+  reps: number;
+  weight: number;
+  comment: string;
+  createdAt: number;
+}
+
+export interface Program {
+  id: number;
+  name: string;
+  order: number;
+}
+
+export interface Day {
+  id: number;
+  programId: number;
+  name: string;
+  note: string;
+  order: number;
+}
+
+export interface DayItem {
+  id: number;
+  dayId: number;
+  exerciseId: number;
+  plan: string;
+  order: number;
+}
+
+export interface Measure {
+  id: number;
+  kind: string;
+  date: string;
+  value: number;
+}
+
+export interface Photo {
+  id: number;
+  date: string;
+  /** Сжатое фото JPEG. */
+  blob: Blob;
+  note: string;
+}
+
+export const db = new Dexie('fitnes') as Dexie & {
+  exercises: EntityTable<Exercise, 'id'>;
+  sets: EntityTable<WorkSet, 'id'>;
+  programs: EntityTable<Program, 'id'>;
+  days: EntityTable<Day, 'id'>;
+  dayItems: EntityTable<DayItem, 'id'>;
+  measures: EntityTable<Measure, 'id'>;
+  photos: EntityTable<Photo, 'id'>;
+};
+
+db.version(1).stores({
+  exercises: '++id, name',
+  sets: '++id, exerciseId, date',
+  programs: '++id, order',
+  days: '++id, programId',
+  dayItems: '++id, dayId',
+  measures: '++id, kind, date',
+});
+
+db.version(2).stores({ exercises: '++id, name, catalogId' });
+db.version(3).stores({ photos: '++id, date' });
+
+/** Версия каталога: при смене обновляем названия и технику по catalogId, добавляем новые упражнения. */
+const CATALOG_VERSION = 2;
+const CATALOG_KEY = 'fitnes.catalog';
+
+type Row = [number, string, string[], string, string, number];
+
+/** Каталог (~2700 упражнений) — догружается один раз и обновляется при новой версии. */
+export async function ensureCatalog() {
+  const have = Number(localStorage.getItem(CATALOG_KEY) ?? 0);
+  const count = await db.exercises.where('catalogId').between(0, 90000, true, false).count();
+  if (count > 0 && have >= CATALOG_VERSION) return;
+  const rows = (await import('./exercises.json')).default as unknown as Row[];
+  const toEx = ([catalogId, name, groups, equipment, howTo]: Row) => ({ name, groups, equipment, howTo, custom: false, catalogId }) as Exercise;
+  if (count === 0) {
+    await db.exercises.bulkAdd(rows.map(toEx));
+  } else {
+    const byId = new Map(rows.map((r) => [r[0], r]));
+    await db.transaction('rw', db.exercises, async () => {
+      const known = new Set<number>();
+      await db.exercises.where('catalogId').aboveOrEqual(0).modify((e) => {
+        known.add(e.catalogId!);
+        const r = byId.get(e.catalogId!);
+        if (!r) return;
+        e.name = r[1];
+        e.groups = r[2];
+        e.equipment = r[3];
+        e.howTo = r[4];
+        delete e.howLang;
+      });
+      await db.exercises.bulkAdd(rows.filter((r) => !known.has(r[0])).map(toEx));
+    });
+  }
+  localStorage.setItem(CATALOG_KEY, String(CATALOG_VERSION));
+}
+
+/** Йога, пилатес и упражнения для девушек — номера каталога с 90000. */
+export async function ensureExtra() {
+  if ((await db.exercises.where('catalogId').between(90000, 100000).count()) > 0) return;
+  const { EXTRA } = await import('./extra');
+  await db.exercises.bulkAdd(EXTRA.map(([name, groups, equipment, howTo], i) => ({ name, groups, equipment, howTo, custom: false, catalogId: 90000 + i }) as Exercise));
+}
+
+db.on('populate', async (tx) => {
+  const ids = (await tx.table('exercises').bulkAdd(
+    SEED_EXERCISES.map(({ slug: _s, ...e }) => ({ ...e, custom: false })),
+    { allKeys: true },
+  )) as number[];
+  const programId = (await tx.table('programs').add({ name: 'Всё тело: начало', order: 0 })) as number;
+  const dayA = (await tx.table('days').add({ programId, name: 'День А', note: 'Разминка 5–10 минут перед первым упражнением.', order: 0 })) as number;
+  const dayB = (await tx.table('days').add({ programId, name: 'День Б', note: 'Отдых между подходами 1,5–2 минуты.', order: 1 })) as number;
+  const plan = '3 подхода по 8–12 повторений';
+  await tx.table('dayItems').bulkAdd([
+    { dayId: dayA, exerciseId: ids[1], plan, order: 0 },
+    { dayId: dayA, exerciseId: ids[0], plan, order: 1 },
+    { dayId: dayA, exerciseId: ids[3], plan: '3 подхода до отказа', order: 2 },
+    { dayId: dayB, exerciseId: ids[2], plan: '3 подхода по 5–8 повторений', order: 0 },
+    { dayId: dayB, exerciseId: ids[4], plan, order: 1 },
+  ]);
+});
+
+export async function exportAll() {
+  const [exercises, sets, programs, days, dayItems, measures] = await Promise.all([
+    db.exercises.toArray(),
+    db.sets.toArray(),
+    db.programs.toArray(),
+    db.days.toArray(),
+    db.dayItems.toArray(),
+    db.measures.toArray(),
+  ]);
+  return { app: 'fitnes', version: 1, exportedAt: new Date().toISOString(), exercises, sets, programs, days, dayItems, measures };
+}
+
+export async function importAll(data: Awaited<ReturnType<typeof exportAll>>) {
+  if (data?.app !== 'fitnes') throw new Error('Это не резервная копия дневника.');
+  await db.transaction('rw', [db.exercises, db.sets, db.programs, db.days, db.dayItems, db.measures], async () => {
+    await Promise.all([db.exercises.clear(), db.sets.clear(), db.programs.clear(), db.days.clear(), db.dayItems.clear(), db.measures.clear()]);
+    await db.exercises.bulkAdd(data.exercises);
+    await db.sets.bulkAdd(data.sets);
+    await db.programs.bulkAdd(data.programs);
+    await db.days.bulkAdd(data.days);
+    await db.dayItems.bulkAdd(data.dayItems);
+    await db.measures.bulkAdd(data.measures);
+  });
+}
