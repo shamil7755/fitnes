@@ -9,6 +9,7 @@ import { SplitWheel, Wheel, range } from '../components/Wheel';
 import { click, signal } from '../sound';
 import { toast } from '../toast';
 import { timer } from '../data/timer';
+import { POPULAR } from '../data/popular';
 
 const REPS = range(1, 100, 1);
 import { fmt, fromMass, massLabel, setSettings, toMass, useSettings } from '../data/settings';
@@ -65,33 +66,49 @@ export function GroupList({ id }: { id: string }) {
   const matches = (all ?? []).filter((e) => words.every((w) => `${e.name} ${e.equipment}`.toLowerCase().includes(w)));
   // свои и стартовые → классика из free-exercise-db (номера < 880) → вариации из wger
   const rank = (e: Exercise) => (e.catalogId === undefined ? 0 : e.catalogId < 880 ? 1 : 2) + (id !== 'all' && e.groups[0] !== id ? 10 : 0);
-  const found = [...matches].sort((a, b) => rank(a) - rank(b));
+  // популярные — над чертой, в порядке списка POPULAR
+  const pop = POPULAR[id] ?? [];
+  const popIdx = (e: Exercise) => pop.indexOf(e.catalogId ?? e.name);
+  const top = matches.filter((e) => popIdx(e) >= 0).sort((a, b) => popIdx(a) - popIdx(b));
+  const found = matches.filter((e) => popIdx(e) < 0).sort((a, b) => rank(a) - rank(b));
   const list = found.slice(0, limit);
   const firstHelper = id === 'all' ? -1 : list.findIndex((e) => e.groups[0] !== id);
+  const row = (e: Exercise) => (
+    <button className="item" onClick={() => nav.push({ s: 'exercise', id: e.id })}>
+      <BodyMap muscles={iconMuscles(e.groups)} size={48} side="auto" />
+      <span className="grow">
+        {e.name}
+        <div className="sub">{e.equipment}</div>
+      </span>
+      <span className="chev"><Icon name="chev" size={18} /></span>
+    </button>
+  );
   const title = id === 'all' ? 'Все упражнения' : groupById(id)?.name;
   return (
     <div className="screen">
       <Bar title={title} right={<button className="icon-btn" aria-label="Добавить упражнение" onClick={() => nav.push({ s: 'exerciseEdit', group: id === 'all' ? undefined : id })}><Icon name="plus" /></button>} />
       <div className="body">
         <input className="input" type="search" placeholder="Поиск: название или снаряд" aria-label="Поиск упражнения" value={q} onChange={(e) => (setQ(e.target.value), setLimit(PAGE))} />
-        {all && found.length === 0 && (
+        {all && found.length + top.length === 0 && (
           <div className="card empty">
             {q ? 'Ничего не нашлось. Попробуйте другое слово или добавьте своё упражнение через «+».' : 'В этой группе пока нет упражнений. Нажмите «+», чтобы добавить своё.'}
           </div>
         )}
+        {top.length > 0 && (
+          <>
+            <div className="sect-label">Популярные</div>
+            <div className="card flush list">
+              {top.map((e) => <Fragment key={e.id}>{row(e)}</Fragment>)}
+            </div>
+          </>
+        )}
+        {top.length > 0 && list.length > 0 && <div className="divider"><span>Остальные упражнения</span></div>}
         {list.length > 0 && (
           <div className="card flush list">
             {list.map((e, i) => (
               <Fragment key={e.id}>
               {i === firstHelper && <div className="date-head" style={{ borderTop: i ? '1px solid var(--line)' : 0 }}>Также задействуют: {title?.toLowerCase()}</div>}
-              <button className="item" onClick={() => nav.push({ s: 'exercise', id: e.id })}>
-                <BodyMap muscles={iconMuscles(e.groups)} size={48} side="auto" />
-                <span className="grow">
-                  {e.name}
-                  <div className="sub">{e.equipment}</div>
-                </span>
-                <span className="chev"><Icon name="chev" size={18} /></span>
-              </button>
+              {row(e)}
               </Fragment>
             ))}
           </div>
