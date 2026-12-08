@@ -71,20 +71,19 @@ export function Icon({ name, size = 24 }: { name: string; size?: number }) {
   );
 }
 
-/** Шапка экрана: «Назад» слева, заголовок по центру, действия справа. */
-export function Bar({ title, right, backLabel = 'Назад' }: { title?: string; right?: ReactNode; backLabel?: string }) {
+/** Шапка экрана: стрелка «назад» слева (или свайп слева направо), заголовок по центру, действия справа. */
+export function Bar({ title, right, className }: { title?: string; right?: ReactNode; className?: string }) {
   const nav = useNav();
   return (
-    <header className="bar">
+    <header className={'bar' + (className ? ` ${className}` : '')}>
       <div className="side">
         {nav.canBack && (
-          <button className="link" onClick={nav.back}>
-            <Icon name="back" size={20} />
-            {backLabel}
+          <button className="icon-btn back" aria-label="Назад" onClick={nav.back}>
+            <Icon name="back" size={26} />
           </button>
         )}
       </div>
-      <div className="title">{title}</div>
+      {title ? <h1 className="title">{title}</h1> : <div />}
       <div className="side right">{right}</div>
     </header>
   );

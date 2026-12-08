@@ -3,7 +3,8 @@ import { Toasts } from './toast';
 import { remaining, timer, useTimer } from './data/timer';
 import { show } from './components/Stopwatch';
 import { click } from './sound';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, type RefObject } from 'react';
+import { useSettings } from './data/settings';
 import { Icon, NavContext, type Route, type Tab } from './nav';
 import { Home } from './screens/Home';
 import { ExerciseEdit, ExerciseLog, GroupList, Groups } from './screens/Exercises';
@@ -69,6 +70,10 @@ export function App() {
     [tab, stack.length],
   );
 
+  const appRef = useRef<HTMLDivElement>(null);
+  useSwipeBack(appRef, nav.canBack, nav.back);
+  const s = useSettings();
+
   const pickTab = (t: Tab) => {
     if (t === tab) setStacks((s) => ({ ...s, [t]: [ROOTS[t]] }));
     setTab(t);
@@ -76,11 +81,11 @@ export function App() {
 
   return (
     <NavContext.Provider value={nav}>
-      <div className="app">
+      <div className="app" ref={appRef}>
         <main key={`${tab}-${stack.length}-${JSON.stringify(top)}`} style={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column' }}>
           {render(top)}
         </main>
-        <MiniTimer hidden={top.s === 'exercise' || top.s === 'timer'} />
+        <MiniTimer hidden={top.s === 'timer' || (top.s === 'exercise' && s.exTimer)} />
         <nav className="tabbar" aria-label="Разделы">
           {TABS.map((t) => (
             <button key={t.id} aria-current={tab === t.id ? 'page' : undefined} onClick={() => (click('tick'), pickTab(t.id))}>
@@ -106,4 +111,67 @@ function MiniTimer({ hidden }: { hidden: boolean }) {
       <button className="link" onClick={() => timer.reset()}>Пропустить</button>
     </div>
   );
+}
+
+/** Элементы, на которых горизонтальное движение пальца — не «назад». */
+const NO_SWIPE = '.wheel, input, textarea, select, .tabbar, .mini-timer, .popup-back, [data-noswipe]';
+
+/** Свайп слева направо — назад, как в приложениях iPhone: экран едет за пальцем. */
+function useSwipeBack(ref: RefObject<HTMLDivElement | null>, canBack: boolean, back: () => void) {
+  const latest = useRef({ canBack, back });
+  latest.current = { canBack, back };
+  useEffect(() => {
+    const app = ref.current;
+    if (!app) return;
+    let g: { x: number; y: number; t: number; dir: '' | 'h'; el: HTMLElement } | null = null;
+    let dx = 0;
+    const style = (el: HTMLElement, x: number, anim: boolean) => {
+      el.style.transition = anim ? 'transform .2s ease-out, opacity .2s ease-out' : 'none';
+      el.style.transform = x ? `translateX(${x}px)` : '';
+      el.style.opacity = x ? String(1 - Math.min(x / innerWidth, 1) * 0.6) : '';
+    };
+    const start = (e: TouchEvent) => {
+      g = null;
+      if (!latest.current.canBack || e.touches.length !== 1) return;
+      if ((e.target as Element).closest?.(NO_SWIPE)) return;
+      const el = app.querySelector('main');
+      if (!el) return;
+      g = { x: e.touches[0].clientX, y: e.touches[0].clientY, t: Date.now(), dir: '', el };
+      dx = 0;
+    };
+    const move = (e: TouchEvent) => {
+      if (!g) return;
+      const mx = e.touches[0].clientX - g.x;
+      const my = e.touches[0].clientY - g.y;
+      if (!g.dir) {
+        if (Math.abs(mx) < 10 && Math.abs(my) < 10) return;
+        // Только явное движение вправо; вертикальное — обычная прокрутка.
+        if (!(mx > 0 && mx > Math.abs(my) * 1.5)) return void (g = null);
+        g.dir = 'h';
+      }
+      if (e.cancelable) e.preventDefault();
+      dx = Math.max(0, mx);
+      style(g.el, dx, false);
+    };
+    const end = () => {
+      if (!g?.dir) return void (g = null);
+      const { el, t } = g;
+      g = null;
+      const go = dx > innerWidth * 0.3 || (dx > 40 && dx / (Date.now() - t) > 0.5);
+      if (!go) return style(el, 0, true);
+      if (matchMedia('(prefers-reduced-motion: reduce)').matches) return latest.current.back();
+      style(el, innerWidth, true);
+      setTimeout(() => latest.current.back(), 170);
+    };
+    app.addEventListener('touchstart', start, { passive: true });
+    app.addEventListener('touchmove', move, { passive: false });
+    app.addEventListener('touchend', end);
+    app.addEventListener('touchcancel', end);
+    return () => {
+      app.removeEventListener('touchstart', start);
+      app.removeEventListener('touchmove', move);
+      app.removeEventListener('touchend', end);
+      app.removeEventListener('touchcancel', end);
+    };
+  }, [ref]);
 }

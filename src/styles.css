@@ -23,6 +23,11 @@
 
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
 html, body, #root { height: 100%; margin: 0; }
+/* Приложение с экрана «Домой»: iOS делает окно короче экрана на высоту строки состояния, и снизу
+   остаётся пустая полоса (WebKit 301108). Корень высотой во весь экран заставляет систему растянуть окно. */
+@media (display-mode: standalone), (display-mode: fullscreen) {
+  html { height: 100vh; height: min(100lvh, calc(100% + env(safe-area-inset-top))); }
+}
 body { background: var(--bg); color: var(--text); font: 15px/1.4 var(--body); overscroll-behavior: none; }
 button, input, select, textarea { font: inherit; color: inherit; }
 button { cursor: pointer; }
@@ -36,7 +41,13 @@ button { cursor: pointer; }
   padding: calc(env(safe-area-inset-top) + 10px) 16px 10px;
   display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; min-height: 52px;
 }
-.bar .title { font-weight: 700; font-size: 16px; text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 62vw; }
+.bar .title { margin: 0; font-weight: 700; font-size: 16px; text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 62vw; }
+.bar .back { margin-left: -16px; }
+/* Экран упражнения: длинное название — в две строки между стрелкой и кнопками. */
+.bar.bar-ex { grid-template-columns: auto minmax(0, 1fr) auto; gap: 4px; }
+.bar.bar-ex .title { max-width: none; white-space: normal; font-size: 17px; line-height: 1.25; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+.bar.bar-ex .side:first-child { min-width: 32px; }
+.icon-btn.on { background: var(--dim); }
 .bar .side { display: flex; gap: 4px; }
 .bar .side.right { justify-content: flex-end; }
 .big-title { font: 700 26px/1.15 var(--display); margin: 4px 16px 14px; }
@@ -94,8 +105,8 @@ button { cursor: pointer; }
 
 .tabbar {
   display: flex; justify-content: space-around; background: var(--nav); border-top: 1px solid var(--line);
-  /* Как у панели вкладок iOS: 49 pt панель + полоса под индикатор «Домой», без лишнего запаса. */
-  padding: 4px 6px max(4px, calc(env(safe-area-inset-bottom) - var(--gap-b, 0px)));
+  /* Как у панели вкладок iOS: 49 pt панель + полоса под индикатор «Домой». */
+  padding: 4px 6px max(4px, env(safe-area-inset-bottom));
 }
 .tabbar button { background: none; border: 0; color: var(--faint); width: 64px; min-height: 44px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; font-size: 10px; }
 .tabbar button[aria-current='page'] { color: var(--accent); }
@@ -199,13 +210,12 @@ button { cursor: pointer; }
 .wheel.has-suffix .wheel-row { padding-right: 30px; }
 
 /* Шапка упражнения */
-.ex-head { display: flex; align-items: center; gap: 14px; }
-.ex-title { font: 700 19px/1.25 var(--body); margin: 0 0 4px; }
+.how-figure { display: flex; justify-content: center; margin: 4px 0 2px; }
 
 /* Окно с техникой */
 .popup-back { position: fixed; inset: 0; z-index: 60; background: rgb(0 0 0 / .55); display: grid; place-items: center; padding: 20px; animation: fade .2s ease-out; }
 .popup { position: relative; overflow: hidden; width: 100%; max-width: 480px; max-height: 80vh; overflow-y: auto; background: var(--card); border: 1px solid var(--line); border-radius: 18px; padding: 20px 18px 16px; display: flex; flex-direction: column; gap: 10px; animation: pop .25s cubic-bezier(.2,.9,.3,1.2); }
-.popup-timer { position: absolute; left: 0; top: 0; height: 3px; width: 100%; background: var(--accent); transform-origin: left; animation: shrink 10s linear forwards; }
+.popup-timer { position: absolute; left: 0; top: 0; height: 3px; width: 100%; background: var(--accent); transform-origin: left; animation: shrink 20s linear forwards; }
 @keyframes shrink { to { transform: scaleX(0); } }
 @keyframes fade { from { opacity: 0; } }
 @keyframes pop { from { transform: scale(.94); opacity: 0; } }

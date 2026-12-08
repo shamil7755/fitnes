@@ -59,7 +59,7 @@ export function Measures() {
   const all = useLiveQuery(() => db.measures.orderBy('date').toArray());
   return (
     <div className="screen">
-      <Bar title="Замеры тела" backLabel="Ещё" />
+      <Bar title="Замеры тела" />
       <div className="body">
         <details className="card how">
           <summary>Как мерить правильно</summary>
@@ -127,7 +127,7 @@ export function MeasureDetail({ kind }: { kind: string }) {
   };
   return (
     <div className="screen">
-      <Bar title={meta?.name} backLabel="Замеры" />
+      <Bar title={meta?.name} />
       <div className="body">
         <div className="card">
           <LineChart points={(list ?? []).map((m) => ({ date: m.date, value: u.to(m.value) }))} unit={u.label} />
@@ -199,7 +199,7 @@ export function Progress() {
   const points = [...byDate.entries()].sort(([a], [b]) => a.localeCompare(b)).map(([date, v]) => ({ date, value: toMass(v[metric], s) }));
   return (
     <div className="screen">
-      <Bar title="Графики результатов" backLabel="Ещё" />
+      <Bar title="Графики результатов" />
       <div className="body">
         {used.length === 0 ? (
           <div className="empty">Запишите подходы хотя бы в одном упражнении — здесь появится график.</div>
@@ -228,7 +228,7 @@ export function TimerScreen() {
   const s = useSettings();
   return (
     <div className="screen">
-      <Bar title="Таймер и секундомер" backLabel="Ещё" />
+      <Bar title="Таймер и секундомер" />
       <div className="body">
         <Stopwatch />
         <div className="section-label">Вид таймера</div>
@@ -267,7 +267,7 @@ export function NotifyScreen() {
   const ask = async () => setPerm(await Notification.requestPermission());
   return (
     <div className="screen">
-      <Bar title="Звуки и уведомления" backLabel="Ещё" />
+      <Bar title="Звуки и уведомления" />
       <div className="body">
         <div className="section-label">Предупреждение до конца отдыха</div>
         <div className="card" style={{ display: 'flex', alignItems: 'center', gap: 14 }}>
@@ -354,7 +354,7 @@ export function SettingsScreen() {
   const s = useSettings();
   return (
     <div className="screen">
-      <Bar title="Настройки" backLabel="Ещё" />
+      <Bar title="Настройки" />
       <div className="body">
         <div className="section-label">Единицы измерения</div>
         <div className="card flush list">
@@ -412,7 +412,7 @@ export function BackupScreen() {
   };
   return (
     <div className="screen">
-      <Bar title="Резервная копия" backLabel="Ещё" />
+      <Bar title="Резервная копия" />
       <div className="body">
         <div className="muted" style={{ fontSize: 14 }}>
           Все тренировки, программы и замеры — в одном файле. Восстановление заменяет текущие данные на данные из файла.
@@ -463,9 +463,7 @@ function VersionInfo() {
       )}
       {sc && (
         <div className="faint" style={{ fontSize: 11, lineHeight: 1.5 }}>
-          Экран {sc.screen}, окно {sc.window}, страница {sc.page}; отступы сверху {sc.top}, снизу {sc.bottom}; {sc.standalone ? 'с экрана «Домой»' : 'в браузере'}
-          {sc.stretched ? '; растянуто до окна' : ''}
-          {sc.gapBottom ? `; снизу система оставила ${sc.gapBottom}` : ''}
+          Экран {sc.screen}, окно {sc.window}, страница {sc.page}, слой {sc.fixed}; отступы сверху {sc.top}, снизу {sc.bottom}; {sc.standalone ? 'с экрана «Домой»' : 'в браузере'}
         </div>
       )}
     </section>

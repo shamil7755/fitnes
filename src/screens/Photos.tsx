@@ -87,7 +87,7 @@ export function Photos() {
 
   return (
     <div className="screen">
-      <Bar title="Мои фото" backLabel="Ещё" />
+      <Bar title="Мои фото" />
       <div className="body">
         <div className="card" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
           <div className="row-between">

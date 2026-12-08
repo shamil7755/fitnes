@@ -74,7 +74,7 @@ export function ProgramDays({ id }: { id: number }) {
   const days = useLiveQuery(() => db.days.where('programId').equals(id).sortBy('order'), [id]);
   return (
     <div className="screen">
-      <Bar title={program?.name} backLabel="Тренировки" right={<EditToggle on={edit} set={setEdit} />} />
+      <Bar title={program?.name} right={<EditToggle on={edit} set={setEdit} />} />
       <div className="body">
         {edit && program && (
           <label className="field">

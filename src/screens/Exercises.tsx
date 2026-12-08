@@ -11,7 +11,7 @@ import { toast } from '../toast';
 import { timer } from '../data/timer';
 
 const REPS = range(1, 100, 1);
-import { fmt, fromMass, massLabel, toMass, useSettings } from '../data/settings';
+import { fmt, fromMass, massLabel, setSettings, toMass, useSettings } from '../data/settings';
 import { longDate, today } from '../data/dates';
 
 export function Groups() {
@@ -71,7 +71,7 @@ export function GroupList({ id }: { id: string }) {
   const title = id === 'all' ? 'Все упражнения' : groupById(id)?.name;
   return (
     <div className="screen">
-      <Bar title={title} backLabel="Группы" right={<button className="icon-btn" aria-label="Добавить упражнение" onClick={() => nav.push({ s: 'exerciseEdit', group: id === 'all' ? undefined : id })}><Icon name="plus" /></button>} />
+      <Bar title={title} right={<button className="icon-btn" aria-label="Добавить упражнение" onClick={() => nav.push({ s: 'exerciseEdit', group: id === 'all' ? undefined : id })}><Icon name="plus" /></button>} />
       <div className="body">
         <input className="input" type="search" placeholder="Поиск: название или снаряд" aria-label="Поиск упражнения" value={q} onChange={(e) => (setQ(e.target.value), setLimit(PAGE))} />
         {all && found.length === 0 && (
@@ -167,18 +167,22 @@ export function ExerciseLog({ id }: { id: number }) {
 
   return (
     <div className="screen">
-      <Bar right={<button className="icon-btn" aria-label="Как выполнять" aria-haspopup="dialog" onClick={() => setShowHow(true)} style={{ fontWeight: 700, fontSize: 18 }}>?</button>} />
+      <Bar
+        className="bar-ex"
+        title={ex.name}
+        right={
+          <>
+            <button className={'icon-btn' + (s.exTimer ? ' on' : '')} aria-label="Таймер отдыха и секундомер" aria-expanded={s.exTimer}
+              onClick={() => (click('tap'), setSettings({ exTimer: !s.exTimer }))}>
+              <Icon name="clock" size={23} />
+            </button>
+            <button className="icon-btn" aria-label="Как выполнять" aria-haspopup="dialog" onClick={() => setShowHow(true)} style={{ fontWeight: 700, fontSize: 19 }}>?</button>
+          </>
+        }
+      />
       <div className="body">
-        <section className="ex-head" aria-label="Упражнение">
-          <BodyMap muscles={musclesOf(ex.groups)} size={120} />
-          <div style={{ flex: 1, minWidth: 0 }}>
-            <h1 className="ex-title">{ex.name}</h1>
-            <div className="muted" style={{ fontSize: 14 }}>{ex.groups.map((g) => groupById(g)?.name).filter(Boolean).join(', ')}</div>
-            {best > 0 && <div className="faint" style={{ fontSize: 13, marginTop: 4 }}>Рекорд: {fmt(toMass(best, s))} {massLabel(s)}</div>}
-          </div>
-        </section>
-        <Stopwatch compact />
-        {showHow && <HowPopup ex={ex} onClose={() => setShowHow(false)} />}
+        {s.exTimer && <Stopwatch compact />}
+        {showHow && <HowPopup ex={ex} record={best > 0 ? `${fmt(toMass(best, s))} ${massLabel(s)}` : undefined} onClose={() => setShowHow(false)} />}
 
         <div className="card" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
           <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
@@ -268,24 +272,31 @@ export function ExerciseEdit({ group }: { group?: string }) {
 }
 
 /** Окно с техникой: само закрывается через 10 секунд, нажатие закрывает раньше. */
-function HowPopup({ ex, onClose }: { ex: Exercise; onClose: () => void }) {
-  // Ссылка, чтобы перерисовка экрана не перезапускала 10 секунд.
+function HowPopup({ ex, record, onClose }: { ex: Exercise; record?: string; onClose: () => void }) {
+  // Ссылка, чтобы перерисовка экрана не перезапускала 20 секунд.
   const close = useRef(onClose);
   close.current = onClose;
   useEffect(() => {
-    const t = setTimeout(() => close.current(), 10000);
+    const t = setTimeout(() => close.current(), 20000);
     const esc = (e: KeyboardEvent) => e.key === 'Escape' && close.current();
     window.addEventListener('keydown', esc);
     return () => (clearTimeout(t), window.removeEventListener('keydown', esc));
   }, []);
+  const muscles = ex.groups.map((g) => groupById(g)?.name).filter(Boolean).join(', ');
   return (
     <div className="popup-back" onClick={onClose}>
       <div className="popup" role="dialog" aria-modal="true" aria-label={`Техника: ${ex.name}`}>
         <div className="popup-timer" aria-hidden="true" />
-        <div style={{ fontWeight: 700, fontSize: 16 }}>Техника</div>
+        <div style={{ fontWeight: 700, fontSize: 17, lineHeight: 1.25 }}>{ex.name}</div>
+        <div className="how-figure">
+          <BodyMap muscles={musclesOf(ex.groups)} size={150} />
+        </div>
+        {muscles && <div className="muted" style={{ fontSize: 14 }}>Работают: {muscles}</div>}
+        <div style={{ fontWeight: 700, fontSize: 16, marginTop: 4 }}>Техника</div>
         <div className="muted" style={{ fontSize: 14, lineHeight: 1.5 }}>{ex.howTo || 'Описание техники пока не добавлено.'}</div>
         {ex.equipment && <div className="faint" style={{ fontSize: 13 }}>Снаряд: {ex.equipment}</div>}
-        <div className="faint" style={{ fontSize: 12 }}>Закроется само через 10 секунд. Нажмите, чтобы закрыть сейчас.</div>
+        {record && <div className="faint" style={{ fontSize: 13 }}>Рекорд: {record}</div>}
+        <div className="faint" style={{ fontSize: 12 }}>Закроется само через 20 секунд. Нажмите, чтобы закрыть сейчас.</div>
       </div>
     </div>
   );
