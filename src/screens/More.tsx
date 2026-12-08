@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { db, exportAll, importAll, type Measure } from '../data/db';
 import { MEASURE_RULES, MEASURES } from '../data/catalog';
@@ -6,6 +6,7 @@ import { Bar, Icon, useNav, type Route } from '../nav';
 import { Stopwatch, TIMER_STYLES } from '../components/Stopwatch';
 import { SplitWheel, Wheel, range } from '../components/Wheel';
 import { toast } from '../toast';
+import { screenInfo } from '../screen';
 import { click, playSound, signal } from '../sound';
 import { LineChart } from '../components/LineChart';
 import { fmt, fromLength, fromMass, lengthLabel, massLabel, setSettings, SOUND_EVENTS, SOUNDS, THEMES, type SoundId, toLength, toMass, useSettings, type Settings } from '../data/settings';
@@ -378,8 +379,9 @@ export function SettingsScreen() {
           <Toggle label="Звуковые сигналы" on={s.sound} set={(v) => setSettings({ sound: v })} />
           <Toggle label="Вибрация" on={s.vibrate} set={(v) => setSettings({ vibrate: v })} />
         </div>
+        <VersionInfo />
         <div className="faint" style={{ fontSize: 12, textAlign: 'center', lineHeight: 1.6 }}>
-          Данные хранятся только на этом устройстве. Версия 0.4
+          Данные хранятся только на этом устройстве.
           <br />
           Каталог упражнений: free-exercise-db (общественное достояние) и wger.de (CC BY-SA 4.0). Фигура мышц: react-native-body-highlighter (MIT).
         </div>
@@ -421,5 +423,51 @@ export function BackupScreen() {
         {msg && <div className="card" role="status">{msg}</div>}
       </div>
     </div>
+  );
+}
+
+const builtAt = (iso: string) =>
+  new Date(iso).toLocaleString('ru-RU', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+
+/** Версия, время сборки и проверка: не старая ли версия осталась в памяти телефона. */
+function VersionInfo() {
+  const [state, setState] = useState<'checking' | 'latest' | 'offline' | { version: string; built: string }>('checking');
+  const [busy, setBusy] = useState(false);
+  useEffect(() => {
+    fetch('./version.json', { cache: 'no-store' })
+      .then((r) => r.json() as Promise<{ version: string; built: string }>)
+      .then((v) => setState(v.built > __BUILD_TIME__ ? v : 'latest'))
+      .catch(() => setState('offline'));
+  }, []);
+  const update = async () => {
+    setBusy(true);
+    const reg = await navigator.serviceWorker?.getRegistration();
+    await reg?.update().catch(() => {});
+    location.reload();
+  };
+  const sc = screenInfo();
+  return (
+    <section className="card" aria-label="Версия приложения" style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+      <div className="row-between">
+        <b>Версия {__APP_VERSION__.replace(/\.0$/, '')}</b>
+        <span className="muted" style={{ fontSize: 13 }}>от {builtAt(__BUILD_TIME__)}</span>
+      </div>
+      {state === 'checking' && <div className="faint" style={{ fontSize: 13 }}>Проверяю, нет ли новой версии…</div>}
+      {state === 'latest' && <div style={{ fontSize: 13, color: 'var(--accent)' }}>Это последняя версия.</div>}
+      {state === 'offline' && <div className="faint" style={{ fontSize: 13 }}>Нет интернета — не удалось проверить обновление.</div>}
+      {typeof state === 'object' && (
+        <>
+          <div style={{ fontSize: 13 }}>На сайте есть новая версия от {builtAt(state.built)}.</div>
+          <button className="btn" onClick={update} disabled={busy}>{busy ? 'Обновляю…' : 'Обновить'}</button>
+        </>
+      )}
+      {sc && (
+        <div className="faint" style={{ fontSize: 11, lineHeight: 1.5 }}>
+          Экран {sc.screen}, окно {sc.window}, страница {sc.page}; отступы сверху {sc.top}, снизу {sc.bottom}; {sc.standalone ? 'с экрана «Домой»' : 'в браузере'}
+          {sc.stretched ? '; растянуто до окна' : ''}
+          {sc.gapBottom ? `; снизу система оставила ${sc.gapBottom}` : ''}
+        </div>
+      )}
+    </section>
   );
 }

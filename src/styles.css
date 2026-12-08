@@ -29,7 +29,7 @@ button { cursor: pointer; }
 :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 
 .app { height: 100%; display: flex; flex-direction: column; max-width: 560px; margin: 0 auto; }
-.screen { flex: 1; overflow-y: auto; -webkit-overflow-scrolling: touch; }
+.screen { flex: 1; overflow-x: hidden; overflow-y: auto; -webkit-overflow-scrolling: touch; }
 
 .bar {
   position: sticky; top: 0; z-index: 5; background: var(--bg);
@@ -95,7 +95,7 @@ button { cursor: pointer; }
 .tabbar {
   display: flex; justify-content: space-around; background: var(--nav); border-top: 1px solid var(--line);
   /* Как у панели вкладок iOS: 49 pt панель + полоса под индикатор «Домой», без лишнего запаса. */
-  padding: 4px 6px max(4px, env(safe-area-inset-bottom));
+  padding: 4px 6px max(4px, calc(env(safe-area-inset-bottom) - var(--gap-b, 0px)));
 }
 .tabbar button { background: none; border: 0; color: var(--faint); width: 64px; min-height: 44px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; font-size: 10px; }
 .tabbar button[aria-current='page'] { color: var(--accent); }
@@ -142,13 +142,13 @@ button { cursor: pointer; }
 .compare { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 
 /* Барабан выбора */
-.wheel { position: relative; height: 120px; flex: none; }
+.wheel { position: relative; height: 120px; flex: none; overflow: hidden; touch-action: pan-y; }
 .wheel::before { content: ''; position: absolute; left: 0; right: 0; top: 40px; height: 40px; border-radius: 10px; background: var(--dim); pointer-events: none; }
-.wheel-scroll { position: relative; height: 120px; overflow-y: auto; scroll-snap-type: y mandatory; scrollbar-width: none; overscroll-behavior: contain;
+.wheel-scroll { position: relative; height: 120px; overflow-x: hidden; overflow-y: auto; scroll-snap-type: y mandatory; scrollbar-width: none; overscroll-behavior: contain; touch-action: pan-y;
   -webkit-mask-image: linear-gradient(transparent, #000 30%, #000 70%, transparent); mask-image: linear-gradient(transparent, #000 30%, #000 70%, transparent); }
 .wheel-scroll::-webkit-scrollbar { display: none; }
-.wheel-row { height: 40px; scroll-snap-align: center; display: grid; place-items: center; font: 600 20px var(--body); color: var(--faint); font-variant-numeric: tabular-nums; transition: color .15s, transform .15s; }
-.wheel-row.on { color: var(--text); transform: scale(1.12); }
+.wheel-row { height: 40px; scroll-snap-align: center; display: grid; place-items: center; font: 600 20px var(--body); color: var(--faint); font-variant-numeric: tabular-nums; transition: color .15s, font-size .15s; }
+.wheel-row.on { color: var(--text); font-size: 22.5px; }
 .wheel-suffix { position: absolute; right: 8px; top: 50%; transform: translateY(-50%); font-size: 12px; color: var(--muted); pointer-events: none; }
 .wheels { display: flex; align-items: center; justify-content: center; gap: 4px; }
 .wheels .x { color: var(--faint); font-size: 20px; }
@@ -188,10 +188,25 @@ button { cursor: pointer; }
 .how[open] summary::after { content: '−'; }
 .how ul { margin: 10px 0; padding-left: 18px; display: flex; flex-direction: column; gap: 6px; font-size: 14px; color: var(--muted); }
 .how p { margin: 10px 0 0; font-size: 14px; color: var(--muted); line-height: 1.5; }
-.tm-row { display: grid; grid-template-columns: 1fr 1fr; align-items: center; gap: 8px; width: 100%; }
+.tm-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 8px; width: 100%; }
+.tm { padding: 16px 12px; }
+.tm-ring { width: 100%; aspect-ratio: 1; container-type: inline-size; }
 .tm-face { display: flex; justify-content: center; min-width: 0; }
 .tm-side { display: flex; flex-direction: column; align-items: center; gap: 10px; }
 .tm-pick-labels { display: flex; justify-content: space-around; font-size: 11px; color: var(--faint); margin-top: 2px; }
 .tm-side .tm-controls { gap: 12px; }
-.tm-side .tm-main { width: 60px; height: 60px; }
+.tm-side .tm-main { width: 56px; height: 56px; }
 .wheel.has-suffix .wheel-row { padding-right: 30px; }
+
+/* Шапка упражнения */
+.ex-head { display: flex; align-items: center; gap: 14px; }
+.ex-title { font: 700 19px/1.25 var(--body); margin: 0 0 4px; }
+
+/* Окно с техникой */
+.popup-back { position: fixed; inset: 0; z-index: 60; background: rgb(0 0 0 / .55); display: grid; place-items: center; padding: 20px; animation: fade .2s ease-out; }
+.popup { position: relative; overflow: hidden; width: 100%; max-width: 480px; max-height: 80vh; overflow-y: auto; background: var(--card); border: 1px solid var(--line); border-radius: 18px; padding: 20px 18px 16px; display: flex; flex-direction: column; gap: 10px; animation: pop .25s cubic-bezier(.2,.9,.3,1.2); }
+.popup-timer { position: absolute; left: 0; top: 0; height: 3px; width: 100%; background: var(--accent); transform-origin: left; animation: shrink 10s linear forwards; }
+@keyframes shrink { to { transform: scaleX(0); } }
+@keyframes fade { from { opacity: 0; } }
+@keyframes pop { from { transform: scale(.94); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .popup-back, .popup { animation: none; } }

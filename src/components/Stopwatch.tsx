@@ -46,22 +46,22 @@ export function Stopwatch({ compact = false, style: forced }: { compact?: boolea
     timer.setRest(v);
   };
   const toggle = () => (click('tap'), t.running ? timer.pause() : timer.start());
-  const size = compact ? 130 : 160;
+  const size = compact ? 195 : 240;
 
   const face = (() => {
     switch (style) {
       case 'ring': {
         const r = 46, c = 2 * Math.PI * r;
         return (
-          <div className="tm-ring" style={{ width: size, height: size }}>
-            <svg viewBox="0 0 100 100" width={size} height={size} aria-hidden="true">
-              <circle cx="50" cy="50" r={r} fill="none" stroke="var(--dim)" strokeWidth="5" />
-              <circle cx="50" cy="50" r={r} fill="none" stroke={soon ? '#ffd166' : 'var(--accent)'} strokeWidth="5" strokeLinecap="round"
+          <div className="tm-ring" style={{ maxWidth: size }}>
+            <svg viewBox="0 0 100 100" width="100%" height="100%" aria-hidden="true">
+              <circle cx="50" cy="50" r={r} fill="none" stroke="var(--dim)" strokeWidth="7.5" />
+              <circle cx="50" cy="50" r={r} fill="none" stroke={soon ? '#ffd166' : 'var(--accent)'} strokeWidth="7.5" strokeLinecap="round"
                 strokeDasharray={c} strokeDashoffset={c * (isTimer ? progress : 1 - progress)} transform="rotate(-90 50 50)" style={{ transition: 'stroke-dashoffset .2s linear' }} />
             </svg>
             <div className="tm-center">
-              <div className="timer-big" style={{ fontSize: compact ? 24 : 30 }}>{text}</div>
-              <div className="faint" style={{ fontSize: 12 }}>{isTimer ? 'отдых' : 'секундомер'}</div>
+              <div className="timer-big" style={{ fontSize: isTimer ? '19cqw' : '14cqw' }}>{text}</div>
+              <div className="faint" style={{ fontSize: '6.5cqw' }}>{isTimer ? 'отдых' : 'секундомер'}</div>
             </div>
           </div>
         );
@@ -97,10 +97,10 @@ export function Stopwatch({ compact = false, style: forced }: { compact?: boolea
           {isTimer && !t.running && (
             <div className="tm-pick">
               <div className="wheels">
-                <Wheel label="Минуты" values={MINS} value={Math.floor(s.restSeconds / 60)} format={pad} width={62}
+                <Wheel label="Минуты" values={MINS} value={Math.floor(s.restSeconds / 60)} format={pad} width={50}
                   onChange={(m) => setRest(m * 60 + (s.restSeconds % 60))} />
                 <span className="x">:</span>
-                <Wheel label="Секунды" values={MINS} value={s.restSeconds % 60} format={pad} width={62}
+                <Wheel label="Секунды" values={MINS} value={s.restSeconds % 60} format={pad} width={50}
                   onChange={(sec) => setRest(Math.floor(s.restSeconds / 60) * 60 + sec)} />
               </div>
               <div className="tm-pick-labels"><span>мин</span><span>сек</span></div>

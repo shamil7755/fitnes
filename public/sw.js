@@ -1,5 +1,5 @@
 // Работа без интернета: страница — из сети, при ошибке из кэша; остальные файлы — из кэша.
-const CACHE = 'fitnes-v5';
+const CACHE = 'fitnes-v6';
 const CORE = ['./', './index.html', './manifest.webmanifest', './favicon.svg', './icons/icon-192.png'];
 
 self.addEventListener('install', (e) => {
@@ -15,6 +15,7 @@ self.addEventListener('activate', (e) => {
 self.addEventListener('fetch', (e) => {
   const req = e.request;
   if (req.method !== 'GET' || new URL(req.url).origin !== self.location.origin) return;
+  if (new URL(req.url).pathname.endsWith('/version.json')) return; // всегда из сети
   if (req.mode === 'navigate') {
     e.respondWith(
       fetch(req)

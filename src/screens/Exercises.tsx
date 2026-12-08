@@ -1,4 +1,4 @@
-import { Fragment, useState } from 'react';
+import { Fragment, useEffect, useRef, useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { db, type Exercise, type WorkSet } from '../data/db';
 import { GROUPS, groupById, iconMuscles, musclesOf } from '../data/catalog';
@@ -167,27 +167,18 @@ export function ExerciseLog({ id }: { id: number }) {
 
   return (
     <div className="screen">
-      <Bar title="Результаты" right={<button className="icon-btn" aria-label="Как выполнять" aria-expanded={showHow} onClick={() => setShowHow(!showHow)} style={{ fontWeight: 700, fontSize: 18 }}>?</button>} />
+      <Bar right={<button className="icon-btn" aria-label="Как выполнять" aria-haspopup="dialog" onClick={() => setShowHow(true)} style={{ fontWeight: 700, fontSize: 18 }}>?</button>} />
       <div className="body">
+        <section className="ex-head" aria-label="Упражнение">
+          <BodyMap muscles={musclesOf(ex.groups)} size={120} />
+          <div style={{ flex: 1, minWidth: 0 }}>
+            <h1 className="ex-title">{ex.name}</h1>
+            <div className="muted" style={{ fontSize: 14 }}>{ex.groups.map((g) => groupById(g)?.name).filter(Boolean).join(', ')}</div>
+            {best > 0 && <div className="faint" style={{ fontSize: 13, marginTop: 4 }}>Рекорд: {fmt(toMass(best, s))} {massLabel(s)}</div>}
+          </div>
+        </section>
         <Stopwatch compact />
-        <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-          <BodyMap muscles={musclesOf(ex.groups)} size={84} />
-          <div style={{ flex: 1 }}>
-            <div style={{ fontWeight: 700, fontSize: 17 }}>{ex.name}</div>
-            <div className="muted" style={{ fontSize: 13 }}>
-              {ex.groups.map((g) => groupById(g)?.name).join(', ')}
-              {best > 0 && ` · рекорд ${fmt(toMass(best, s))} ${massLabel(s)}`}
-            </div>
-          </div>
-        </div>
-        {showHow && (
-          <div className="card" style={{ fontSize: 14, display: 'flex', flexDirection: 'column', gap: 8 }}>
-            <div style={{ fontWeight: 700 }}>Техника</div>
-            {ex.howLang === 'en' && <div className="faint" style={{ fontSize: 12 }}>Описание из открытой базы, пока на английском.</div>}
-            <div className="muted" lang={ex.howLang ?? 'ru'}>{ex.howTo || 'Описание техники пока не добавлено.'}</div>
-            {ex.equipment && <div className="faint" style={{ fontSize: 13 }}>Снаряд: {ex.equipment}</div>}
-          </div>
-        )}
+        {showHow && <HowPopup ex={ex} onClose={() => setShowHow(false)} />}
 
         <div className="card" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
           <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
@@ -271,6 +262,30 @@ export function ExerciseEdit({ group }: { group?: string }) {
         </div>
         <BodyMap muscles={musclesOf(groups)} size={180} />
         <button className="btn" onClick={save} disabled={!name.trim() || groups.length === 0}>Сохранить упражнение</button>
+      </div>
+    </div>
+  );
+}
+
+/** Окно с техникой: само закрывается через 10 секунд, нажатие закрывает раньше. */
+function HowPopup({ ex, onClose }: { ex: Exercise; onClose: () => void }) {
+  // Ссылка, чтобы перерисовка экрана не перезапускала 10 секунд.
+  const close = useRef(onClose);
+  close.current = onClose;
+  useEffect(() => {
+    const t = setTimeout(() => close.current(), 10000);
+    const esc = (e: KeyboardEvent) => e.key === 'Escape' && close.current();
+    window.addEventListener('keydown', esc);
+    return () => (clearTimeout(t), window.removeEventListener('keydown', esc));
+  }, []);
+  return (
+    <div className="popup-back" onClick={onClose}>
+      <div className="popup" role="dialog" aria-modal="true" aria-label={`Техника: ${ex.name}`}>
+        <div className="popup-timer" aria-hidden="true" />
+        <div style={{ fontWeight: 700, fontSize: 16 }}>Техника</div>
+        <div className="muted" style={{ fontSize: 14, lineHeight: 1.5 }}>{ex.howTo || 'Описание техники пока не добавлено.'}</div>
+        {ex.equipment && <div className="faint" style={{ fontSize: 13 }}>Снаряд: {ex.equipment}</div>}
+        <div className="faint" style={{ fontSize: 12 }}>Закроется само через 10 секунд. Нажмите, чтобы закрыть сейчас.</div>
       </div>
     </div>
   );
