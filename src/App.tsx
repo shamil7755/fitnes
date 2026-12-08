@@ -95,6 +95,7 @@ export function App() {
           ))}
         </nav>
       </div>
+      <div className="top-edge" aria-hidden="true" />
       <Toasts />
     </NavContext.Provider>
   );

@@ -22,11 +22,21 @@
 [data-theme='day'] { --bg: #eef2f7; --card: #ffffff; --line: #dbe3ee; --dim: #c9d5e4; --text: #14202f; --muted: #4d5d73; --faint: #7d8ba0; --accent: #0a84c6; --accent-ink: #ffffff; --nav: #ffffff; --head: #9fb0c6; color-scheme: light; }
 
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+:root { --pick: #ffd166; }
+[data-theme='day'] { --pick: #e08a00; }
 html, body, #root { height: 100%; margin: 0; }
+/* Долгое нажатие ничего не выделяет и не открывает меню (кроме полей ввода). */
+* { -webkit-tap-highlight-color: transparent; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+input, textarea, [contenteditable] { -webkit-user-select: text; user-select: text; -webkit-touch-callout: default; }
+img, svg { -webkit-user-drag: none; }
+/* Жёсткая граница под строкой состояния: непрозрачная полоса, iOS 26 не размывает под ней содержимое. */
+.top-edge { display: none; }
 /* Приложение с экрана «Домой»: iOS делает окно короче экрана на высоту строки состояния, и снизу
    остаётся пустая полоса (WebKit 301108). Корень высотой во весь экран заставляет систему растянуть окно. */
 @media (display-mode: standalone), (display-mode: fullscreen) {
   html { height: 100vh; height: min(100lvh, calc(100% + env(safe-area-inset-top))); }
+  .top-edge { display: block; position: fixed; top: 0; left: 0; right: 0; z-index: 40; height: env(safe-area-inset-top);
+    background: var(--bg); border-bottom: 1px solid var(--line); pointer-events: none; }
 }
 body { background: var(--bg); color: var(--text); font: 15px/1.4 var(--body); overscroll-behavior: none; }
 button, input, select, textarea { font: inherit; color: inherit; }
@@ -105,8 +115,8 @@ button { cursor: pointer; }
 
 .tabbar {
   display: flex; justify-content: space-around; background: var(--nav); border-top: 1px solid var(--line);
-  /* Как у панели вкладок iOS: 49 pt панель + полоса под индикатор «Домой». */
-  padding: 4px 6px max(4px, env(safe-area-inset-bottom));
+  /* Панель вкладок + полоса под индикатор «Домой» (на 10 pt ниже стандартной, по просьбе). */
+  padding: 4px 6px max(4px, calc(env(safe-area-inset-bottom) - 10px));
 }
 .tabbar button { background: none; border: 0; color: var(--faint); width: 64px; min-height: 44px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; font-size: 10px; }
 .tabbar button[aria-current='page'] { color: var(--accent); }
@@ -141,6 +151,9 @@ button { cursor: pointer; }
 .avatar .seg button { font-size: 13px; }
 .chips { display: flex; flex-wrap: wrap; gap: 6px; }
 .lit { transition: fill-opacity .4s; }
+.touchable svg { touch-action: none; cursor: pointer; }
+.pick-label { min-height: 42px; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; font-size: 13px; line-height: 1.35; }
+.pick-label b { font-size: 16px; color: var(--pick); }
 .avatar .chip { font-size: 12px; min-height: 0; padding: 5px 10px; }
 .thumbs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
 .thumb { position: relative; aspect-ratio: 3 / 4; width: 100%; border: 2px solid transparent; border-radius: 12px; overflow: hidden; background: var(--card); padding: 0; user-select: none; -webkit-touch-callout: none; }

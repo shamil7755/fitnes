@@ -9,12 +9,14 @@ import { exerciseCount, groupShare, muscleLevels, sinceDays, tonnage, weeklyTonn
 import { fmt, massLabel, toMass, useSettings } from '../data/settings';
 import { shortDate, today } from '../data/dates';
 import { useNav } from '../nav';
-import { groupById } from '../data/catalog';
+import { groupById, musclesOf } from '../data/catalog';
 import { useState } from 'react';
 
 const SPANS = [['last', 'Последняя'], ['7', 'Неделя'], ['30', 'Месяц'], ['all', 'Всё время']] as const;
 type Span = (typeof SPANS)[number][0];
 const FIN = 'fitnes.finished';
+/** Голова, кисти, колени и стопы — не мышцы, подходов по ним не считаем. */
+const PART_IS_MUSCLE = (part: string) => !['head', 'hand', 'knee', 'foot'].includes(part);
 
 export function Home() {
   const s = useSettings();
@@ -77,7 +79,13 @@ export function Home() {
                 </button>
               ))}
             </div>
-            <BodyMap muscles={[]} levels={muscleLevels(spanSets, byId)} size={300} />
+            <BodyMap muscles={[]} levels={muscleLevels(spanSets, byId)} size={300} interactive
+              info={(part) => {
+                if (!PART_IS_MUSCLE(part)) return undefined;
+                const n = spanSets.filter((x) => musclesOf(byId.get(x.exerciseId)?.groups ?? []).includes(part)).length;
+                const when = span === 'last' ? 'в последней тренировке' : 'за период';
+                return n ? `Подходов ${when}: ${n}` : `Нет подходов ${when}`;
+              }} />
             <div className="row-between" style={{ fontSize: 13 }}>
               <span className="muted">{span === 'last' ? shortDate(last) : `Тренировок: ${workoutDates(spanSets).length}`}, упражнений: {exerciseCount(spanSets)}</span>
               <span className="num" style={{ color: 'var(--accent)' }}>{w(tonnage(spanSets))} {unit}</span>
@@ -94,7 +102,7 @@ export function Home() {
           </section>
         ) : (
           <div className="card empty" style={{ display: 'flex', flexDirection: 'column', gap: 12, alignItems: 'center' }}>
-            <BodyMap muscles={[]} size={240} />
+            <BodyMap muscles={[]} size={240} interactive />
             Здесь появится карта мышц и итоги тренировок. Откройте «Упражнения» и запишите первый подход.
           </div>
         )}
