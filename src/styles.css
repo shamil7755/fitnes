@@ -247,6 +247,7 @@ button { cursor: pointer; }
 
 /* 3D-фигура на главной */
 .body3d { position: relative; width: 100%; touch-action: none; border-radius: 16px; background: radial-gradient(ellipse at 50% 40%, color-mix(in srgb, var(--accent) 9%, transparent), transparent 70%); }
+.body3d.flat { background: none; }
 .body3d.neon { background: #050307; overflow: hidden; }
 .body3d canvas { display: block; touch-action: none; }
 .body3d-views { position: absolute; right: 6px; bottom: 6px; display: flex; flex-direction: column; gap: 6px; z-index: 1; }

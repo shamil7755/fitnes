@@ -23,13 +23,10 @@ function Figure({ levels, info }: { levels?: Record<string, number>; info?: (par
   const s = useSettings();
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 8, alignSelf: 'stretch' }}>
-      {s.figure === 'flat' ? (
-        <BodyMap muscles={[]} levels={levels} size={300} interactive info={info} />
-      ) : (
-        <Suspense fallback={<div className="pick-label"><span className="faint">Загружаю 3D…</span></div>}>
-          <Body3D levels={levels} info={info} size={400} mode={s.figure === 'neon' ? 'neon' : 'solid'} />
-        </Suspense>
-      )}
+      {/* Пока грузится модель — прежняя нарисованная фигура. */}
+      <Suspense fallback={<BodyMap muscles={[]} levels={levels} size={300} interactive info={info} />}>
+        <Body3D levels={levels} info={info} size={s.figure === 'flat' ? 330 : 400} mode={s.figure === 'neon' ? 'neon' : s.figure === 'flat' ? 'flat' : 'solid'} />
+      </Suspense>
       <div className="seg seg-small" role="group" aria-label="Вид фигуры">
         {([['flat', 'Плоская'], ['3d', '3D'], ['neon', 'Неон']] as const).map(([id, name]) => (
           <button key={id} aria-pressed={s.figure === id} onClick={() => (click('tick'), setSettings({ figure: id }))}>{name}</button>
