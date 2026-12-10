@@ -26,8 +26,8 @@ export interface Settings {
   goals: Record<string, number>;
   /** Таймер в карточке упражнения развёрнут (кнопка с часами). */
   exTimer: boolean;
-  /** Фигура на главной в 3D. */
-  body3d: boolean;
+  /** Фигура на главной: плоская, 3D или неоновая 3D. */
+  figure: 'flat' | '3d' | 'neon';
 }
 
 export type SoundEvent = 'restEnd' | 'restSoon' | 'workoutStart' | 'workoutEnd' | 'record' | 'goal';
@@ -65,7 +65,7 @@ export const THEMES: { id: ThemeId; name: string; bg: string; card: string; acce
 const KEY = 'fitnes.settings';
 const DEFAULTS: Settings = { mass: 'kg', length: 'cm', distance: 'km', sound: true, vibrate: true, restSeconds: 90, remindDays: [], theme: 'night',
   sounds: { restSoon: 'soft', restEnd: 'triple', workoutStart: 'chime', workoutEnd: 'fanfare', record: 'fanfare', goal: 'bell' },
-  soonSeconds: 15, volume: 0.8, clicks: true, autoRest: true, timerStyle: 'ring', tips: true, goals: {}, exTimer: false, body3d: false,
+  soonSeconds: 15, volume: 0.8, clicks: true, autoRest: true, timerStyle: 'ring', tips: true, goals: {}, exTimer: false, figure: 'flat',
 };
 
 function load(): Settings {

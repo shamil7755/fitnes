@@ -23,16 +23,17 @@ function Figure({ levels, info }: { levels?: Record<string, number>; info?: (par
   const s = useSettings();
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 8, alignSelf: 'stretch' }}>
-      {s.body3d ? (
-        <Suspense fallback={<div className="pick-label"><span className="faint">Загружаю 3D…</span></div>}>
-          <Body3D levels={levels} info={info} size={380} />
-        </Suspense>
-      ) : (
+      {s.figure === 'flat' ? (
         <BodyMap muscles={[]} levels={levels} size={300} interactive info={info} />
+      ) : (
+        <Suspense fallback={<div className="pick-label"><span className="faint">Загружаю 3D…</span></div>}>
+          <Body3D levels={levels} info={info} size={400} mode={s.figure === 'neon' ? 'neon' : 'solid'} />
+        </Suspense>
       )}
       <div className="seg seg-small" role="group" aria-label="Вид фигуры">
-        <button aria-pressed={!s.body3d} onClick={() => (click('tick'), setSettings({ body3d: false }))}>Плоская</button>
-        <button aria-pressed={s.body3d} onClick={() => (click('tick'), setSettings({ body3d: true }))}>3D</button>
+        {([['flat', 'Плоская'], ['3d', '3D'], ['neon', 'Неон']] as const).map(([id, name]) => (
+          <button key={id} aria-pressed={s.figure === id} onClick={() => (click('tick'), setSettings({ figure: id }))}>{name}</button>
+        ))}
       </div>
     </div>
   );
