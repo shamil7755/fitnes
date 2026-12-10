@@ -1,106 +1,262 @@
-// Готовит 3D-фигуру для приложения из human-muscle-rig (© Robin Neubauer, CC BY 4.0, по BodyParts3D © DBCLS, CC BY 4.0).
-//   node scripts/body/build-body.mjs <human-muscle-rig.glb> <human-muscle-rig.json>
-// 1) поза покоя → обычная сетка без скелета;
-// 2) каждая мышца сглаживается (Таубин), чтобы не было угловатых граней;
-// 3) пропорции: шире плечи, уже талия, мощнее ноги; мышцы «накачиваются» вдоль нормали;
-// 4) линии, где мышцы встречаются (пересечения поверхностей), считаются в 3D и сглаживаются как кривые;
-//    плюс кубики пресса — сечения прямой мышцы живота;
-// пишет public/models/body.glb (сетка) и public/models/body-lines.bin (отрезки линий).
+// Готовит фигуру для приложения из human-muscle-rig (© Robin Neubauer, CC BY 4.0, по BodyParts3D © DBCLS, CC BY 4.0).
+// Исходники: https://github.com/robin38n/human-muscle-rig/releases (архив распаковать в папку).
+//   node scripts/body/build-body.mjs <папка релиза> [рабочая папка для кэша и отладки] [--from=mesh] [--out=файл.glb]
+// Результат — public/models/body.glb. --from=mesh берёт поверхность из кэша (шаги 1–3 не пересчитываются).
+// Посмотреть промежуточные сетки: node scripts/body/preview.mjs <рабочая папка>/stage6.glb <папка снимков> label front,back
+//
+// Исходная модель — сотня отдельных «скорлупок» мышц, которые заходят друг в друга. Отсюда рваные стыки.
+// Здесь из них строится ОДНА сплошная гладкая поверхность, а мышцы становятся областями на ней:
+//   1) поза покоя, только правая половина и середина (левая потом — зеркало: фигура симметрична);
+//      кисть и стопа — готовые «кожаные» формы из облегчённой версии модели вместо костей;
+//   2) пропорции (шире плечи, уже талия, толще конечности) и «накачка» мышц;
+//   3) объёмная сетка → наружная поверхность без щелей (lib/sdf.mjs), сглаживание, упрощение;
+//   4) каждой точке поверхности — ближайшая мышца; границы областей сглаживаются;
+//   5) сетка разрезается по границам: у каждой вершины есть расстояние до ближайшей границы —
+//      по нему приложение рисует линии прямо на поверхности, плавные при любом приближении;
+//   6) кубики пресса, тени в складках, зеркало, запись public/models/body.glb.
 import fs from 'node:fs';
-import { NodeIO, Document } from '@gltf-transform/core';
-import { ALL_EXTENSIONS, EXTMeshoptCompression } from '@gltf-transform/extensions';
-import { meshopt } from '@gltf-transform/functions';
-import { MeshoptEncoder, MeshoptDecoder } from 'meshoptimizer';
+import os from 'node:os';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { NodeIO } from '@gltf-transform/core';
+import { ALL_EXTENSIONS } from '@gltf-transform/extensions';
+import { MeshoptEncoder, MeshoptDecoder, MeshoptSimplifier } from 'meshoptimizer';
 import * as THREE from 'three';
-import { MeshBVH, ExtendedTriangle } from 'three-mesh-bvh';
+import { MeshBVH } from 'three-mesh-bvh';
+import { makeGrid, splatTriangles, floodExterior, closingField, marchingCubes } from './lib/sdf.mjs';
+import { outerComponents, compact, signedVolume, area, taubin, adjacency, vertexNormals, splitEdges } from './lib/mesh.mjs';
+import { writeGlb } from './lib/glb.mjs';
 
-const [, , glbPath, jsonPath] = process.argv;
-const OUT = 'public/models';
-const meta = JSON.parse(fs.readFileSync(jsonPath, 'utf8'));
+const args = process.argv.slice(2).filter((a) => !a.startsWith('--'));
+const opt = Object.fromEntries(process.argv.slice(2).filter((a) => a.startsWith('--')).map((a) => a.slice(2).split('=')));
+const SRC = args[0];
+const WORK = args[1] ?? path.join(os.tmpdir(), 'fitnes-body');
+fs.mkdirSync(WORK, { recursive: true });
+const T0 = Date.now();
+const log = (...a) => console.log(`[${((Date.now() - T0) / 1000).toFixed(1).padStart(5)} c]`, ...a);
+
+// ---------- параметры ----------
+const H = 0.0015; // шаг объёмной сетки, м
+const R_BODY = 0.0035; // щели уже 7 мм запечатываются
+const R_HAND = 0.0016; // на кистях и стопах — минимум (не меньше 0,87 шага сетки, иначе стенка «течёт»), чтобы пальцы не срослись
+const SIMPLIFY_ERROR = 0.0006; // допуск упрощения, м
+
+const meta = JSON.parse(fs.readFileSync(path.join(SRC, 'human-muscle-rig.json'), 'utf8'));
 const CELLS = meta.palette.cells;
 const byCell = new Map(meta.structures.map((s) => [s.cell, s]));
-for (const p of meta.patches) if (!byCell.has(p.cell)) byCell.set(p.cell, { ...byCell.get(meta.structures.find((s) => s.id === p.covering).cell), patch: true });
+for (const p of meta.patches) if (!byCell.has(p.cell)) byCell.set(p.cell, meta.structures.find((s) => s.id === p.covering));
 
 await MeshoptDecoder.ready;
 await MeshoptEncoder.ready;
+await MeshoptSimplifier.ready;
 const io = new NodeIO().registerExtensions(ALL_EXTENSIONS).registerDependencies({ 'meshopt.decoder': MeshoptDecoder, 'meshopt.encoder': MeshoptEncoder });
-const src = await io.read(glbPath);
-const skin = src.getRoot().listSkins()[0];
-const jointNames = skin.listJoints().map((j) => j.getName());
 
-// ---------- 1. Собрать всё в одну сетку ----------
-let P = [], N = [], U = [], J = [], W = [], I = [];
-for (const prim of src.getRoot().listMeshes()[0].listPrimitives()) {
-  const base = P.length / 3;
-  const a = (s) => prim.getAttribute(s).getArray();
-  for (const [arr, s] of [[P, 'POSITION'], [N, 'NORMAL'], [U, 'TEXCOORD_0'], [J, 'JOINTS_0'], [W, 'WEIGHTS_0']]) for (const v of a(s)) arr.push(v);
-  for (const i of prim.getIndices().getArray()) I.push(base + i);
+// ---------- 1. Исходные скорлупки ----------
+/** Убираются: вместо них кисть и стопа из облегчённой модели. */
+const REMOVED = new Set(['hand_bones', 'foot_bones', 'thenar_muscles', 'adductor_pollicis', 'hypothenar_muscles', 'interossei_hand', 'lumbricals_hand',
+  'abductor_hallucis', 'flexor_digitorum_brevis', 'little_toe_muscles', 'flexor_hallucis_brevis', 'adductor_hallucis', 'extensor_hallucis_brevis',
+  'interossei_foot', 'long_plantar_ligament', 'flexor_retinaculum']);
+const SHELLS = new Set(['hand', 'foot']);
+
+async function loadSource() {
+  const P = [], N = [], C = [], J = [], W = [], I = [];
+  let joints = null;
+  const take = async (file, keep) => {
+    const doc = await io.read(path.join(SRC, file));
+    const names = doc.getRoot().listSkins()[0].listJoints().map((j) => j.getName());
+    if (!joints) joints = names; else if (names.join() !== joints.join()) throw new Error('у моделей разные скелеты');
+    for (const prim of doc.getRoot().listMeshes()[0].listPrimitives()) {
+      const a = (s) => prim.getAttribute(s).getArray();
+      const p = a('POSITION'), n = a('NORMAL'), u = a('TEXCOORD_0'), j = a('JOINTS_0'), w = a('WEIGHTS_0'), idx = prim.getIndices().getArray();
+      const map = new Int32Array(p.length / 3).fill(-1);
+      for (let t = 0; t < idx.length; t += 3) {
+        const s = byCell.get(Math.floor(u[idx[t] * 2] * CELLS));
+        if (!s || !keep(s)) continue;
+        for (let q = 0; q < 3; q++) {
+          const v = idx[t + q];
+          if (map[v] < 0) {
+            map[v] = P.length / 3;
+            P.push(p[v * 3], p[v * 3 + 1], p[v * 3 + 2]); N.push(n[v * 3], n[v * 3 + 1], n[v * 3 + 2]);
+            C.push(Math.floor(u[v * 2] * CELLS));
+            for (let k = 0; k < 4; k++) { J.push(j[v * 4 + k]); W.push(w[v * 4 + k]); }
+          }
+          I.push(map[v]);
+        }
+      }
+    }
+  };
+  await take('human-muscle-rig.glb', (s) => s.side !== 'left' && !REMOVED.has(s.base));
+  await take('human-muscle-rig.lite.glb', (s) => s.side === 'right' && SHELLS.has(s.base));
+  // Кисть и стопа — открытые «перчатки»: отверстие у запястья и лодыжки закрывается крышкой, иначе форма пустая внутри.
+  for (const st of meta.structures) {
+    if (!SHELLS.has(st.base) || st.side !== 'right') continue;
+    const id = new Map(), rep = (v) => { const k = `${Math.round(P[v * 3] * 1e5)},${Math.round(P[v * 3 + 1] * 1e5)},${Math.round(P[v * 3 + 2] * 1e5)}`; if (!id.has(k)) id.set(k, v); return id.get(k); };
+    const edges = new Map();
+    for (let t = 0; t < I.length; t += 3) {
+      if (C[I[t]] !== st.cell) continue;
+      for (let e = 0; e < 3; e++) {
+        const x = rep(I[t + e]), y = rep(I[t + (e + 1) % 3]);
+        if (x === y) continue;
+        const k = x < y ? x + ':' + y : y + ':' + x;
+        const rec = edges.get(k) ?? edges.set(k, { n: 0, x, y }).get(k);
+        rec.n++; rec.x = x; rec.y = y;
+      }
+    }
+    const open = [...edges.values()].filter((e) => e.n === 1);
+    // связные петли края
+    const par = new Map(), find = (v) => { while (par.get(v) !== v) { par.set(v, par.get(par.get(v))); v = par.get(v); } return v; };
+    for (const e of open) { for (const v of [e.x, e.y]) if (!par.has(v)) par.set(v, v); }
+    for (const e of open) par.set(find(e.x), find(e.y));
+    const loops = new Map();
+    for (const e of open) { const r = find(e.x); (loops.get(r) ?? loops.set(r, []).get(r)).push(e); }
+    for (const loop of loops.values()) {
+      const c = [0, 0, 0];
+      for (const e of loop) for (let k = 0; k < 3; k++) c[k] += (P[e.x * 3 + k] + P[e.y * 3 + k]) / 2 / loop.length;
+      const v = P.length / 3;
+      P.push(...c); N.push(0, 0, 0); C.push(st.cell);
+      for (let k = 0; k < 4; k++) { J.push(J[loop[0].x * 4 + k]); W.push(W[loop[0].x * 4 + k]); }
+      for (const e of loop) I.push(e.y, e.x, v);
+      console.log('крышка', st.id, 'рёбер', loop.length);
+    }
+  }
+  return { P: Float32Array.from(P), N: Float32Array.from(N), C: Int32Array.from(C), J, W, I: Uint32Array.from(I), joints };
 }
-P = Float32Array.from(P); N = Float32Array.from(N);
+
+const src = await loadSource();
+const { P, N, C, J, W, joints } = src;
+let { I } = src;
+const endFade = new Float32Array(P.length / 3).fill(1);
+{
+  // Всё, что заходит в кисть и стопу дальше сустава, убирается: там «кожаная» форма.
+  // А накачка к запястью и лодыжке плавно сходит на нет, чтобы сухожилия не торчали из-под «кожи».
+  const jpos = Object.fromEntries(meta.joints.map((j) => [j.name, j.position]));
+  const cuts = [['hand', 'forearm_r', 'hand_r', /^(upper_arm|forearm|radius|hand|index|middle|ring|little|thumb)/], ['foot', 'shin_r', 'foot_r', /^(thigh|shin|foot|toes)/]].map(([base, ja, jb, re]) => {
+    const o = jpos[jb], d = [0, 1, 2].map((k) => jpos[jb][k] - jpos[ja][k]), l = Math.hypot(...d);
+    const t = (v) => ((P[v * 3] - o[0]) * d[0] + (P[v * 3 + 1] - o[1]) * d[1] + (P[v * 3 + 2] - o[2]) * d[2]) / l;
+    let tmin = Infinity;
+    for (let v = 0; v < P.length / 3; v++) if (byCell.get(C[v]).base === base) tmin = Math.min(tmin, t(v));
+    const w = (v) => { let s = 0; for (let k = 0; k < 4; k++) if (re.test(joints[J[v * 4 + k]])) s += W[v * 4 + k]; return s; };
+    log('край формы', base, 'на', (tmin * 1000).toFixed(0), 'мм от сустава');
+    return { t, tmin, w };
+  });
+  const keep = [];
+  for (let t = 0; t < I.length; t += 3) {
+    const s = byCell.get(C[I[t]]);
+    let drop = false;
+    if (s.layer !== 'shell') for (const c of cuts) {
+      const tt = (c.t(I[t]) + c.t(I[t + 1]) + c.t(I[t + 2])) / 3, ww = (c.w(I[t]) + c.w(I[t + 1]) + c.w(I[t + 2])) / 3;
+      if (ww > 0.5 && tt > 0.004) drop = true;
+    }
+    if (!drop) keep.push(I[t], I[t + 1], I[t + 2]);
+  }
+  I = Uint32Array.from(keep);
+  for (let v = 0; v < P.length / 3; v++) for (const c of cuts) if (c.w(v) > 0.5) endFade[v] = Math.min(endFade[v], Math.max(0, Math.min(1, (c.tmin - c.t(v)) / 0.05)));
+}
 const nV = P.length / 3, nT = I.length / 3;
-const cellOfV = new Int32Array(nV);
-for (let i = 0; i < nV; i++) cellOfV[i] = Math.floor(U[i * 2] * CELLS);
-const baseOf = (cell) => byCell.get(cell)?.base ?? '';
-const layerOf = (cell) => byCell.get(cell)?.layer ?? '';
-console.log('вершин', nV, 'треугольников', nT);
+const structOf = (v) => byCell.get(C[v]);
+log('исходник: вершин', nV, 'треугольников', nT);
 
-// Вес вершины на группе суставов.
-const jw = (i, re) => { let s = 0; for (let k = 0; k < 4; k++) if (re.test(jointNames[J[i * 4 + k]])) s += W[i * 4 + k]; return s; };
+const jw = (i, re) => { let s = 0; for (let k = 0; k < 4; k++) if (re.test(joints[J[i * 4 + k]])) s += W[i * 4 + k]; return s; };
 const ARM = /^(upper_arm|forearm|radius|ulna|hand|wrist|thumb|index|middle|ring|little)/;
+const LEG = /^(thigh|shin|foot|toe)/;
 
-// ---------- 2. Сглаживание каждой мышцы ----------
-const qk = (i) => `${Math.round(P[i * 3] * 1e5)},${Math.round(P[i * 3 + 1] * 1e5)},${Math.round(P[i * 3 + 2] * 1e5)}:${cellOfV[i]}`;
-const weld = new Int32Array(nV); // вершина → представитель (совпадающие точки одной мышцы)
+// --- сглаживание каждой скорлупки (убирает гранёность исходника) ---
+const weld = new Int32Array(nV);
 {
   const m = new Map();
-  for (let i = 0; i < nV; i++) { const k = qk(i); if (!m.has(k)) m.set(k, i); weld[i] = m.get(k); }
-}
-const nbr = new Map(); // представитель → соседи
-const edgeUse = new Map();
-for (let t = 0; t < nT; t++) for (let e = 0; e < 3; e++) {
-  const a = weld[I[t * 3 + e]], b = weld[I[t * 3 + (e + 1) % 3]];
-  if (a === b) continue;
-  (nbr.get(a) ?? nbr.set(a, new Set()).get(a)).add(b);
-  (nbr.get(b) ?? nbr.set(b, new Set()).get(b)).add(a);
-  const k = a < b ? a + ',' + b : b + ',' + a;
-  edgeUse.set(k, (edgeUse.get(k) ?? 0) + 1);
-}
-const fixed = new Set();
-for (const [k, c] of edgeUse) if (c === 1) for (const v of k.split(',')) fixed.add(+v);
-const soft = (cell) => ['muscles', 'connective'].includes(layerOf(cell));
-const reps = [...nbr.keys()].filter((r) => soft(cellOfV[r]) && !fixed.has(r));
-const smoothPass = (lambda) => {
-  const next = new Map();
-  for (const r of reps) {
-    let x = 0, y = 0, z = 0, c = 0;
-    for (const n of nbr.get(r)) { x += P[n * 3]; y += P[n * 3 + 1]; z += P[n * 3 + 2]; c++; }
-    next.set(r, [P[r * 3] + lambda * (x / c - P[r * 3]), P[r * 3 + 1] + lambda * (y / c - P[r * 3 + 1]), P[r * 3 + 2] + lambda * (z / c - P[r * 3 + 2])]);
+  for (let i = 0; i < nV; i++) {
+    const k = `${Math.round(P[i * 3] * 1e5)},${Math.round(P[i * 3 + 1] * 1e5)},${Math.round(P[i * 3 + 2] * 1e5)}:${C[i]}`;
+    if (!m.has(k)) m.set(k, i);
+    weld[i] = m.get(k);
   }
-  for (const [r, v] of next) P.set(v, r * 3);
-};
-for (let it = 0; it < 8; it++) { smoothPass(0.5); smoothPass(-0.53); }
-for (let i = 0; i < nV; i++) if (weld[i] !== i) P.set(P.subarray(weld[i] * 3, weld[i] * 3 + 3), i * 3);
+}
+{
+  const nbr = new Map(), edgeUse = new Map();
+  for (let t = 0; t < nT; t++) for (let e = 0; e < 3; e++) {
+    const a = weld[I[t * 3 + e]], b = weld[I[t * 3 + (e + 1) % 3]];
+    if (a === b) continue;
+    (nbr.get(a) ?? nbr.set(a, new Set()).get(a)).add(b);
+    (nbr.get(b) ?? nbr.set(b, new Set()).get(b)).add(a);
+    const k = a < b ? a * nV + b : b * nV + a;
+    edgeUse.set(k, (edgeUse.get(k) ?? 0) + 1);
+  }
+  const fixed = new Set();
+  for (const [k, c] of edgeUse) if (c === 1) { fixed.add(Math.floor(k / nV)); fixed.add(k % nV); }
+  const reps = [...nbr.keys()].filter((r) => structOf(r).layer !== 'bones' && !fixed.has(r));
+  const pass = (lambda) => {
+    const next = new Float32Array(reps.length * 3);
+    reps.forEach((r, q) => {
+      let x = 0, y = 0, z = 0, c = 0;
+      for (const n of nbr.get(r)) { x += P[n * 3]; y += P[n * 3 + 1]; z += P[n * 3 + 2]; c++; }
+      next[q * 3] = P[r * 3] + lambda * (x / c - P[r * 3]); next[q * 3 + 1] = P[r * 3 + 1] + lambda * (y / c - P[r * 3 + 1]); next[q * 3 + 2] = P[r * 3 + 2] + lambda * (z / c - P[r * 3 + 2]);
+    });
+    reps.forEach((r, q) => { P[r * 3] = next[q * 3]; P[r * 3 + 1] = next[q * 3 + 1]; P[r * 3 + 2] = next[q * 3 + 2]; });
+  };
+  for (let it = 0; it < 6; it++) { pass(0.5); pass(-0.53); }
+  for (let i = 0; i < nV; i++) if (weld[i] !== i) P.set(P.subarray(weld[i] * 3, weld[i] * 3 + 3), i * 3);
+}
 
 function recomputeNormals() {
   const acc = new Float32Array(nV * 3);
-  const a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3(), n = new THREE.Vector3();
   for (let t = 0; t < nT; t++) {
-    const [i0, i1, i2] = [I[t * 3], I[t * 3 + 1], I[t * 3 + 2]];
-    a.fromArray(P, i0 * 3); b.fromArray(P, i1 * 3); c.fromArray(P, i2 * 3);
-    n.subVectors(c, b).cross(a.clone().sub(b)); // с весом площади
-    for (const i of [i0, i1, i2]) { const r = weld[i]; acc[r * 3] += n.x; acc[r * 3 + 1] += n.y; acc[r * 3 + 2] += n.z; }
+    const a = I[t * 3] * 3, b = I[t * 3 + 1] * 3, c = I[t * 3 + 2] * 3;
+    const ux = P[b] - P[a], uy = P[b + 1] - P[a + 1], uz = P[b + 2] - P[a + 2], vx = P[c] - P[a], vy = P[c + 1] - P[a + 1], vz = P[c + 2] - P[a + 2];
+    const nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx;
+    for (let q = 0; q < 3; q++) { const r = weld[I[t * 3 + q]] * 3; acc[r] += nx; acc[r + 1] += ny; acc[r + 2] += nz; }
   }
   for (let i = 0; i < nV; i++) {
-    const r = weld[i];
-    n.fromArray(acc, r * 3).normalize();
-    // Исходная нормаль задаёт сторону (у некоторых частей порядок вершин обратный).
-    if (n.x * N[i * 3] + n.y * N[i * 3 + 1] + n.z * N[i * 3 + 2] < 0) n.negate();
-    N.set([n.x, n.y, n.z], i * 3);
+    const r = weld[i] * 3;
+    let x = acc[r], y = acc[r + 1], z = acc[r + 2];
+    const l = Math.hypot(x, y, z) || 1;
+    x /= l; y /= l; z /= l;
+    // Сторону задаёт исходная нормаль (у части скорлупок порядок вершин обратный).
+    if (x * N[i * 3] + y * N[i * 3 + 1] + z * N[i * 3 + 2] < 0) { x = -x; y = -y; z = -z; }
+    N[i * 3] = x; N[i * 3 + 1] = y; N[i * 3 + 2] = z;
   }
 }
 recomputeNormals();
 
-// ---------- 3. Пропорции и «накачка» ----------
+// --- пропорции: общая плавная деформация (одна для всего, стыки не расходятся) ---
+const jp = Object.fromEntries(meta.joints.map((j) => [j.name, new THREE.Vector3(...j.position)]));
+const gauss = (y, c, w) => Math.exp(-(((y - c) / w) ** 2));
+const LIMBS = [ // [веса суставов, начало, конец, во сколько раз толще]
+  [/^upper_arm/, 'upper_arm', 'forearm', 1.3],
+  [/^(forearm|radius)/, 'forearm', 'hand', 1.16],
+  [/^thigh/, 'thigh', 'shin', 1.2],
+  [/^shin/, 'shin', 'foot', 1.13],
+];
+{
+  const v = new THREE.Vector3(), c = new THREE.Vector3(), seg = new THREE.Line3(), d = new THREE.Vector3();
+  for (let i = 0; i < nV; i++) {
+    v.fromArray(P, i * 3);
+    const side = v.x < 0 ? '_r' : '_l';
+    const arm = Math.min(1, jw(i, ARM)), leg = Math.min(1, jw(i, LEG)), scap = jw(i, /^(scapula|clavicle)/);
+    const torso = Math.max(0, 1 - arm - leg);
+    d.set(0, 0, 0);
+    // туловище: шире грудь и плечи, уже талия
+    const sx = 0.12 * gauss(v.y, 1.31, 0.13) - 0.09 * gauss(v.y, 0.99, 0.15);
+    const sz = 0.09 * gauss(v.y, 1.28, 0.11) - 0.06 * gauss(v.y, 1.0, 0.13);
+    d.x += torso * v.x * sx;
+    d.z += torso * (v.z - 0.07) * sz;
+    // руки целиком — в стороны, вслед за плечами
+    d.x += Math.sign(v.x) * 0.03 * Math.min(1, arm + 0.5 * scap * torso);
+    // конечности толще — от оси кости; у суставов не утолщаем, плечо у дельты оставляем
+    for (const [re, a, b, k] of LIMBS) {
+      const w = jw(i, re);
+      if (!w) continue;
+      seg.set(jp[a + side], jp[b + side]);
+      const t = seg.closestPointToPointParameter(v, true);
+      seg.at(t, c);
+      const mid = a === 'upper_arm' ? Math.min(1, 0.75 + Math.sin(Math.PI * t)) * (t > 0.85 ? (1 - t) / 0.15 : 1) : Math.sin(Math.PI * t) ** 0.8;
+      d.addScaledVector(c.subVectors(v, c), w * (k - 1) * mid);
+    }
+    P[i * 3] += d.x; P[i * 3 + 1] += d.y; P[i * 3 + 2] += d.z;
+  }
+}
+recomputeNormals();
+
+// --- «накачка»: каждая мышца толще вдоль своей нормали (скорлупки потом всё равно сливаются в одну поверхность) ---
+const PUMP = 0.009; // метры при множителе 1
 const PART = {
   pectoralis_major_clavicular: 1.1, pectoralis_major_sternocostal: 1.1, pectoralis_major_abdominal: 1, deltoid_anterior: 1.3, deltoid_lateral: 1.45,
   deltoid_posterior: 1.3, biceps_brachii_long: 1.25, biceps_brachii_short: 1.2, brachialis: 1, triceps_long: 1.15, triceps_lateral: 1.2, triceps_medial: 1,
@@ -111,239 +267,442 @@ const PART = {
   tibialis_anterior: 0.6, fibularis_longus: 0.5, brachioradialis: 0.9, flexor_carpi_ulnaris: 0.7, flexor_carpi_radialis: 0.7, extensor_digitorum: 0.7,
   extensor_carpi_radialis_longus: 0.8, sternocleidomastoid: 0.6, tensor_fasciae_latae: 0.7, iliotibial_tract: 1.1, thoracolumbar_fascia: 0.7,
 };
-const DEEP_PUMP = new Set(['transversus_abdominis', 'internal_oblique', 'psoas_major', 'iliacus', 'pelvic_floor', 'deep_spinal_muscles', 'quadratus_lumborum', 'subscapularis', 'pectoralis_minor', 'vastus_intermedius', 'gluteus_minimus', 'piriformis', 'deep_hip_rotators', 'tibialis_posterior', 'flexor_digitorum_profundus', 'supinator', 'adductor_brevis', 'larynx', 'intercostals', 'linea_alba']);
-const PUMP = 0.009; // метры при множителе 1 — только рельеф; масса — общей деформацией ниже
-// Общая плавная деформация (одна для мышц, костей и кожи, поэтому стыки не расходятся).
-const jp = Object.fromEntries(meta.joints.map((j) => [j.name, new THREE.Vector3(...j.position)]));
-const g = (y, c, w) => Math.exp(-(((y - c) / w) ** 2));
-const LIMBS = [ // [веса суставов, начало, конец, во сколько раз толще]
-  [/^upper_arm/, 'upper_arm', 'forearm', 1.3],
-  [/^(forearm|radius)/, 'forearm', 'hand', 1.16],
-  [/^thigh/, 'thigh', 'shin', 1.2],
-  [/^shin/, 'shin', 'foot', 1.13],
-];
-const LEG = /^(thigh|shin|foot|toe)/;
-{
-  const v = new THREE.Vector3(), c = new THREE.Vector3(), seg = new THREE.Line3();
-  for (let i = 0; i < nV; i++) {
-    v.fromArray(P, i * 3);
-    const side = v.x < 0 ? '_r' : '_l';
-    const arm = Math.min(1, jw(i, ARM)), leg = Math.min(1, jw(i, LEG)), scap = jw(i, /^(scapula|clavicle)/);
-    const torso = Math.max(0, 1 - arm - leg);
-    const d = new THREE.Vector3();
-    // Туловище: шире грудь и плечи, уже талия.
-    const sx = 0.12 * g(v.y, 1.31, 0.13) - 0.09 * g(v.y, 0.99, 0.15);
-    const sz = 0.09 * g(v.y, 1.28, 0.11) - 0.06 * g(v.y, 1.0, 0.13);
-    d.x += torso * v.x * sx;
-    d.z += torso * (v.z - 0.07) * sz;
-    // Руки целиком — в стороны, вслед за плечами.
-    d.x += Math.sign(v.x) * 0.03 * Math.min(1, arm + 0.5 * scap * torso);
-    // Конечности толще — от оси кости.
-    for (const [re, a, b, k] of LIMBS) {
-      const w = jw(i, re);
-      if (!w) continue;
-      seg.set(jp[a + side], jp[b + side]);
-      const t = seg.closestPointToPointParameter(v, true);
-      seg.at(t, c);
-      // У суставов (таз, колено, локоть, запястье) не утолщаем — только середину; плечо у дельты оставляем.
-      const mid = a === 'upper_arm' ? Math.min(1, 0.75 + Math.sin(Math.PI * t)) * (t > 0.85 ? (1 - t) / 0.15 : 1) : Math.sin(Math.PI * t) ** 0.8;
-      d.addScaledVector(v.clone().sub(c), w * (k - 1) * mid);
-    }
-    P[i * 3] += d.x; P[i * 3 + 1] += d.y; P[i * 3 + 2] += d.z;
-  }
-}
-recomputeNormals();
+const DEEP = new Set(['transversus_abdominis', 'internal_oblique', 'psoas_major', 'iliacus', 'pelvic_floor', 'deep_spinal_muscles', 'quadratus_lumborum',
+  'subscapularis', 'pectoralis_minor', 'vastus_intermedius', 'gluteus_minimus', 'piriformis', 'deep_hip_rotators', 'tibialis_posterior',
+  'flexor_digitorum_profundus', 'supinator', 'adductor_brevis', 'larynx', 'intercostals', 'linea_alba']);
+const P0 = P.slice();
 for (let i = 0; i < nV; i++) {
-  const s = byCell.get(cellOfV[i]);
-  if (!s || s.layer === 'bones' || s.layer === 'shell') continue;
-  const d = PUMP * (PART[s.base] ?? (DEEP_PUMP.has(s.base) ? 0.1 : 0.45));
+  const s = structOf(i);
+  if (s.layer === 'bones' || s.layer === 'shell') continue;
+  const d = PUMP * (PART[s.base] ?? (DEEP.has(s.base) ? 0.1 : 0.45)) * endFade[i];
   P[i * 3] += N[i * 3] * d; P[i * 3 + 1] += N[i * 3 + 1] * d; P[i * 3 + 2] += N[i * 3 + 2] * d;
 }
 recomputeNormals();
-{ let mn = [9, 9, 9], mx = [-9, -9, -9]; for (let i = 0; i < nV * 3; i++) { mn[i % 3] = Math.min(mn[i % 3], P[i]); mx[i % 3] = Math.max(mx[i % 3], P[i]); } console.log('рамка', mn.map((v) => v.toFixed(2)), mx.map((v) => v.toFixed(2))); }
+log('скорлупки готовы');
 
-// ---------- 4. Линии стыков ----------
-const HAND_FOOT = /^(thenar|adductor_pollicis|hypothenar|interossei|lumbricals|abductor_hallucis|flexor_digitorum_brevis|little_toe|flexor_hallucis_brevis|adductor_hallucis|extensor_hallucis_brevis|long_plantar|flexor_retinaculum|hand|foot)/;
-const VISIBLE_BONES = new Set(['tibia', 'patella', 'clavicle', 'sternum']);
-const DEEP = new Set(['transversus_abdominis', 'internal_oblique', 'psoas_major', 'iliacus', 'pelvic_floor', 'deep_spinal_muscles', 'quadratus_lumborum',
-  'subscapularis', 'pectoralis_minor', 'vastus_intermedius', 'gluteus_minimus', 'piriformis', 'deep_hip_rotators', 'tibialis_posterior',
-  'flexor_digitorum_profundus', 'supinator', 'adductor_brevis', 'larynx', 'intercostals']);
-// Группа для линий: у каждой видимой мышцы своя; кисти, стопы — одна; глубокие и прочие кости — без линий.
-const groupOf = (cell) => {
-  const s = byCell.get(cell);
-  if (!s) return null;
-  if (HAND_FOOT.test(s.base)) return 'skin';
-  if (s.layer === 'shell') return s.base === 'head' ? 'head' : 'skin';
-  if (s.layer === 'bones') return VISIBLE_BONES.has(s.base) ? s.base + s.side : null;
-  if (DEEP.has(s.base)) return null;
-  return s.id ?? String(cell);
-};
-const groups = new Map();
-for (let t = 0; t < nT; t++) {
-  const g = groupOf(cellOfV[I[t * 3]]);
-  if (g) (groups.get(g) ?? groups.set(g, []).get(g)).push(t);
+// ---------- 2. Наружная поверхность ----------
+const cacheFile = path.join(WORK, 'surface.bin');
+let surf;
+if (opt.from && fs.existsSync(cacheFile)) {
+  const buf = fs.readFileSync(cacheFile);
+  const nv = buf.readUInt32LE(0), ni = buf.readUInt32LE(4);
+  surf = { positions: new Float32Array(buf.buffer.slice(buf.byteOffset + 8, buf.byteOffset + 8 + nv * 12)), indices: new Uint32Array(buf.buffer.slice(buf.byteOffset + 8 + nv * 12, buf.byteOffset + 8 + nv * 12 + ni * 4)) };
+  log('поверхность из кэша: вершин', nv, 'треугольников', ni / 3);
+} else {
+  const BAND = R_BODY + 2.5 * H;
+  // треугольники: свои и отражённые (тело симметрично: правая половина + середина + их зеркало)
+  const tris = [], flags = [];
+  let min = [Infinity, Infinity, Infinity], max = [-Infinity, -Infinity, -Infinity];
+  for (let t = 0; t < nT; t++) {
+    const a = I[t * 3] * 3, b = I[t * 3 + 1] * 3, c = I[t * 3 + 2] * 3;
+    const f = structOf(I[t * 3]).layer === 'shell' && SHELLS.has(structOf(I[t * 3]).base) ? 1 : 0;
+    const moved = Math.hypot(P[a] - P0[a], P[a + 1] - P0[a + 1], P[a + 2] - P0[a + 2]);
+    const steps = Math.ceil(moved / 0.004);
+    for (let st = 0; st <= steps; st++) {
+      const k = steps ? st / steps : 1, q = [];
+      for (const v of [a, b, c]) for (let j = 0; j < 3; j++) q.push(P0[v + j] + (P[v + j] - P0[v + j]) * k);
+      const x0 = Math.min(q[0], q[3], q[6]), x1 = Math.max(q[0], q[3], q[6]);
+      if (x0 < BAND) { tris.push(...q); flags.push(f); }
+      if (x1 > -BAND) { tris.push(-q[0], q[1], q[2], -q[3], q[4], q[5], -q[6], q[7], q[8]); flags.push(f); }
+    }
+    for (const q of [a, b, c]) for (let k = 0; k < 3; k++) { const val = k === 0 ? -Math.abs(P[q]) : P[q + k]; min[k] = Math.min(min[k], val); max[k] = Math.max(max[k], val); }
+  }
+  const pad = BAND + 3 * H;
+  const grid = makeGrid(min.map((v) => v - pad), max.map((v) => v + pad), H);
+  log(`сетка ${grid.nx}×${grid.ny}×${grid.nz} = ${(grid.n / 1e6).toFixed(0)} млн узлов, треугольников ${flags.length}`);
+  const D = new Float32Array(grid.n).fill(BAND * BAND), F = new Uint8Array(grid.n);
+  splatTriangles(grid, D, F, Float32Array.from(tris), Uint8Array.from(flags), BAND);
+  log('расстояния посчитаны');
+  const R = [R_BODY, R_HAND];
+  const E = floodExterior(grid, D, F, R);
+  log('наружная область найдена');
+  const { G, samples } = closingField(grid, D, F, E, R, 2.5 * H);
+  log('поле поверхности готово, опорных точек', samples);
+  const mc = marchingCubes(grid, G);
+  log('шагающие кубики: вершин', mc.positions.length / 3, 'треугольников', mc.indices.length / 3);
+  if (signedVolume(mc.positions, mc.indices) < 0) for (let t = 0; t < mc.indices.length; t += 3) { const x = mc.indices[t + 1]; mc.indices[t + 1] = mc.indices[t + 2]; mc.indices[t + 2] = x; }
+  const lc = outerComponents(mc.positions, mc.indices, 5e-6);
+  log('кусков', lc.list.length, '— крупные:', JSON.stringify(lc.list.slice(0, 8)));
+  surf = compact(mc.positions, lc.indices);
+  taubin(surf.positions, surf.indices, Number(opt.smooth ?? 45));
+  log('сглажено; объём половины', (signedVolume(surf.positions, surf.indices) * 1000).toFixed(1), 'л, площадь', area(surf.positions, surf.indices).toFixed(3), 'м²');
+  const head = Buffer.alloc(8);
+  head.writeUInt32LE(surf.positions.length / 3, 0); head.writeUInt32LE(surf.indices.length, 4);
+  fs.writeFileSync(cacheFile, Buffer.concat([head, Buffer.from(surf.positions.buffer, surf.positions.byteOffset, surf.positions.byteLength), Buffer.from(surf.indices.buffer, surf.indices.byteOffset, surf.indices.byteLength)]));
 }
-const shells = [...groups].map(([g, tris]) => {
-  const pos = new Float32Array(tris.length * 9);
-  tris.forEach((t, k) => { for (let e = 0; e < 3; e++) pos.set(P.subarray(I[t * 3 + e] * 3, I[t * 3 + e] * 3 + 3), k * 9 + e * 3); });
-  const geo = new THREE.BufferGeometry();
-  geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
-  const bvh = new MeshBVH(geo);
-  const box = new THREE.Box3().setFromBufferAttribute(geo.attributes.position);
-  return { g, bvh, box };
-});
-console.log('частей для линий', shells.length);
-const segs = [];
-const line = new THREE.Line3(), ident = new THREE.Matrix4();
-const na = new THREE.Vector3(), nb = new THREE.Vector3();
-for (let a = 0; a < shells.length; a++) for (let b = a + 1; b < shells.length; b++) {
-  if (!shells[a].box.intersectsBox(shells[b].box)) continue;
-  shells[a].bvh.bvhcast(shells[b].bvh, ident, {
-    intersectsTriangles(t1, t2) {
-      if (t1.intersectsTriangle(t2, line) && line.distance() > 1e-6) {
-        t1.getNormal(na); t2.getNormal(nb);
-        segs.push([line.start.clone(), line.end.clone(), na.clone().add(nb).normalize()]);
-      }
-      return false;
-    },
+
+// ---------- 3. Упрощение ----------
+{
+  const [idx, err] = MeshoptSimplifier.simplify(surf.indices, surf.positions, 3, Number(opt.tris ?? 120000) * 3, SIMPLIFY_ERROR, ['ErrorAbsolute', 'RegularizeLight']);
+  const c = compact(surf.positions, idx);
+  surf = { positions: c.positions, indices: c.indices };
+  let onPlane = 0;
+  for (let v = 0; v < surf.positions.length / 3; v++) if (surf.positions[v * 3] === 0) onPlane++;
+  log('упрощено: вершин', surf.positions.length / 3, 'треугольников', surf.indices.length / 3, 'ошибка', (err * 1000).toFixed(3), 'мм; на плоскости симметрии', onPlane);
+}
+await writeGlb(io, path.join(WORK, 'stage3.glb'), { position: surf.positions, indices: surf.indices });
+log('готово: отладочная сетка', path.join(WORK, 'stage3.glb'));
+
+// ---------- 4. Мышцы — области на поверхности ----------
+const CAP = 0.02; // дальше 2 см от мышцы поверхность ей не принадлежит
+const SP = surf.positions, SI = surf.indices, nS = SP.length / 3;
+const BONE_CELL = meta.structures.find((s) => s.base === 'ribs' && s.side !== 'left').cell;
+const NO_LABEL = new Set(['linea_alba']); // прямые мышцы живота сходятся прямо на средней линии
+const groups = new Map();
+for (let t = 0; t < I.length; t += 3) {
+  const s = structOf(I[t]);
+  if (NO_LABEL.has(s.base)) continue;
+  const bone = s.layer === 'bones' && s.base !== 'patella';
+  const key = bone ? 'bone' : s.id;
+  let g = groups.get(key);
+  if (!g) {
+    const m = s.mirror ? meta.structures.find((x) => x.id === s.mirror) : s;
+    g = {
+      id: key, base: bone ? 'bone' : s.base, cell: bone ? BONE_CELL : s.cell, mirrorCell: bone ? BONE_CELL : m.cell, sided: !bone && s.side === 'right',
+      bias: bone ? -0.0015 : s.layer === 'shell' && s.base !== 'head' ? 0.003 : DEEP.has(s.base) ? -0.003 : 0, tris: [],
+    };
+    groups.set(key, g);
+  }
+  for (let q = 0; q < 3; q++) { const v = I[t + q] * 3; g.tris.push(P[v], P[v + 1], P[v + 2]); }
+}
+const labels = [...groups.values()];
+const phi = labels.map(() => new Float32Array(nS).fill(-CAP));
+{
+  const pt = new THREE.Vector3(), hit = {};
+  labels.forEach((g, li) => {
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.BufferAttribute(Float32Array.from(g.tris), 3));
+    const bvh = new MeshBVH(geo);
+    geo.computeBoundingBox();
+    const bb = geo.boundingBox.clone().expandByScalar(CAP), f = phi[li];
+    for (let v = 0; v < nS; v++) {
+      pt.set(SP[v * 3], SP[v * 3 + 1], SP[v * 3 + 2]);
+      if (!bb.containsPoint(pt)) continue;
+      const r = bvh.closestPointToPoint(pt, hit, 0, CAP);
+      if (r) f[v] = Math.max(-CAP, -r.distance + g.bias);
+    }
+    g.tris = null;
   });
 }
-console.log('отрезков пересечений', segs.length);
-
-// Кубики пресса: горизонтальные сечения прямой мышцы живота, только передняя сторона.
+log('расстояния до', labels.length, 'структур посчитаны');
+const adj = adjacency(nS, SI);
 {
-  const tris = [];
-  for (let t = 0; t < nT; t++) if (baseOf(cellOfV[I[t * 3]]) === 'rectus_abdominis') tris.push(t);
-  let y0 = Infinity, y1 = -Infinity;
-  for (const t of tris) for (let e = 0; e < 3; e++) { const y = P[I[t * 3 + e] * 3 + 1]; y0 = Math.min(y0, y); y1 = Math.max(y1, y); }
-  const a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3(), n = new THREE.Vector3();
-  for (const f of [0.47, 0.645, 0.81]) {
-    const h = y0 + (y1 - y0) * f;
-    for (const t of tris) {
-      a.fromArray(P, I[t * 3] * 3); b.fromArray(P, I[t * 3 + 1] * 3); c.fromArray(P, I[t * 3 + 2] * 3);
-      n.fromArray(N, I[t * 3] * 3);
-      if (n.z < 0.35) continue;
-      const pts = [];
-      for (const [p, q] of [[a, b], [b, c], [c, a]]) {
-        if ((p.y - h) * (q.y - h) < 0) pts.push(p.clone().lerp(q, (h - p.y) / (q.y - p.y)));
+  // сглаживание полей по поверхности: границы областей становятся плавными
+  const tmp = new Float32Array(nS), IT = Number(opt.phismooth ?? 12);
+  for (const f of phi) {
+    let any = false;
+    for (let v = 0; v < nS; v++) if (f[v] > -CAP) { any = true; break; }
+    if (!any) continue;
+    for (let it = 0; it < IT; it++) {
+      for (let v = 0; v < nS; v++) {
+        let s = 0;
+        const a = adj.start[v], b = adj.start[v + 1];
+        for (let q = a; q < b; q++) s += f[adj.nbr[q]];
+        tmp[v] = b > a ? 0.5 * f[v] + 0.5 * s / (b - a) : f[v];
       }
-      if (pts.length === 2) segs.push([pts[0], pts[1], n.clone()]);
+      f.set(tmp);
     }
   }
 }
-
-// Отрезки → ломаные → сглаживание (Чайкин) → чуть наружу по нормали, чтобы линия лежала на поверхности.
-const key = (v) => `${Math.round(v.x * 4e3)},${Math.round(v.y * 4e3)},${Math.round(v.z * 4e3)}`;
-const adj = new Map(), pt = new Map(), nrm = new Map();
-for (const [p, q, n] of segs) {
-  const kp = key(p), kq = key(q);
-  if (kp === kq) continue;
-  pt.set(kp, p); pt.set(kq, q);
-  for (const k of [kp, kq]) (nrm.get(k) ?? nrm.set(k, new THREE.Vector3()).get(k)).add(n);
-  (adj.get(kp) ?? adj.set(kp, new Set()).get(kp)).add(kq);
-  (adj.get(kq) ?? adj.set(kq, new Set()).get(kq)).add(kp);
+const lab = new Int32Array(nS);
+for (let v = 0; v < nS; v++) { let best = 0, bv = -Infinity; for (let l = 0; l < labels.length; l++) if (phi[l][v] > bv) { bv = phi[l][v]; best = l; } lab[v] = best; }
+const vArea = new Float32Array(nS);
+for (let t = 0; t < SI.length; t += 3) {
+  const a = SI[t] * 3, b = SI[t + 1] * 3, c = SI[t + 2] * 3;
+  const ux = SP[b] - SP[a], uy = SP[b + 1] - SP[a + 1], uz = SP[b + 2] - SP[a + 2], vx = SP[c] - SP[a], vy = SP[c + 1] - SP[a + 1], vz = SP[c + 2] - SP[a + 2];
+  const ar = Math.hypot(uy * vz - uz * vy, uz * vx - ux * vz, ux * vy - uy * vx) / 6;
+  vArea[SI[t]] += ar; vArea[SI[t + 1]] += ar; vArea[SI[t + 2]] += ar;
 }
-const used = new Set();
-const ek = (a, b) => (a < b ? a + '|' + b : b + '|' + a);
-const polylines = [];
-const walk = (start, next) => {
-  const chain = [start];
-  let prev = start, cur = next;
-  used.add(ek(start, next));
-  while (cur) {
-    chain.push(cur);
-    let nx = null;
-    for (const c of adj.get(cur)) if (c !== prev && !used.has(ek(cur, c))) { nx = c; break; }
-    if (!nx) break;
-    used.add(ek(cur, nx));
-    prev = cur; cur = nx;
+{
+  // мелкие островки отдаются соседям
+  const MIN_ISLAND = Number(opt.island ?? 1.5) * 1e-4; // м²
+  for (let pass = 0; pass < 8; pass++) {
+    const comp = new Int32Array(nS).fill(-1), info = [];
+    for (let v0 = 0; v0 < nS; v0++) {
+      if (comp[v0] >= 0) continue;
+      const id = info.length, stack = [v0], rec = { area: 0, verts: [], lab: lab[v0] };
+      comp[v0] = id;
+      while (stack.length) {
+        const v = stack.pop();
+        rec.area += vArea[v]; rec.verts.push(v);
+        for (let q = adj.start[v]; q < adj.start[v + 1]; q++) { const n = adj.nbr[q]; if (comp[n] < 0 && lab[n] === rec.lab) { comp[n] = id; stack.push(n); } }
+      }
+      info.push(rec);
+    }
+    let changed = 0;
+    for (const rec of info) {
+      if (rec.area >= MIN_ISLAND) continue;
+      const votes = new Map();
+      for (const v of rec.verts) for (let q = adj.start[v]; q < adj.start[v + 1]; q++) { const l = lab[adj.nbr[q]]; if (l !== rec.lab) votes.set(l, (votes.get(l) ?? 0) + 1); }
+      let best = -1, bn = 0;
+      for (const [l, n] of votes) if (n > bn) { bn = n; best = l; }
+      if (best < 0) continue;
+      for (const v of rec.verts) lab[v] = best;
+      changed++;
+    }
+    if (!changed) break;
+    log('островков убрано', changed);
   }
-  return chain;
+}
+{
+  // Выравнивание границ: каждая точка «голосует» вместе с окрестностью (по настоящему расстоянию, а не по сетке),
+  // и область выбирается заново. Граница ведёт себя как натянутая нить: дрожь и ступеньки сетки исчезают.
+  const SIGMA = Number(opt.sigma ?? 0.006), RAD = 2.5 * SIGMA, STEPS = Number(opt.tension ?? 3);
+  const SN = vertexNormals(SP, SI);
+  const hk = (x, y, z) => (x + 512) * 1048576 + (y + 512) * 1024 + (z + 512), cellOf = (v, j) => Math.floor(SP[v * 3 + j] / RAD);
+  const hash = new Map();
+  for (let v = 0; v < nS; v++) { const k = hk(cellOf(v, 0), cellOf(v, 1), cellOf(v, 2)); (hash.get(k) ?? hash.set(k, []).get(k)).push(v); }
+  const nStart = new Uint32Array(nS + 1), nIdx = [], nW = [];
+  for (let v = 0; v < nS; v++) {
+    const cx = cellOf(v, 0), cy = cellOf(v, 1), cz = cellOf(v, 2), px = SP[v * 3], py = SP[v * 3 + 1], pz = SP[v * 3 + 2];
+    for (let x = cx - 1; x <= cx + 1; x++) for (let y = cy - 1; y <= cy + 1; y++) for (let z = cz - 1; z <= cz + 1; z++) {
+      const list = hash.get(hk(x, y, z));
+      if (!list) continue;
+      for (const w of list) {
+        const dx = SP[w * 3] - px, dy = SP[w * 3 + 1] - py, dz = SP[w * 3 + 2] - pz, d2 = dx * dx + dy * dy + dz * dz;
+        if (d2 > RAD * RAD || SN[v * 3] * SN[w * 3] + SN[v * 3 + 1] * SN[w * 3 + 1] + SN[v * 3 + 2] * SN[w * 3 + 2] < 0.2) continue;
+        nIdx.push(w); nW.push(vArea[w] * Math.exp(-d2 / (2 * SIGMA * SIGMA)));
+      }
+    }
+    nStart[v + 1] = nIdx.length;
+  }
+  log('окрестности: в среднем соседей', (nIdx.length / nS).toFixed(0));
+  const acc = new Float64Array(labels.length), next = new Int32Array(nS);
+  for (let step = 0; step <= STEPS; step++) {
+    const last = step === STEPS;
+    if (last) for (const f of phi) f.fill(0);
+    let moved = 0;
+    for (let v = 0; v < nS; v++) {
+      const touched = [];
+      let total = 0;
+      for (let q = nStart[v]; q < nStart[v + 1]; q++) { const l = lab[nIdx[q]]; if (acc[l] === 0) touched.push(l); acc[l] += nW[q]; total += nW[q]; }
+      let best = lab[v], bv = acc[best];
+      for (const l of touched) if (acc[l] > bv) { bv = acc[l]; best = l; }
+      if (last) for (const l of touched) phi[l][v] = acc[l] / total;
+      for (const l of touched) acc[l] = 0;
+      next[v] = best;
+      if (best !== lab[v]) moved++;
+    }
+    lab.set(next);
+    log('выравнивание границ, шаг', step + 1, '— вершин сменило область:', moved);
+  }
+  // после этого phi — размытая принадлежность; по ней же ставятся точки разреза
+}
+{
+  const ar = new Float64Array(labels.length);
+  for (let v = 0; v < nS; v++) ar[lab[v]] += vArea[v];
+  const list = labels.map((g, l) => [g.id, ar[l] * 1e4]).sort((a, b) => b[1] - a[1]);
+  log('видно структур:', list.filter((x) => x[1] > 0).length, 'из', labels.length);
+  fs.writeFileSync(path.join(WORK, 'areas.txt'), list.map(([id, a]) => `${a.toFixed(1).padStart(8)} см²  ${id}`).join('\n'));
+}
+
+// Кубики пресса: прямая мышца живота делится на четыре части плавными дугами.
+const RECTUS = labels.findIndex((g) => g.base === 'rectus_abdominis');
+const absS = new Float32Array(nS), sub = new Uint8Array(nS);
+let absThr = [];
+{
+  let y0 = Infinity, y1 = -Infinity;
+  for (let v = 0; v < nS; v++) if (lab[v] === RECTUS) { y0 = Math.min(y0, SP[v * 3 + 1]); y1 = Math.max(y1, SP[v * 3 + 1]); }
+  absThr = (opt.abs ?? '0.47,0.645,0.81').split(',').map((k) => y0 + (y1 - y0) * Number(k));
+  for (let v = 0; v < nS; v++) {
+    if (lab[v] !== RECTUS) continue;
+    absS[v] = SP[v * 3 + 1] + 0.16 * (Math.abs(SP[v * 3]) - 0.035); // перемычки слегка провисают к середине
+    sub[v] = absS[v] < absThr[0] ? 0 : absS[v] < absThr[1] ? 1 : absS[v] < absThr[2] ? 2 : 3;
+  }
+  log('пресс: по высоте от', y0.toFixed(3), 'до', y1.toFixed(3));
+}
+
+// ---------- 5. Разрез по границам и расстояние до границы ----------
+const key2 = (v) => lab[v] * 4 + sub[v];
+const cutT = (a, b) => { // доля пути от a к b, где проходит граница
+  let t = 0.5;
+  if (lab[a] === lab[b]) { const thr = absThr[Math.min(sub[a], sub[b])]; t = (thr - absS[a]) / (absS[b] - absS[a]); }
+  else { const fa = phi[lab[a]][a] - phi[lab[b]][a], fb = phi[lab[a]][b] - phi[lab[b]][b]; if (fa - fb > 1e-9) t = fa / (fa - fb); }
+  return Math.min(0.98, Math.max(0.02, t));
 };
-const order = [...adj.keys()].sort((a, b) => (adj.get(a).size !== 2) - (adj.get(b).size !== 2)).reverse(); // сначала концы
-for (const s of order) for (const n of adj.get(s)) if (!used.has(ek(s, n))) polylines.push(walk(s, n));
-// Вся видимая поверхность — для проверки, не спрятана ли точка линии под другой мышцей.
-const allBVH = (() => {
-  const tris = [];
-  for (let t = 0; t < nT; t++) if (groupOf(cellOfV[I[t * 3]])) tris.push(t);
-  const pos = new Float32Array(tris.length * 9);
-  tris.forEach((t, k) => { for (let e = 0; e < 3; e++) pos.set(P.subarray(I[t * 3 + e] * 3, I[t * 3 + e] * 3 + 3), k * 9 + e * 3); });
+const pos = Array.from(SP); // уникальные точки: исходные вершины, потом точки разреза
+const cutId = new Map();
+const cutPoint = (a, b) => {
+  const k = a < b ? a * nS + b : b * nS + a;
+  let id = cutId.get(k);
+  if (id === undefined) {
+    const t = cutT(a, b);
+    id = pos.length / 3;
+    for (let j = 0; j < 3; j++) pos.push(SP[a * 3 + j] + (SP[b * 3 + j] - SP[a * 3 + j]) * t);
+    cutId.set(k, id);
+    cutInfo.set(id, { a, b, t });
+  }
+  return id;
+};
+const cutInfo = new Map(), centres = [];
+const oTri = [], oLab = [], segs = []; // треугольники по точкам, метка каждого, отрезки границ
+const emit = (a, b, c, l) => { oTri.push(a, b, c); oLab.push(l); };
+for (let t = 0; t < SI.length; t += 3) {
+  const v = [SI[t], SI[t + 1], SI[t + 2]], k = v.map(key2);
+  if (k[0] === k[1] && k[1] === k[2]) { emit(v[0], v[1], v[2], k[0]); continue; }
+  if (k[0] !== k[1] && k[1] !== k[2] && k[0] !== k[2]) {
+    const m = [cutPoint(v[0], v[1]), cutPoint(v[1], v[2]), cutPoint(v[2], v[0])], c = pos.length / 3;
+    for (let j = 0; j < 3; j++) pos.push((pos[m[0] * 3 + j] + pos[m[1] * 3 + j] + pos[m[2] * 3 + j]) / 3);
+    centres.push([c, m[0], m[1], m[2]]);
+    for (let e = 0; e < 3; e++) { // вершина e, прилегающие точки разреза m[e] (к следующей) и m[e+2] (к предыдущей)
+      emit(v[e], m[e], c, k[e]); emit(v[e], c, m[(e + 2) % 3], k[e]);
+      segs.push(m[e], c);
+    }
+    continue;
+  }
+  const e = k[1] === k[2] ? 0 : k[0] === k[2] ? 1 : 2; // одиночная вершина
+  const a = v[e], b = v[(e + 1) % 3], c = v[(e + 2) % 3], mab = cutPoint(a, b), mca = cutPoint(c, a);
+  emit(a, mab, mca, k[e]);
+  const kb = k[(e + 1) % 3];
+  const d1 = Math.hypot(pos[mab * 3] - pos[c * 3], pos[mab * 3 + 1] - pos[c * 3 + 1], pos[mab * 3 + 2] - pos[c * 3 + 2]);
+  const d2 = Math.hypot(pos[mca * 3] - pos[b * 3], pos[mca * 3 + 1] - pos[b * 3 + 1], pos[mca * 3 + 2] - pos[b * 3 + 2]);
+  if (d1 < d2) { emit(mab, b, c, kb); emit(mab, c, mca, kb); } else { emit(mab, b, mca, kb); emit(b, c, mca, kb); }
+  segs.push(mab, mca);
+}
+{
+  // Разглаживание границ: каждая точка разреза скользит по своему ребру к середине между соседями по линии.
+  const nb = new Map();
+  const link = (a, b) => { (nb.get(a) ?? nb.set(a, []).get(a)).push(b); };
+  for (let q = 0; q < segs.length; q += 2) { link(segs[q], segs[q + 1]); link(segs[q + 1], segs[q]); }
+  const IT = Number(opt.relax ?? 0);
+  for (let it = 0; it < IT; it++) {
+    for (const [id, c] of cutInfo) {
+      const n = nb.get(id);
+      if (!n || lab[c.a] === lab[c.b]) continue; // перемычки пресса и так ровные
+      let tx, ty, tz;
+      if (n.length === 2) { tx = (pos[n[0] * 3] + pos[n[1] * 3]) / 2; ty = (pos[n[0] * 3 + 1] + pos[n[1] * 3 + 1]) / 2; tz = (pos[n[0] * 3 + 2] + pos[n[1] * 3 + 2]) / 2; }
+      else if (n.length === 1 && SP[c.a * 3] === 0 && SP[c.b * 3] === 0) { tx = 0; ty = pos[n[0] * 3 + 1]; tz = pos[n[0] * 3 + 2]; } // на средней линии сосед — своё же отражение
+      else continue;
+      const ax = SP[c.a * 3], ay = SP[c.a * 3 + 1], az = SP[c.a * 3 + 2], dx = SP[c.b * 3] - ax, dy = SP[c.b * 3 + 1] - ay, dz = SP[c.b * 3 + 2] - az;
+      const want = Math.min(0.98, Math.max(0.02, ((tx - ax) * dx + (ty - ay) * dy + (tz - az) * dz) / (dx * dx + dy * dy + dz * dz)));
+      c.t += 0.5 * (want - c.t);
+      pos[id * 3] = ax + dx * c.t; pos[id * 3 + 1] = ay + dy * c.t; pos[id * 3 + 2] = az + dz * c.t;
+    }
+    for (const [c, m0, m1, m2] of centres) for (let j = 0; j < 3; j++) pos[c * 3 + j] = (pos[m0 * 3 + j] + pos[m1 * 3 + j] + pos[m2 * 3 + j]) / 3;
+  }
+}
+// средняя линия тела — тоже граница там, где сходятся левая и правая мышцы
+for (let t = 0; t < oTri.length; t += 3) {
+  if (!labels[oLab[t / 3] >> 2].sided) continue;
+  for (let e = 0; e < 3; e++) { const a = oTri[t + e], b = oTri[t + (e + 1) % 3]; if (pos[a * 3] === 0 && pos[b * 3] === 0) segs.push(a, b); }
+}
+{
+  // Ребро между двумя точками разных линий (не вдоль линии) делится пополам — иначе оно само рисовалось бы линией.
+  const n0 = pos.length / 3, onLine = new Uint8Array(n0), isSeg = new Set();
+  for (let q = 0; q < segs.length; q += 2) { const a = segs[q], b = segs[q + 1]; onLine[a] = onLine[b] = 1; isSeg.add(a < b ? a * n0 + b : b * n0 + a); }
+  const r = splitEdges(pos, oTri, (a, b) => a < n0 && b < n0 && onLine[a] && onLine[b] && !isSeg.has(a < b ? a * n0 + b : b * n0 + a), 1);
+  const l2 = r.source.map((t) => oLab[t]);
+  pos.length = 0; for (const x of r.positions) pos.push(x);
+  oTri.length = 0; for (const x of r.indices) oTri.push(x);
+  oLab.length = 0; for (const x of l2) oLab.push(x);
+  log('лишних «мостиков» между линиями разделено', r.parents.length);
+}
+const nP = pos.length / 3;
+log('разрезано: точек', nP, 'треугольников', oTri.length / 3, 'отрезков границ', segs.length / 2);
+
+const EDGE_CAP = 0.012;
+const edgeDist = new Float32Array(nP).fill(EDGE_CAP);
+{
+  const cell = EDGE_CAP, hash = new Map(), hk = (x, y, z) => (x + 512) * 1048576 + (y + 512) * 1024 + (z + 512);
+  for (let s = 0; s < segs.length; s += 2) {
+    const a = segs[s] * 3, b = segs[s + 1] * 3;
+    const lo = [0, 1, 2].map((j) => Math.floor((Math.min(pos[a + j], pos[b + j]) - EDGE_CAP) / cell)), hi = [0, 1, 2].map((j) => Math.floor((Math.max(pos[a + j], pos[b + j]) + EDGE_CAP) / cell));
+    for (let x = lo[0]; x <= hi[0]; x++) for (let y = lo[1]; y <= hi[1]; y++) for (let z = lo[2]; z <= hi[2]; z++) { const k = hk(x, y, z); (hash.get(k) ?? hash.set(k, []).get(k)).push(s); }
+  }
+  for (let v = 0; v < nP; v++) {
+    const px = pos[v * 3], py = pos[v * 3 + 1], pz = pos[v * 3 + 2];
+    const list = hash.get(hk(Math.floor(px / cell), Math.floor(py / cell), Math.floor(pz / cell)));
+    if (!list) continue;
+    let best = EDGE_CAP * EDGE_CAP;
+    for (const s of list) {
+      const a = segs[s] * 3, b = segs[s + 1] * 3;
+      const dx = pos[b] - pos[a], dy = pos[b + 1] - pos[a + 1], dz = pos[b + 2] - pos[a + 2];
+      const l2 = dx * dx + dy * dy + dz * dz;
+      let u = l2 > 0 ? ((px - pos[a]) * dx + (py - pos[a + 1]) * dy + (pz - pos[a + 2]) * dz) / l2 : 0;
+      u = Math.min(1, Math.max(0, u));
+      const ex = pos[a] + dx * u - px, ey = pos[a + 1] + dy * u - py, ez = pos[a + 2] + dz * u - pz, d2 = ex * ex + ey * ey + ez * ez;
+      if (d2 < best) best = d2;
+    }
+    edgeDist[v] = Math.sqrt(best);
+  }
+}
+
+// ---------- 6. Бороздки, тени, зеркало, запись ----------
+const oI = Uint32Array.from(oTri);
+let PP = Float32Array.from(pos);
+let NN = vertexNormals(PP, oI);
+{
+  // лёгкие бороздки вдоль границ мышц (на прессе глубже): рельеф читается и без линий
+  const rect = new Uint8Array(nP);
+  for (let t = 0; t < oTri.length; t += 3) if (oLab[t / 3] >> 2 === RECTUS) { rect[oTri[t]] = rect[oTri[t + 1]] = rect[oTri[t + 2]] = 1; }
+  const G = Number(opt.groove ?? 0.0009), GA = Number(opt.grooveabs ?? 0.0022);
+  for (let v = 0; v < nP; v++) {
+    const d = edgeDist[v];
+    const g = rect[v] ? GA * Math.exp(-((d / 0.0045) ** 2)) : G * Math.exp(-((d / 0.003) ** 2));
+    PP[v * 3] -= NN[v * 3] * g; PP[v * 3 + 1] -= NN[v * 3 + 1] * g; PP[v * 3 + 2] -= NN[v * 3 + 2] * g;
+  }
+  NN = vertexNormals(PP, oI);
+}
+const shade = new Float32Array(nP).fill(1);
+{
+  // затенение складок: сколько неба видно из каждой точки
+  const full = new Float32Array(nP * 6), fi = new Uint32Array(oI.length * 2);
+  for (let v = 0; v < nP; v++) { full.set([PP[v * 3], PP[v * 3 + 1], PP[v * 3 + 2]], v * 3); full.set([-PP[v * 3], PP[v * 3 + 1], PP[v * 3 + 2]], (nP + v) * 3); }
+  for (let t = 0; t < oI.length; t += 3) { fi.set([oI[t], oI[t + 1], oI[t + 2]], t); fi.set([oI[t] + nP, oI[t + 2] + nP, oI[t + 1] + nP], oI.length + t); }
   const geo = new THREE.BufferGeometry();
-  geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
-  return new MeshBVH(geo);
-})();
-const ray = new THREE.Ray();
-const visible = ({ p, n }) => {
-  ray.origin.copy(p).addScaledVector(n, 0.005);
-  ray.direction.copy(n);
-  const hit = allBVH.raycastFirst(ray, THREE.DoubleSide);
-  return !hit || hit.distance > 0.03;
-};
-// Рамер — Дуглас — Пекер: убрать лишние точки, оставить форму (допуск 1.2 мм).
-const rdp = (pts, eps) => {
-  if (pts.length < 3) return pts;
-  const A = pts[0].p, B = pts[pts.length - 1].p, l = new THREE.Line3(A, B), c = new THREE.Vector3();
-  let dmax = 0, idx = 0;
-  for (let i = 1; i < pts.length - 1; i++) { l.closestPointToPoint(pts[i].p, true, c); const d = c.distanceTo(pts[i].p); if (d > dmax) { dmax = d; idx = i; } }
-  if (dmax <= eps) return [pts[0], pts[pts.length - 1]];
-  return [...rdp(pts.slice(0, idx + 1), eps).slice(0, -1), ...rdp(pts.slice(idx), eps)];
-};
-const out = [];
-let kept = 0;
-const pieces = [];
-for (const ch of polylines) {
-  const all = ch.map((k) => ({ p: pt.get(k).clone(), n: nrm.get(k).clone().normalize() }));
-  // Разрезать на видимые куски.
-  let cur = [];
-  for (const q of all) {
-    if (visible(q)) cur.push(q);
-    else { if (cur.length > 1) pieces.push(cur); cur = []; }
-  }
-  if (cur.length > 1) pieces.push(cur);
-}
-for (let pts of pieces) {
-  let len = 0;
-  for (let i = 1; i < pts.length; i++) len += pts[i].p.distanceTo(pts[i - 1].p);
-  if (len < 0.015) continue;
-  pts = rdp(pts, 0.0012);
-  for (let it = 0; it < 2; it++) {
-    const nx = [pts[0]];
-    const m = pts.length - 1;
-    for (let i = 0; i < m; i++) {
-      const A = pts[i], B = pts[i + 1];
-      nx.push({ p: A.p.clone().lerp(B.p, 0.25), n: A.n.clone().lerp(B.n, 0.25).normalize() });
-      nx.push({ p: A.p.clone().lerp(B.p, 0.75), n: A.n.clone().lerp(B.n, 0.75).normalize() });
+  geo.setAttribute('position', new THREE.BufferAttribute(full, 3)); geo.setIndex(new THREE.BufferAttribute(fi, 1));
+  const bvh = new MeshBVH(geo);
+  const RAYS = 48, FAR = 0.1, dirs = [];
+  for (let i = 0; i < RAYS; i++) { const u = (i + 0.5) / RAYS, r = Math.sqrt(u), th = i * 2.399963; dirs.push([r * Math.cos(th), r * Math.sin(th), Math.sqrt(1 - u)]); }
+  const ray = new THREE.Ray(), n = new THREE.Vector3(), tx = new THREE.Vector3(), ty = new THREE.Vector3();
+  for (let v = 0; v < nP; v++) {
+    n.set(NN[v * 3], NN[v * 3 + 1], NN[v * 3 + 2]);
+    tx.set(Math.abs(n.y) < 0.9 ? 0 : 1, Math.abs(n.y) < 0.9 ? 1 : 0, 0).cross(n).normalize(); ty.crossVectors(n, tx);
+    ray.origin.set(PP[v * 3], PP[v * 3 + 1], PP[v * 3 + 2]).addScaledVector(n, 0.0012);
+    let occ = 0;
+    for (const d of dirs) {
+      ray.direction.set(0, 0, 0).addScaledVector(tx, d[0]).addScaledVector(ty, d[1]).addScaledVector(n, d[2]);
+      const h = bvh.raycastFirst(ray, THREE.DoubleSide, 0, FAR);
+      if (h) occ += 1 - h.distance / FAR;
     }
-    nx.push(pts[m]);
-    pts = nx;
+    shade[v] = 1 - occ / RAYS;
   }
-  kept++;
-  for (let i = 1; i < pts.length; i++) {
-    const A = pts[i - 1].p.clone().addScaledVector(pts[i - 1].n, 0.0012);
-    const B = pts[i].p.clone().addScaledVector(pts[i].n, 0.0012);
-    out.push(A.x, A.y, A.z, B.x, B.y, B.z);
+  // лёгкое разглаживание теней по сетке
+  const a2 = adjacency(nP, oI), tmp = new Float32Array(nP);
+  for (let it = 0; it < 2; it++) {
+    for (let v = 0; v < nP; v++) { let s = 0; const a = a2.start[v], b = a2.start[v + 1]; for (let q = a; q < b; q++) s += shade[a2.nbr[q]]; tmp[v] = b > a ? 0.5 * shade[v] + 0.5 * s / (b - a) : shade[v]; }
+    shade.set(tmp);
   }
+  let lo = 1, hi = 0;
+  for (let v = 0; v < nP; v++) { lo = Math.min(lo, shade[v]); hi = Math.max(hi, shade[v]); }
+  log('тени посчитаны: от', lo.toFixed(2), 'до', hi.toFixed(2));
 }
-// Отрезки — int16 в рамке фигуры (меньше файл): [minX,minY,minZ,scale] float32 + int16[].
-const box = { min: [-0.6, -0.15, -0.4], size: 1.9 };
-const head = new Float32Array([...box.min, box.size]);
-const q = new Int16Array(out.length);
-for (let i = 0; i < out.length; i++) if (out[i] < box.min[i % 3] || out[i] > box.min[i % 3] + box.size) throw new Error('линия вне рамки');
-for (let i = 0; i < out.length; i++) q[i] = Math.round(((out[i] - box.min[i % 3]) / box.size) * 65535 - 32768);
-fs.writeFileSync(`${OUT}/body-lines.bin`, Buffer.concat([Buffer.from(head.buffer), Buffer.from(q.buffer)]));
-{ let hi = 0, mx = -9; for (let i = 1; i < out.length; i += 3) { if (out[i] > 1.8) hi++; mx = Math.max(mx, out[i]); } console.log('точек линий выше 1.8 м:', hi, 'макс', mx.toFixed(2)); }
-console.log('линий', kept, 'отрезков', out.length / 6, 'файл', (16 + q.byteLength) / 1024 | 0, 'КБ');
-
-// ---------- 5. Сетка ----------
-const doc = new Document();
-const buf = doc.createBuffer();
-const prim = doc.createPrimitive()
-  .setAttribute('POSITION', doc.createAccessor().setType('VEC3').setArray(P).setBuffer(buf))
-  .setAttribute('NORMAL', doc.createAccessor().setType('VEC3').setArray(N).setBuffer(buf))
-  .setAttribute('TEXCOORD_0', doc.createAccessor().setType('VEC2').setArray(Float32Array.from(U)).setBuffer(buf))
-  .setIndices(doc.createAccessor().setType('SCALAR').setArray(Uint32Array.from(I)).setBuffer(buf));
-doc.createScene().addChild(doc.createNode('body').setMesh(doc.createMesh('body').addPrimitive(prim)));
-doc.createExtension(EXTMeshoptCompression).setRequired(true).setEncoderOptions({ method: EXTMeshoptCompression.EncoderMethod.QUANTIZE });
-await doc.transform(meshopt({ encoder: MeshoptEncoder, level: 'medium' }));
-await io.write(`${OUT}/body.glb`, doc);
-console.log('сетка', fs.statSync(`${OUT}/body.glb`).size / 1024 | 0, 'КБ');
+{
+  // вершины: своя на каждую пару (точка, метка); вторая половина — зеркало
+  const ROWS = meta.palette.rows ?? 8;
+  const vid = new Map(), oP = [], oN = [], oU = [], oE = [], oIdx = [];
+  const vert = (p, l, mirror) => {
+    const k = (p * 2048 + l) * 2 + (mirror ? 1 : 0);
+    let id = vid.get(k);
+    if (id === undefined) {
+      id = oP.length / 3;
+      const g = labels[l >> 2], sx = mirror ? -1 : 1;
+      oP.push(PP[p * 3] * sx, PP[p * 3 + 1], PP[p * 3 + 2]); oN.push(NN[p * 3] * sx, NN[p * 3 + 1], NN[p * 3 + 2]);
+      const sh = Math.min(1, Math.max(0, (shade[p] - 0.35) / 0.6));
+      oU.push(((mirror ? g.mirrorCell : g.cell) + 0.5) / CELLS, (0.5 + sh * (ROWS - 1)) / ROWS);
+      oE.push(edgeDist[p] / EDGE_CAP);
+      vid.set(k, id);
+    }
+    return id;
+  };
+  for (let t = 0; t < oTri.length; t += 3) {
+    const l = oLab[t / 3];
+    oIdx.push(vert(oTri[t], l, false), vert(oTri[t + 1], l, false), vert(oTri[t + 2], l, false));
+    oIdx.push(vert(oTri[t], l, true), vert(oTri[t + 2], l, true), vert(oTri[t + 1], l, true));
+  }
+  const mesh = { position: Float32Array.from(oP), normal: Float32Array.from(oN), uv: Float32Array.from(oU), edge: Float32Array.from(oE), indices: Uint32Array.from(oIdx) };
+  await writeGlb(io, path.join(WORK, 'stage6.glb'), mesh);
+  const out = opt.out ?? path.join(path.dirname(fileURLToPath(import.meta.url)), '../../public/models/body.glb');
+  await writeGlb(io, out, mesh, true);
+  log('готово:', out, (fs.statSync(out).size / 1048576).toFixed(2), 'МБ; вершин', oP.length / 3, 'треугольников', oIdx.length / 3);
+}

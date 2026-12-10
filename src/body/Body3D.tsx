@@ -8,15 +8,18 @@ import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 import { ShaderPass } from 'three/examples/jsm/postprocessing/ShaderPass.js';
-import { LineSegments2 } from 'three/examples/jsm/lines/LineSegments2.js';
-import { LineSegmentsGeometry } from 'three/examples/jsm/lines/LineSegmentsGeometry.js';
-import { LineMaterial } from 'three/examples/jsm/lines/LineMaterial.js';
+import { MeshBVH, acceleratedRaycast } from 'three-mesh-bvh';
 import { CELL_MUSCLE, CELL_OTHER, MUSCLES_3D, PALETTE } from './muscles3d';
 import { click } from '../sound';
 
 // Модель: human-muscle-rig © Robin Neubauer, CC BY 4.0, по BodyParts3D © DBCLS, CC BY 4.0.
+// Файл готовит scripts/body/build-body.mjs: одна сплошная поверхность, мышцы — области на ней.
+// У каждой вершины есть _edge — расстояние до ближайшей границы мышц (0…1, где 1 = 12 мм и дальше);
+// по нему линии рисуются прямо на поверхности и остаются гладкими при любом приближении.
 const MODEL = `${import.meta.env.BASE_URL}models/body.glb`;
 const NEON: RGB = [255, 34, 68];
+/** Толще этого (в долях от 12 мм) линия не становится, как бы далеко ни была фигура: иначе мелкие мышцы зальёт. */
+const LINE_MAX = 0.19;
 
 type RGB = [number, number, number];
 /** Цвет CSS-переменной темы в RGB. */
@@ -28,42 +31,53 @@ function cssColor(name: string): RGB {
 const mix = (a: RGB, b: RGB, t: number): RGB => [0, 1, 2].map((i) => Math.round(a[i] + (b[i] - a[i]) * t)) as RGB;
 const toColor = ([r, g, b]: RGB) => new THREE.Color().setRGB(r / 255, g / 255, b / 255, THREE.SRGBColorSpace);
 
-/** Мелкие мышцы кистей и стоп: в линиях и при «накачке» сливаем их с кожей, иначе на пальцах каша. */
-const HAND_FOOT = new Set(['thenar_muscles', 'adductor_pollicis', 'hypothenar_muscles', 'interossei_hand', 'lumbricals_hand', 'abductor_hallucis',
-  'flexor_digitorum_brevis', 'little_toe_muscles', 'flexor_hallucis_brevis', 'adductor_hallucis', 'extensor_hallucis_brevis', 'interossei_foot',
-  'long_plantar_ligament', 'flexor_retinaculum']);
+type LineUniforms = { lineColor: { value: THREE.Color }; lineWidth: { value: number }; lineMix: { value: number } };
 
-const LINES = `${import.meta.env.BASE_URL}models/body-lines.bin`;
+/** Сила линии в точке: 1 на границе мышц, плавно 0 в стороне. Ширина — в пикселях экрана. */
+const LINE_GLSL = `
+  float edgeLine(float e, float width) {
+    float perPx = max(fwidth(e), 1e-5);
+    float hw = min(width, ${LINE_MAX.toFixed(3)} / perPx);
+    float d = e / perPx;
+    return (1.0 - smoothstep(hw - 0.6, hw + 0.6, d)) * min(1.0, hw / 0.7) * step(e, 0.995);
+  }`;
 
-/** Линии стыков мышц и кубиков пресса (готовит scripts/body/build-body.mjs): int16 в рамке фигуры. */
-async function loadLines(): Promise<Float32Array> {
-  const buf = await (await fetch(LINES)).arrayBuffer();
-  const [x0, y0, z0, size] = new Float32Array(buf, 0, 4);
-  const q = new Int16Array(buf, 16);
-  const out = new Float32Array(q.length);
-  const min = [x0, y0, z0];
-  for (let i = 0; i < q.length; i++) out[i] = ((q[i] + 32768) / 65535) * size + min[i % 3];
-  return out;
+/** Добавить к обычному материалу линии по границам мышц. */
+function withLines<T extends THREE.Material>(mat: T, u: LineUniforms): T {
+  mat.onBeforeCompile = (shader) => {
+    Object.assign(shader.uniforms, u);
+    shader.vertexShader = `attribute float _edge;\nvarying float vEdge;\n${shader.vertexShader}`.replace('#include <begin_vertex>', '#include <begin_vertex>\n  vEdge = _edge;');
+    shader.fragmentShader = `varying float vEdge;\nuniform vec3 lineColor;\nuniform float lineWidth;\nuniform float lineMix;\n${LINE_GLSL}\n${shader.fragmentShader}`
+      .replace('#include <map_fragment>', '#include <map_fragment>\n  diffuseColor.rgb = mix(diffuseColor.rgb, lineColor, edgeLine(vEdge, lineWidth) * lineMix);');
+  };
+  return mat;
 }
 
-/** Тёмное тело с лёгким красным свечением по краю силуэта (неон). Цвет клетки палитры — подсветка мышцы. */
-function neonBodyMaterial(map: THREE.Texture) {
+/** Неон: тёмное тело, по границам мышц — светящиеся красные линии, по краю силуэта — лёгкий отсвет. */
+function neonBodyMaterial(map: THREE.Texture, u: LineUniforms) {
   return new THREE.ShaderMaterial({
-    uniforms: { map: { value: map }, rim: { value: toColor(NEON) } },
+    uniforms: { map: { value: map }, ...u },
     vertexShader: `
-      varying vec3 vN; varying vec3 vV; varying vec2 vUv;
+      attribute float _edge;
+      varying vec3 vN; varying vec3 vV; varying vec2 vUv; varying float vEdge;
       void main() {
-        vUv = uv;
+        vUv = uv; vEdge = _edge;
         vec4 mv = modelViewMatrix * vec4(position, 1.0);
         vN = normalize(normalMatrix * normal); vV = normalize(-mv.xyz);
         gl_Position = projectionMatrix * mv;
       }`,
     fragmentShader: `
-      uniform sampler2D map; uniform vec3 rim;
-      varying vec3 vN; varying vec3 vV; varying vec2 vUv;
+      uniform sampler2D map; uniform vec3 lineColor; uniform float lineWidth; uniform float lineMix;
+      varying vec3 vN; varying vec3 vV; varying vec2 vUv; varying float vEdge;
+      ${LINE_GLSL}
       void main() {
-        float f = 1.0 - abs(dot(normalize(vN), normalize(vV)));
-        gl_FragColor = vec4(texture2D(map, vUv).rgb + rim * (pow(f, 4.0) * 0.2), 1.0);
+        float facing = abs(dot(normalize(vN), normalize(vV)));
+        float f = 1.0 - facing;
+        float core = edgeLine(vEdge, lineWidth);
+        float halo = edgeLine(vEdge, lineWidth * 3.2) * 0.22;
+        // у самого края силуэта линии гаснут: там они сливаются в кашу
+        float line = max(core, halo) * smoothstep(0.05, 0.3, facing) * lineMix;
+        gl_FragColor = vec4(texture2D(map, vUv).rgb + lineColor * (pow(f, 4.0) * 0.2 + line), 1.0);
         #include <colorspace_fragment>
       }`,
     side: THREE.DoubleSide,
@@ -71,8 +85,8 @@ function neonBodyMaterial(map: THREE.Texture) {
 }
 
 /**
- * Линии по границам мышц и по силуэту. Сглаженные: толщина — доля соседних точек (16 штук на двух кольцах),
- * у которых другая мышца, поэтому край линии мягкий, без «лесенки».
+ * Контур силуэта для неона: в отдельный буфер рисуется глубина, линия — там, где она скачком меняется
+ * (край фигуры, рука перед телом). Край мягкий: 36 проб на трёх кольцах.
  */
 const EDGE_SHADER = {
   uniforms: { tDiffuse: { value: null }, ids: { value: null }, px: { value: new THREE.Vector2() }, color: { value: new THREE.Color() }, glow: { value: 1 } },
@@ -84,7 +98,6 @@ const EDGE_SHADER = {
       vec4 base = texture2D(tDiffuse, vUv);
       float c = texture2D(ids, vUv).r;
       if (c < 0.001) c = 100.0;
-      // 36 точек на трёх кольцах — мягкий край линии.
       float diff = 0.0;
       for (int i = 0; i < 12; i++) {
         float a = float(i) * 0.523599;
@@ -94,14 +107,14 @@ const EDGE_SHADER = {
         diff += far(texture2D(ids, vUv + d * 2.9).r, c) * 0.35;
       }
       float line = smoothstep(2.2, 7.5, diff);
-      gl_FragColor = vec4(mix(base.rgb, color * glow, line), max(base.a, line * step(0.5, glow)));
+      gl_FragColor = vec4(mix(base.rgb, color * glow, line), max(base.a, line));
     }`,
 };
 
 export type Body3DMode = 'solid' | 'neon' | 'flat';
 
 /**
- * Фигура из 3D-модели (111 мышц).
+ * Фигура из 3D-модели.
  * solid — объёмная в цветах темы, вращать пальцем, приближать двумя пальцами;
  * neon — то же, тёмная, из красных светящихся линий;
  * flat — спереди и сзади рядом, без вращения: касание или ведение пальцем подсвечивает мышцу.
@@ -165,9 +178,11 @@ export default function Body3D({ levels, info, size = 360, mode = 'solid' }: {
       controls.update();
     }
 
-    // Контур: в отдельный буфер рисуем глубину, край — где она скачком меняется (силуэт, рука перед телом).
     const pr = renderer.getPixelRatio();
-    const idTarget = new THREE.WebGLRenderTarget(w * pr, h * pr, { type: THREE.HalfFloatType, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter });
+    const lineU: LineUniforms = { lineColor: { value: new THREE.Color() }, lineWidth: { value: (neon ? 0.85 : flat ? 1.15 : 0.75) * pr }, lineMix: { value: 1 } };
+
+    // Неон: поверх тела — контур силуэта и свечение. В буфер глубины попадает только само тело.
+    const idTarget = neon ? new THREE.WebGLRenderTarget(w * pr, h * pr, { type: THREE.HalfFloatType, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter }) : null;
     const idMat = new THREE.ShaderMaterial({
       vertexShader: `varying float vD; void main(){ vec4 mv = modelViewMatrix * vec4(position, 1.0); vD = -mv.z; gl_Position = projectionMatrix * mv; }`,
       fragmentShader: `varying float vD; void main(){ gl_FragColor = vec4(vD, 0.0, 0.0, 1.0); }`,
@@ -175,16 +190,16 @@ export default function Body3D({ levels, info, size = 360, mode = 'solid' }: {
     });
     let composer: EffectComposer | null = null;
     let edges: ShaderPass | null = null;
-    if (mode !== 'solid') {
-      composer = new EffectComposer(renderer, new THREE.WebGLRenderTarget(w * pr, h * pr, { type: THREE.HalfFloatType }));
+    if (neon) {
+      composer = new EffectComposer(renderer, new THREE.WebGLRenderTarget(w * pr, h * pr, { type: THREE.HalfFloatType, samples: 4 }));
       composer.addPass(new RenderPass(scene, camera, undefined, new THREE.Color(0), 0));
       edges = new ShaderPass(EDGE_SHADER);
       composer.addPass(edges);
-      if (neon) composer.addPass(new UnrealBloomPass(new THREE.Vector2(w, h), 0.9, 0.35, 0.3));
+      composer.addPass(new UnrealBloomPass(new THREE.Vector2(w, h), 0.75, 0.35, 0.32));
       composer.addPass(new OutputPass());
     }
 
-    // Палитра: клетка на мышцу, строки — запечённая тень (см. INTEGRATION.md модели).
+    // Палитра: клетка на мышцу, строки — запечённая тень в складках.
     const { cells, cellPixels, rows, width, height, shadeMin } = PALETTE;
     const data = new Uint8Array(width * height * 4);
     const palette = new THREE.DataTexture(data, width, height, THREE.RGBAFormat);
@@ -203,7 +218,7 @@ export default function Body3D({ levels, info, size = 360, mode = 'solid' }: {
     const render = () => {
       cancelAnimationFrame(frame);
       frame = requestAnimationFrame(() => {
-        if (!composer) return renderer.render(scene, camera);
+        if (!composer || !idTarget) return renderer.render(scene, camera);
         const bg = scene.background;
         scene.background = null;
         scene.overrideMaterial = idMat;
@@ -226,28 +241,26 @@ export default function Body3D({ levels, info, size = 360, mode = 'solid' }: {
       if (neon) {
         const dark: RGB = [8, 5, 10];
         edges!.uniforms.color.value = toColor(NEON);
-        edges!.uniforms.glow.value = 1.15;
-        lineMat?.color.copy(toColor(NEON)).multiplyScalar(1.15);
+        edges!.uniforms.glow.value = 1.1;
+        lineU.lineColor.value.copy(toColor(NEON)).multiplyScalar(1.15);
         for (let c = 0; c < cells; c++) {
           const m = CELL_MUSCLE[c];
           const part = m ? MUSCLES_3D[m][1] : '';
-          if (m && m === picked) fillCell(c, mix(dark, NEON, 0.4), 0);
-          else if (m && lv[part] !== undefined) fillCell(c, mix(dark, NEON, 0.04 + 0.12 * lv[part]), 0);
+          if (m && m === picked) fillCell(c, mix(dark, NEON, 0.42), 0);
+          else if (m && lv[part] !== undefined) fillCell(c, mix(dark, NEON, 0.05 + 0.14 * lv[part]), 0);
           else fillCell(c, dark, 0);
         }
       } else {
-        const dim = cssColor('--dim'), head = cssColor('--head'), on = cssColor('--accent'), sel = cssColor('--pick');
+        const bg = cssColor('--bg'), dim = cssColor('--dim'), head = cssColor('--head'), on = cssColor('--accent'), sel = cssColor('--pick');
         const base = flat ? dim : mix(dim, head, 0.55);
-        const shade = flat ? 0.45 : 1;
-        if (edges) {
-          edges.uniforms.color.value = toColor(cssColor('--bg'));
-          edges.uniforms.glow.value = 0.999;
-        }
-        lineMat?.color.copy(toColor(cssColor('--bg')));
+        const shade = flat ? 0.5 : 1;
+        // Плоская: линии цветом фона — чёткие. Объёмная: линии лишь слегка темнее мышцы, рельеф делает остальное.
+        lineU.lineColor.value.copy(toColor(flat ? bg : mix(bg, [0, 0, 0], 0.35)));
+        lineU.lineMix.value = flat ? 1 : 0.6;
         for (let c = 0; c < cells; c++) {
           const m = CELL_MUSCLE[c];
           const other = CELL_OTHER[c];
-          if (!m || HAND_FOOT.has(m)) { fillCell(c, other && other !== 'bone' ? head : flat ? head : base, shade); continue; }
+          if (!m) { fillCell(c, other && other !== 'bone' ? head : flat ? head : base, shade); continue; }
           const part = MUSCLES_3D[m][1];
           if (m === picked) fillCell(c, sel, shade);
           else if (lv[part] !== undefined) fillCell(c, mix(base, on, 0.3 + 0.7 * lv[part]), shade);
@@ -285,39 +298,31 @@ export default function Body3D({ levels, info, size = 360, mode = 'solid' }: {
     const loader = new GLTFLoader();
     loader.setMeshoptDecoder(MeshoptDecoder);
     let dead = false;
-    const lineMat = mode === 'solid' ? null : new LineMaterial({ linewidth: neon ? 1.4 : 1.2, worldUnits: false, transparent: false });
-    lineMat?.resolution.set(w, h);
-    let lines: Float32Array | null = null;
-    const linesReady = mode === 'solid' ? Promise.resolve() : loadLines().then((l) => { lines = l; }).catch(() => {});
-    loader.load(MODEL, async (gltf) => {
-      await linesReady;
+    loader.load(MODEL, (gltf) => {
       if (dead) return;
-      gltf.scene.updateMatrixWorld(true); // сжатая сетка хранит масштаб в узле
+      gltf.scene.updateMatrixWorld(true);
       const srcs: THREE.Mesh[] = [];
       gltf.scene.traverse((o) => (o as THREE.Mesh).isMesh && srcs.push(o as THREE.Mesh));
       const mat = neon
-        ? neonBodyMaterial(palette)
+        ? neonBodyMaterial(palette, lineU)
         : flat
-          ? new THREE.MeshBasicMaterial({ map: palette, side: THREE.DoubleSide })
-          : new THREE.MeshStandardMaterial({ map: palette, roughness: 0.5, metalness: 0.05, side: THREE.DoubleSide });
-      if (mode !== 'solid') mat.polygonOffset = true, mat.polygonOffsetFactor = 1, mat.polygonOffsetUnits = 2;
+          ? withLines(new THREE.MeshBasicMaterial({ map: palette, side: THREE.DoubleSide }), lineU)
+          : withLines(new THREE.MeshStandardMaterial({ map: palette, roughness: 0.55, metalness: 0.05, side: THREE.DoubleSide }), lineU);
       const front = new THREE.Group(), back = new THREE.Group();
+      const v = new THREE.Vector3();
       for (const src of srcs) {
-        const m = new THREE.Mesh(src.geometry, mat);
-        m.applyMatrix4(src.matrixWorld);
-        front.add(m);
-        meshes.push(m);
-        if (flat) {
-          const b = new THREE.Mesh(src.geometry, mat);
-          b.applyMatrix4(src.matrixWorld);
-          back.add(b);
-          meshes.push(b);
+        // Сжатая сетка хранит координаты целыми числами, а масштаб — в узле: переводим в обычные метры.
+        const g = src.geometry, p = g.attributes.position, world = new Float32Array(p.count * 3);
+        for (let i = 0; i < p.count; i++) v.fromBufferAttribute(p, i).applyMatrix4(src.matrixWorld).toArray(world, i * 3);
+        g.setAttribute('position', new THREE.BufferAttribute(world, 3));
+        g.computeBoundingSphere();
+        g.boundsTree = new MeshBVH(g); // быстрый поиск мышцы под пальцем
+        for (const group of flat ? [front, back] : [front]) {
+          const m = new THREE.Mesh(g, mat);
+          m.raycast = acceleratedRaycast;
+          group.add(m);
+          meshes.push(m);
         }
-      }
-      if (lines && lineMat) {
-        const g = new LineSegmentsGeometry().setPositions(lines);
-        front.add(new LineSegments2(g, lineMat));
-        if (flat) back.add(new LineSegments2(g, lineMat));
       }
       scene.add(front);
       if (flat) {
@@ -332,14 +337,14 @@ export default function Body3D({ levels, info, size = 360, mode = 'solid' }: {
 
     // Касание без сдвига — выбрать мышцу; со сдвигом — вращение. В плоской — мышца идёт за пальцем.
     const ray = new THREE.Raycaster();
+    ray.firstHitOnly = true;
     let down: { x: number; y: number } | null = null;
     let current: string | null = null;
     const pickAt = (e: PointerEvent) => {
       const r = renderer.domElement.getBoundingClientRect();
       ray.setFromCamera(new THREE.Vector2(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1), camera);
       const hit = ray.intersectObjects(meshes, false)[0];
-      const m = hit?.uv ? CELL_MUSCLE[Math.floor(hit.uv.x * cells)] ?? null : null;
-      return m && !HAND_FOOT.has(m) ? m : null;
+      return hit?.uv ? CELL_MUSCLE[Math.floor(hit.uv.x * cells)] ?? null : null;
     };
     const choose = (m: string | null) => {
       if (m === current) return;
@@ -369,8 +374,7 @@ export default function Body3D({ levels, info, size = 360, mode = 'solid' }: {
       const nw = el.clientWidth;
       renderer.setSize(nw, h);
       composer?.setSize(nw, h);
-      lineMat?.resolution.set(nw, h);
-      idTarget.setSize(nw * pr, h * pr);
+      idTarget?.setSize(nw * pr, h * pr);
       if (flat) frame2d(nw / h);
       else {
         (camera as THREE.PerspectiveCamera).aspect = nw / h;
@@ -390,7 +394,7 @@ export default function Body3D({ levels, info, size = 360, mode = 'solid' }: {
       mo.disconnect();
       controls?.dispose();
       composer?.dispose();
-      idTarget.dispose();
+      idTarget?.dispose();
       idMat.dispose();
       scene.traverse((o) => (o as THREE.Mesh).geometry?.dispose());
       renderer.dispose();
