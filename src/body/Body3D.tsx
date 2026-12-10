@@ -8,6 +8,9 @@ import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 import { ShaderPass } from 'three/examples/jsm/postprocessing/ShaderPass.js';
+import { LineSegments2 } from 'three/examples/jsm/lines/LineSegments2.js';
+import { LineSegmentsGeometry } from 'three/examples/jsm/lines/LineSegmentsGeometry.js';
+import { LineMaterial } from 'three/examples/jsm/lines/LineMaterial.js';
 import { CELL_MUSCLE, CELL_OTHER, MUSCLES_3D, PALETTE } from './muscles3d';
 import { click } from '../sound';
 
@@ -30,68 +33,17 @@ const HAND_FOOT = new Set(['thenar_muscles', 'adductor_pollicis', 'hypothenar_mu
   'flexor_digitorum_brevis', 'little_toe_muscles', 'flexor_hallucis_brevis', 'adductor_hallucis', 'extensor_hallucis_brevis', 'interossei_foot',
   'long_plantar_ligament', 'flexor_retinaculum']);
 
-/** Насколько «накачать» мышцу (доля от PUMP метров) — по части тела. Глубокие почти не трогаем, чтобы не вылезали. */
-const PUMP = 0.016;
-const PUMP_PART: Record<string, number> = {
-  chest: 1, front_deltoids: 1.15, back_deltoids: 1.15, biceps: 1.1, brachialis: 0.9, triceps: 1.05, forearm: 0.6, trapezius: 1,
-  upper_back: 1, teres: 1, lower_back: 0.6, abs: 0.35, obliques: 0.4, gluteal: 0.8, quadriceps: 0.9, hamstring: 0.85, abductors: 0.6,
-  calves: 0.8, soleus: 0.7, neck: 0.5,
-};
-const DEEP = new Set(['transversus_abdominis', 'internal_oblique', 'psoas_major', 'iliacus', 'pelvic_floor', 'deep_spinal_muscles', 'quadratus_lumborum',
-  'subscapularis', 'pectoralis_minor', 'vastus_intermedius', 'gluteus_minimus', 'piriformis', 'deep_hip_rotators', 'tibialis_posterior',
-  'flexor_digitorum_profundus', 'supinator', 'adductor_brevis', 'linea_alba', 'patellar_ligament', 'calcaneal_tendon', 'larynx']);
-const pumpOf = (cell: number) => {
-  const m = CELL_MUSCLE[cell];
-  if (!m || HAND_FOOT.has(m)) return 0;
-  return (DEEP.has(m) ? 0.3 : 1) * (PUMP_PART[MUSCLES_3D[m][1]] ?? 0.5);
-};
-/** Номер для поиска границ: у каждой мышцы свой, всё остальное (кожа, кости, кисти, стопы) — одно целое. */
-const lineId = (cell: number) => {
-  const m = CELL_MUSCLE[cell];
-  return m && !HAND_FOOT.has(m) ? cell + 2 : 1;
-};
+const LINES = `${import.meta.env.BASE_URL}models/body-lines.bin`;
 
-const qkey = (x: number, y: number, z: number) => `${Math.round(x * 2e4)},${Math.round(y * 2e4)},${Math.round(z * 2e4)}`;
-
-/** Запечь позу покоя в обычную сетку и «накачать» мышцы вдоль нормали. */
-function bake(src: THREE.Mesh) {
-  const g = src.geometry;
-  const n = g.attributes.position.count;
-  const uv = g.attributes.uv as THREE.BufferAttribute;
-  const nrm = g.attributes.normal as THREE.BufferAttribute;
-  const nm = new THREE.Matrix3().getNormalMatrix(src.matrixWorld);
-  const P = new Float32Array(n * 3), N = new Float32Array(n * 3), ID = new Float32Array(n);
-  const v = new THREE.Vector3(), w = new THREE.Vector3();
-  const cellOf = (i: number) => Math.floor(uv.getX(i) * PALETTE.cells);
-  for (let i = 0; i < n; i++) {
-    (src as THREE.SkinnedMesh).getVertexPosition(i, v);
-    v.applyMatrix4(src.matrixWorld);
-    w.fromBufferAttribute(nrm, i).applyMatrix3(nm).normalize();
-    P.set([v.x, v.y, v.z], i * 3);
-    N.set([w.x, w.y, w.z], i * 3);
-    ID[i] = lineId(cellOf(i));
-  }
-  // Нормаль для сдвига — средняя по совпадающим точкам, чтобы шов не разошёлся.
-  const keys = Array.from({ length: n }, (_, i) => qkey(P[i * 3], P[i * 3 + 1], P[i * 3 + 2]) + ':' + cellOf(i));
-  const avg = new Map<string, THREE.Vector3>();
-  for (let i = 0; i < n; i++) {
-    const a = avg.get(keys[i]) ?? avg.set(keys[i], new THREE.Vector3()).get(keys[i])!;
-    a.x += N[i * 3]; a.y += N[i * 3 + 1]; a.z += N[i * 3 + 2];
-  }
-  for (let i = 0; i < n; i++) {
-    const d = PUMP * pumpOf(cellOf(i));
-    if (!d) continue;
-    const a = avg.get(keys[i])!.clone().normalize();
-    P[i * 3] += a.x * d; P[i * 3 + 1] += a.y * d; P[i * 3 + 2] += a.z * d;
-  }
-  const geo = new THREE.BufferGeometry();
-  geo.setAttribute('position', new THREE.BufferAttribute(P, 3));
-  geo.setAttribute('normal', new THREE.BufferAttribute(N, 3));
-  geo.setAttribute('uv', uv);
-  geo.setAttribute('lineId', new THREE.BufferAttribute(ID, 1));
-  if (g.index) geo.setIndex(g.index);
-  geo.computeBoundingSphere();
-  return geo;
+/** Линии стыков мышц и кубиков пресса (готовит scripts/body/build-body.mjs): int16 в рамке фигуры. */
+async function loadLines(): Promise<Float32Array> {
+  const buf = await (await fetch(LINES)).arrayBuffer();
+  const [x0, y0, z0, size] = new Float32Array(buf, 0, 4);
+  const q = new Int16Array(buf, 16);
+  const out = new Float32Array(q.length);
+  const min = [x0, y0, z0];
+  for (let i = 0; i < q.length; i++) out[i] = ((q[i] + 32768) / 65535) * size + min[i % 3];
+  return out;
 }
 
 /** Тёмное тело с лёгким красным свечением по краю силуэта (неон). Цвет клетки палитры — подсветка мышцы. */
@@ -127,17 +79,19 @@ const EDGE_SHADER = {
   vertexShader: `varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
   fragmentShader: `
     uniform sampler2D tDiffuse; uniform sampler2D ids; uniform vec2 px; uniform vec3 color; uniform float glow; varying vec2 vUv;
+    float far(float n, float c) { if (n < 0.001) n = 100.0; return abs(n - c) > 0.04 + 0.02 * min(n, c) ? 1.0 : 0.0; }
     void main(){
       vec4 base = texture2D(tDiffuse, vUv);
       float c = texture2D(ids, vUv).r;
-      // 24 точки на трёх кольцах: мелкие зубцы на стыках мышц усредняются, линия идёт плавно.
+      if (c < 0.001) c = 100.0;
+      // 36 точек на трёх кольцах — мягкий край линии.
       float diff = 0.0;
       for (int i = 0; i < 12; i++) {
         float a = float(i) * 0.523599;
         vec2 d = vec2(cos(a), sin(a)) * px;
-        diff += abs(texture2D(ids, vUv + d * 0.9).r - c) > 0.5 ? 1.0 : 0.0;
-        diff += abs(texture2D(ids, vUv + d * 1.9).r - c) > 0.5 ? 0.7 : 0.0;
-        diff += abs(texture2D(ids, vUv + d * 2.9).r - c) > 0.5 ? 0.35 : 0.0;
+        diff += far(texture2D(ids, vUv + d * 0.9).r, c) * 1.0;
+        diff += far(texture2D(ids, vUv + d * 1.9).r, c) * 0.7;
+        diff += far(texture2D(ids, vUv + d * 2.9).r, c) * 0.35;
       }
       float line = smoothstep(2.2, 7.5, diff);
       gl_FragColor = vec4(mix(base.rgb, color * glow, line), max(base.a, line * step(0.5, glow)));
@@ -179,17 +133,17 @@ export default function Body3D({ levels, info, size = 360, mode = 'solid' }: {
     const scene = new THREE.Scene();
     if (neon) scene.background = new THREE.Color(0x050307);
     // Плоская: две копии фигуры рядом (спереди и сзади) и камера без перспективы.
-    const FLAT_H = 2.0, FLAT_GAP = 0.86;
+    const FLAT_H = 1.8, FLAT_GAP = 0.8;
     const camera: THREE.PerspectiveCamera | THREE.OrthographicCamera = flat
       ? new THREE.OrthographicCamera(-1, 1, 1, -1, 0.1, 20)
       : new THREE.PerspectiveCamera(28, w / h, 0.05, 20);
     const frame2d = (aspect: number) => {
       const cam = camera as THREE.OrthographicCamera;
-      const half = Math.max(FLAT_H / 2, (FLAT_GAP / 2 + 0.47) / aspect);
+      const half = Math.max(FLAT_H / 2, (FLAT_GAP / 2 + 0.4) / aspect);
       cam.top = half; cam.bottom = -half; cam.left = -half * aspect; cam.right = half * aspect;
       cam.updateProjectionMatrix();
     };
-    camera.position.set(0, flat ? 0.87 : 0.92, flat ? 5 : 4.2);
+    camera.position.set(0, flat ? 0.79 : 0.84, flat ? 5 : 4);
     if (flat) frame2d(w / h);
     scene.add(camera);
     scene.add(new THREE.HemisphereLight(0xdfe8ff, 0x20242c, 1.3));
@@ -203,7 +157,7 @@ export default function Body3D({ levels, info, size = 360, mode = 'solid' }: {
     let controls: OrbitControls | null = null;
     if (!flat) {
       controls = new OrbitControls(camera, renderer.domElement);
-      controls.target.set(0, 0.88, 0);
+      controls.target.set(0, 0.8, 0.08);
       controls.enablePan = false;
       controls.minDistance = 0.6;
       controls.maxDistance = 5;
@@ -211,12 +165,12 @@ export default function Body3D({ levels, info, size = 360, mode = 'solid' }: {
       controls.update();
     }
 
-    // Границы мышц: в отдельный буфер рисуем номер мышцы, по нему находим края.
+    // Контур: в отдельный буфер рисуем глубину, край — где она скачком меняется (силуэт, рука перед телом).
     const pr = renderer.getPixelRatio();
     const idTarget = new THREE.WebGLRenderTarget(w * pr, h * pr, { type: THREE.HalfFloatType, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter });
     const idMat = new THREE.ShaderMaterial({
-      vertexShader: `attribute float lineId; varying float vId; void main(){ vId = lineId; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
-      fragmentShader: `varying float vId; void main(){ gl_FragColor = vec4(vId, 0.0, 0.0, 1.0); }`,
+      vertexShader: `varying float vD; void main(){ vec4 mv = modelViewMatrix * vec4(position, 1.0); vD = -mv.z; gl_Position = projectionMatrix * mv; }`,
+      fragmentShader: `varying float vD; void main(){ gl_FragColor = vec4(vD, 0.0, 0.0, 1.0); }`,
       side: THREE.DoubleSide,
     });
     let composer: EffectComposer | null = null;
@@ -273,6 +227,7 @@ export default function Body3D({ levels, info, size = 360, mode = 'solid' }: {
         const dark: RGB = [8, 5, 10];
         edges!.uniforms.color.value = toColor(NEON);
         edges!.uniforms.glow.value = 1.15;
+        lineMat?.color.copy(toColor(NEON)).multiplyScalar(1.15);
         for (let c = 0; c < cells; c++) {
           const m = CELL_MUSCLE[c];
           const part = m ? MUSCLES_3D[m][1] : '';
@@ -288,6 +243,7 @@ export default function Body3D({ levels, info, size = 360, mode = 'solid' }: {
           edges.uniforms.color.value = toColor(cssColor('--bg'));
           edges.uniforms.glow.value = 0.999;
         }
+        lineMat?.color.copy(toColor(cssColor('--bg')));
         for (let c = 0; c < cells; c++) {
           const m = CELL_MUSCLE[c];
           const other = CELL_OTHER[c];
@@ -329,9 +285,14 @@ export default function Body3D({ levels, info, size = 360, mode = 'solid' }: {
     const loader = new GLTFLoader();
     loader.setMeshoptDecoder(MeshoptDecoder);
     let dead = false;
-    loader.load(MODEL, (gltf) => {
+    const lineMat = mode === 'solid' ? null : new LineMaterial({ linewidth: neon ? 1.4 : 1.2, worldUnits: false, transparent: false });
+    lineMat?.resolution.set(w, h);
+    let lines: Float32Array | null = null;
+    const linesReady = mode === 'solid' ? Promise.resolve() : loadLines().then((l) => { lines = l; }).catch(() => {});
+    loader.load(MODEL, async (gltf) => {
+      await linesReady;
       if (dead) return;
-      gltf.scene.updateMatrixWorld(true);
+      gltf.scene.updateMatrixWorld(true); // сжатая сетка хранит масштаб в узле
       const srcs: THREE.Mesh[] = [];
       gltf.scene.traverse((o) => (o as THREE.Mesh).isMesh && srcs.push(o as THREE.Mesh));
       const mat = neon
@@ -339,17 +300,24 @@ export default function Body3D({ levels, info, size = 360, mode = 'solid' }: {
         : flat
           ? new THREE.MeshBasicMaterial({ map: palette, side: THREE.DoubleSide })
           : new THREE.MeshStandardMaterial({ map: palette, roughness: 0.5, metalness: 0.05, side: THREE.DoubleSide });
+      if (mode !== 'solid') mat.polygonOffset = true, mat.polygonOffsetFactor = 1, mat.polygonOffsetUnits = 2;
       const front = new THREE.Group(), back = new THREE.Group();
       for (const src of srcs) {
-        const geo = bake(src);
-        const m = new THREE.Mesh(geo, mat);
+        const m = new THREE.Mesh(src.geometry, mat);
+        m.applyMatrix4(src.matrixWorld);
         front.add(m);
         meshes.push(m);
         if (flat) {
-          const b = new THREE.Mesh(geo, mat);
+          const b = new THREE.Mesh(src.geometry, mat);
+          b.applyMatrix4(src.matrixWorld);
           back.add(b);
           meshes.push(b);
         }
+      }
+      if (lines && lineMat) {
+        const g = new LineSegmentsGeometry().setPositions(lines);
+        front.add(new LineSegments2(g, lineMat));
+        if (flat) back.add(new LineSegments2(g, lineMat));
       }
       scene.add(front);
       if (flat) {
@@ -401,6 +369,7 @@ export default function Body3D({ levels, info, size = 360, mode = 'solid' }: {
       const nw = el.clientWidth;
       renderer.setSize(nw, h);
       composer?.setSize(nw, h);
+      lineMat?.resolution.set(nw, h);
       idTarget.setSize(nw * pr, h * pr);
       if (flat) frame2d(nw / h);
       else {
