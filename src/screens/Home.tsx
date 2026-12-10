@@ -6,16 +6,38 @@ import { useLiveQuery } from 'dexie-react-hooks';
 import { db } from '../data/db';
 import { BodyMap } from '../body/BodyMap';
 import { exerciseCount, groupShare, muscleLevels, sinceDays, tonnage, weeklyTonnage, workoutDates } from '../data/stats';
-import { fmt, massLabel, toMass, useSettings } from '../data/settings';
+import { fmt, massLabel, setSettings, toMass, useSettings } from '../data/settings';
 import { shortDate, today } from '../data/dates';
 import { useNav } from '../nav';
 import { groupById, musclesOf } from '../data/catalog';
-import { useState } from 'react';
+import { lazy, Suspense, useState } from 'react';
 
 const SPANS = [['last', 'Последняя'], ['7', 'Неделя'], ['30', 'Месяц'], ['all', 'Всё время']] as const;
 type Span = (typeof SPANS)[number][0];
 const FIN = 'fitnes.finished';
 /** Голова, кисти, колени и стопы — не мышцы, подходов по ним не считаем. */
+const Body3D = lazy(() => import('../body/Body3D'));
+
+/** Фигура на главной: плоская или 3D, переключатель под ней запоминается. */
+function Figure({ levels, info }: { levels?: Record<string, number>; info?: (part: string) => string | undefined }) {
+  const s = useSettings();
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 8, alignSelf: 'stretch' }}>
+      {s.body3d ? (
+        <Suspense fallback={<div className="pick-label"><span className="faint">Загружаю 3D…</span></div>}>
+          <Body3D levels={levels} info={info} size={380} />
+        </Suspense>
+      ) : (
+        <BodyMap muscles={[]} levels={levels} size={300} interactive info={info} />
+      )}
+      <div className="seg seg-small" role="group" aria-label="Вид фигуры">
+        <button aria-pressed={!s.body3d} onClick={() => (click('tick'), setSettings({ body3d: false }))}>Плоская</button>
+        <button aria-pressed={s.body3d} onClick={() => (click('tick'), setSettings({ body3d: true }))}>3D</button>
+      </div>
+    </div>
+  );
+}
+
 const PART_IS_MUSCLE = (part: string) => !['head', 'hand', 'knee', 'foot'].includes(part);
 
 export function Home() {
@@ -79,7 +101,7 @@ export function Home() {
                 </button>
               ))}
             </div>
-            <BodyMap muscles={[]} levels={muscleLevels(spanSets, byId)} size={300} interactive
+            <Figure levels={muscleLevels(spanSets, byId)}
               info={(part) => {
                 if (!PART_IS_MUSCLE(part)) return undefined;
                 const n = spanSets.filter((x) => musclesOf(byId.get(x.exerciseId)?.groups ?? []).includes(part)).length;
@@ -102,7 +124,7 @@ export function Home() {
           </section>
         ) : (
           <div className="card empty" style={{ display: 'flex', flexDirection: 'column', gap: 12, alignItems: 'center' }}>
-            <BodyMap muscles={[]} size={240} interactive />
+            <Figure />
             Здесь появится карта мышц и итоги тренировок. Откройте «Упражнения» и запишите первый подход.
           </div>
         )}

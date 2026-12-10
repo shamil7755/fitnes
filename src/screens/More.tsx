@@ -383,7 +383,7 @@ export function SettingsScreen() {
         <div className="faint" style={{ fontSize: 12, textAlign: 'center', lineHeight: 1.6 }}>
           Данные хранятся только на этом устройстве.
           <br />
-          Каталог упражнений: free-exercise-db (общественное достояние) и wger.de (CC BY-SA 4.0). Фигура мышц: react-native-body-highlighter (MIT).
+          Каталог упражнений: free-exercise-db (общественное достояние) и wger.de (CC BY-SA 4.0). Фигура мышц: react-native-body-highlighter (MIT). 3D-фигура: human-muscle-rig © Robin Neubauer (CC BY 4.0) по BodyParts3D © DBCLS (CC BY 4.0).
         </div>
       </div>
     </div>
