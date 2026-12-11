@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useRef, useState } from 'react';
+import { Fragment, useCallback, useEffect, useRef, useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { db, type Exercise, type WorkSet } from '../data/db';
 import { GROUPS, groupById, iconMuscles, musclesOf } from '../data/catalog';
@@ -123,6 +123,62 @@ export function GroupList({ id }: { id: string }) {
   );
 }
 
+/** Крестик в правом верхнем углу всплывающего окна. */
+export function PopupClose({ onClose }: { onClose: () => void }) {
+  return <button className="popup-x" aria-label="Закрыть" onClick={(e) => (e.stopPropagation(), onClose())}>×</button>;
+}
+
+/** Окно правки записанного подхода: повторения, вес, комментарий, дата; удаление — со вторым нажатием. */
+export function SetEditor({ set, onClose }: { set: WorkSet; onClose: () => void }) {
+  const s = useSettings();
+  const ex = useLiveQuery(() => db.exercises.get(set.exerciseId), [set.exerciseId]);
+  const step = s.mass === 'kg' ? 0.25 : 0.5;
+  const [reps, setReps] = useState(set.reps);
+  const [weight, setWeight] = useState(Math.round(toMass(set.weight, s) / step) * step);
+  const [comment, setComment] = useState(set.comment);
+  const [date, setDate] = useState(set.date);
+  const [sure, setSure] = useState(false);
+  useEffect(() => {
+    const esc = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
+    window.addEventListener('keydown', esc);
+    return () => window.removeEventListener('keydown', esc);
+  }, [onClose]);
+  const save = async () => {
+    await db.sets.update(set.id, { reps, weight: fromMass(weight, s), comment: comment.trim(), date });
+    click('tap');
+    toast('Подход исправлен', `${reps} повт × ${fmt(weight)} ${massLabel(s)}`, 'info', 2500, false);
+    onClose();
+  };
+  const remove = async () => {
+    if (!sure) return setSure(true);
+    await db.sets.delete(set.id);
+    toast('Подход удалён', undefined, 'info', 2500, false);
+    onClose();
+  };
+  return (
+    <div className="popup-back" onClick={onClose}>
+      <div className="popup" role="dialog" aria-modal="true" aria-label="Изменить подход" onClick={(e) => e.stopPropagation()}>
+        <PopupClose onClose={onClose} />
+        <div style={{ fontWeight: 700, fontSize: 17, lineHeight: 1.25, paddingRight: 30 }}>Изменить подход</div>
+        {ex && <div className="muted" style={{ fontSize: 14, marginTop: -6 }}>{ex.name}</div>}
+        <div className="wheels" style={{ flexWrap: 'wrap', justifyContent: 'center' }}>
+          <Wheel label="Повторения" values={REPS} value={reps} onChange={setReps} suffix="повт" width={86} />
+          <span className="x">×</span>
+          <SplitWheel label="Вес" value={weight} onChange={setWeight} min={0} max={s.mass === 'kg' ? 400 : 880} frac={step}
+            intSuffix={massLabel(s)} fracFormat={(f) => (s.mass === 'kg' ? String(Math.round(f * 1000)) : f ? ',5' : ',0')} fracSuffix={s.mass === 'kg' ? 'г' : undefined} />
+        </div>
+        <input className="input" placeholder="Комментарий" aria-label="Комментарий" value={comment} onChange={(e) => setComment(e.target.value)} />
+        <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
+          <input className="input" type="date" aria-label="Дата" value={date} max={today()} onChange={(e) => setDate(e.target.value || set.date)} style={{ width: 140, flex: 'none', padding: '11px 6px' }} />
+          <span className="faint" style={{ fontSize: 13 }}>Дата подхода</span>
+        </div>
+        <button className="btn" onClick={save}>Сохранить</button>
+        <button className="btn danger" onClick={remove}>{sure ? 'Точно удалить? Нажмите ещё раз' : 'Удалить подход'}</button>
+      </div>
+    </div>
+  );
+}
+
 export function SetList({ sets, onTap }: { sets: WorkSet[]; onTap?: (s: WorkSet) => void }) {
   const s = useSettings();
   return (
@@ -153,6 +209,7 @@ export function ExerciseLog({ id }: { id: number }) {
   const [comment, setComment] = useState('');
   const [picked, setPicked] = useState<WorkSet | null>(null);
   const [showHow, setShowHow] = useState(false);
+  const closePicked = useCallback(() => setPicked(null), []);
 
   if (!ex) return <div className="screen"><Bar /></div>;
 
@@ -179,7 +236,7 @@ export function ExerciseLog({ id }: { id: number }) {
       signal('workoutStart');
       toast('Тренировка началась', 'Первый подход записан. Хорошей тренировки!', 'win', 3500);
     } else click('tap');
-    if (s.autoRest && date === today()) timer.rest();
+    if (s.autoRest && date === today()) timer.rest(ex.groups);
   };
 
   return (
@@ -220,15 +277,7 @@ export function ExerciseLog({ id }: { id: number }) {
           </div>
         </div>
 
-        {picked && (
-          <div className="card" style={{ display: 'flex', gap: 10, alignItems: 'center' }}>
-            <span style={{ flex: 1 }}>
-              Удалить подход {picked.reps} × {fmt(toMass(picked.weight, s))} {massLabel(s)}?
-            </span>
-            <button className="btn ghost" onClick={() => setPicked(null)}>Нет</button>
-            <button className="btn danger" onClick={async () => (await db.sets.delete(picked.id), setPicked(null))}>Удалить</button>
-          </div>
-        )}
+        {picked && <SetEditor set={picked} onClose={closePicked} />}
 
         {byDate.size === 0 ? (
           <div className="empty">Подходов пока нет. Введите повторения и вес и нажмите «+».</div>
@@ -236,7 +285,7 @@ export function ExerciseLog({ id }: { id: number }) {
           <div className="card flush">
             {[...byDate.entries()].map(([d, list]) => (
               <div key={d}>
-                <div className="date-head">{longDate(d)}</div>
+                <div className="date-head">{longDate(d)}<span className="faint" style={{ float: 'right', fontWeight: 400 }}>нажмите на подход, чтобы изменить</span></div>
                 <SetList sets={list} onTap={setPicked} />
               </div>
             ))}
@@ -304,7 +353,8 @@ function HowPopup({ ex, record, onClose }: { ex: Exercise; record?: string; onCl
     <div className="popup-back" onClick={onClose}>
       <div className="popup" role="dialog" aria-modal="true" aria-label={`Техника: ${ex.name}`}>
         <div className="popup-timer" aria-hidden="true" />
-        <div style={{ fontWeight: 700, fontSize: 17, lineHeight: 1.25 }}>{ex.name}</div>
+        <PopupClose onClose={onClose} />
+        <div style={{ fontWeight: 700, fontSize: 17, lineHeight: 1.25, paddingRight: 30 }}>{ex.name}</div>
         <div className="how-figure">
           <BodyMap muscles={musclesOf(ex.groups)} size={150} />
         </div>
@@ -313,7 +363,7 @@ function HowPopup({ ex, record, onClose }: { ex: Exercise; record?: string; onCl
         <div className="muted" style={{ fontSize: 14, lineHeight: 1.5 }}>{ex.howTo || 'Описание техники пока не добавлено.'}</div>
         {ex.equipment && <div className="faint" style={{ fontSize: 13 }}>Снаряд: {ex.equipment}</div>}
         {record && <div className="faint" style={{ fontSize: 13 }}>Рекорд: {record}</div>}
-        <div className="faint" style={{ fontSize: 12 }}>Закроется само через 20 секунд. Нажмите, чтобы закрыть сейчас.</div>
+        <div className="faint" style={{ fontSize: 12 }}>Закроется само через 20 секунд. Нажмите в любом месте или на крестик, чтобы закрыть сейчас.</div>
       </div>
     </div>
   );

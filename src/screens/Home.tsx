@@ -4,7 +4,7 @@ import { toast } from '../toast';
 import { timer } from '../data/timer';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { db } from '../data/db';
-import { BodyMap } from '../body/BodyMap';
+import { BodyMap, PART_NAMES } from '../body/BodyMap';
 import { exerciseCount, groupShare, muscleLevels, sinceDays, tonnage, weeklyTonnage, workoutDates } from '../data/stats';
 import { fmt, massLabel, setSettings, toMass, useSettings } from '../data/settings';
 import { shortDate, today } from '../data/dates';
@@ -19,13 +19,13 @@ const FIN = 'fitnes.finished';
 const Body3D = lazy(() => import('../body/Body3D'));
 
 /** Фигура на главной: плоская или 3D, переключатель под ней запоминается. */
-function Figure({ levels, info }: { levels?: Record<string, number>; info?: (part: string) => string | undefined }) {
+function Figure({ levels, info, onPick }: { levels?: Record<string, number>; info?: (part: string) => string | undefined; onPick?: (part: string | null) => void }) {
   const s = useSettings();
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 8, alignSelf: 'stretch' }}>
       {/* Пока грузится модель — прежняя нарисованная фигура. */}
       <Suspense fallback={<BodyMap muscles={[]} levels={levels} size={300} interactive info={info} />}>
-        <Body3D levels={levels} info={info} size={s.figure === 'flat' ? 330 : 400} mode={s.figure === 'neon' ? 'neon' : s.figure === 'flat' ? 'flat' : 'solid'} />
+        <Body3D levels={levels} info={info} onPick={onPick} size={s.figure === 'flat' ? 330 : 400} mode={s.figure === 'neon' ? 'neon' : s.figure === 'flat' ? 'flat' : 'solid'} />
       </Suspense>
       <div className="seg seg-small" role="group" aria-label="Вид фигуры">
         {([['flat', 'Плоская'], ['3d', '3D'], ['neon', 'Неон']] as const).map(([id, name]) => (
@@ -42,6 +42,7 @@ export function Home() {
   const s = useSettings();
   const nav = useNav();
   const [span, setSpan] = useState<Span>('last');
+  const [part, setPart] = useState<string | null>(null);
   const [finished, setFinished] = useState(() => localStorage.getItem(FIN));
   const data = useLiveQuery(async () => ({ sets: await db.sets.toArray(), exercises: await db.exercises.toArray() }));
   if (!data) return null;
@@ -66,6 +67,13 @@ export function Home() {
     toast('Тренировка завершена', `${minutes} мин, упражнений: ${exerciseCount(todaySets)}, тоннаж ${w(tonnage(todaySets))} ${unit}. Восстанавливайтесь: белок и сон.`, 'win', 7000);
   };
   const periods = [7, 30, 365].map((d) => ({ d, sets: sinceDays(sets, d) }));
+  const hits = (p: string) => (x: (typeof sets)[number]) => musclesOf(byId.get(x.exerciseId)?.groups ?? []).includes(p);
+  const muscle = part && PART_IS_MUSCLE(part) ? part : null;
+  const muscleSets = muscle ? spanSets.filter(hits(muscle)) : [];
+  const muscleEx = [...new Map(muscleSets.map((x) => [x.exerciseId, x])).keys()].map((id) => ({
+    id, name: byId.get(id)?.name ?? 'Упражнение', sets: muscleSets.filter((x) => x.exerciseId === id),
+  }));
+  const muscleLast = muscleSets.length ? muscleSets.map((x) => x.date).sort().at(-1)! : null;
 
   return (
     <div className="screen">
@@ -99,17 +107,42 @@ export function Home() {
                 </button>
               ))}
             </div>
-            <Figure levels={muscleLevels(spanSets, byId)}
+            <Figure levels={muscleLevels(spanSets, byId)} onPick={setPart}
               info={(part) => {
                 if (!PART_IS_MUSCLE(part)) return undefined;
-                const n = spanSets.filter((x) => musclesOf(byId.get(x.exerciseId)?.groups ?? []).includes(part)).length;
+                const n = spanSets.filter(hits(part)).length;
                 const when = span === 'last' ? 'в последней тренировке' : 'за период';
                 return n ? `Подходов ${when}: ${n}` : `Нет подходов ${when}`;
               }} />
-            <div className="row-between" style={{ fontSize: 13 }}>
-              <span className="muted">{span === 'last' ? shortDate(last) : `Тренировок: ${workoutDates(spanSets).length}`}, упражнений: {exerciseCount(spanSets)}</span>
-              <span className="num" style={{ color: 'var(--accent)' }}>{w(tonnage(spanSets))} {unit}</span>
-            </div>
+            {muscle ? (
+              <div className="muscle-info" aria-live="polite">
+                <div className="row-between" style={{ fontSize: 13 }}>
+                  <span className="muted">{PART_NAMES[muscle] ?? 'Мышца'}: {muscleSets.length ? `упражнений ${muscleEx.length}, подходов ${muscleSets.length}` : 'не работала'}</span>
+                  <span className="num" style={{ color: 'var(--pick)' }}>{w(tonnage(muscleSets))} {unit}</span>
+                </div>
+                {muscleEx.length > 0 && (
+                  <div className="list" style={{ fontSize: 14 }}>
+                    {muscleEx.map((e) => (
+                      <div className="row-between" key={e.id}>
+                        <span>{e.name}</span>
+                        <span className="faint num">{e.sets.length} × · {w(tonnage(e.sets))} {unit}</span>
+                      </div>
+                    ))}
+                  </div>
+                )}
+                <div className="faint" style={{ fontSize: 12 }}>Тоннаж всех упражнений, где работала эта мышца{span === 'last' ? '' : ', за период'}.</div>
+                {muscleLast && (
+                  <button className="btn ghost" onClick={() => nav.push({ s: 'resultDay', date: span === 'last' ? last : muscleLast, muscle })}>
+                    Открыть результаты{span === 'last' ? '' : ` за ${shortDate(muscleLast)}`}
+                  </button>
+                )}
+              </div>
+            ) : (
+              <div className="row-between" style={{ fontSize: 13 }}>
+                <span className="muted">{span === 'last' ? shortDate(last) : `Тренировок: ${workoutDates(spanSets).length}`}, упражнений: {exerciseCount(spanSets)}</span>
+                <span className="num" style={{ color: 'var(--accent)' }}>{w(tonnage(spanSets))} {unit}</span>
+              </div>
+            )}
             <div className="chips">
               {groupShare(spanSets, byId).slice(0, 5).map(({ group, share }) => (
                 <span className="chip" key={group}>{groupById(group)?.name ?? group} · {Math.round(share * 100)}%</span>
@@ -127,7 +160,7 @@ export function Home() {
           </div>
         )}
 
-        {s.tips && (
+        {s.homeTip && (
           <section className="card tip-card" aria-label="Совет дня">
             <div className="faint" style={{ fontSize: 12 }}>Совет дня</div>
             <b>{tip.title}</b>

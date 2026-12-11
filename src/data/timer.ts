@@ -3,7 +3,7 @@ import { useSyncExternalStore } from 'react';
 import { getSettings } from './settings';
 import { signal } from '../sound';
 import { toast } from '../toast';
-import { nextTip } from './tips';
+import { tipFor } from './tips';
 
 export interface TimerState {
   mode: 'watch' | 'timer';
@@ -38,17 +38,15 @@ export const timer = {
   reset() { set({ running: false, elapsed: 0, soonFired: false }); },
   mode(m: TimerState['mode']) { set({ mode: m, running: false, elapsed: 0, soonFired: false }); },
   setRest(sec: number) { set({ total: sec * 1000, elapsed: 0, running: false, soonFired: false }); },
-  /** Запуск отдыха после подхода (с советом, если включено). */
-  rest() {
+  /** Запуск отдыха после подхода. groups — мышцы упражнения: совет (если включён) только про них. */
+  rest(groups: string[] = []) {
     const s = getSettings();
     set({ mode: 'timer', total: s.restSeconds * 1000, elapsed: 0, running: true, startedAt: Date.now(), soonFired: s.restSeconds <= s.soonSeconds });
-    if (s.tips && Date.now() - lastTip > 180000) {
+    const t = s.restTips && Date.now() - lastTip > 180000 ? tipFor(groups) : null;
+    if (t) {
       lastTip = Date.now();
       // Совет — через пару секунд, чтобы не наложиться на «рекорд» или «начало тренировки».
-      setTimeout(() => {
-        const t = nextTip();
-        toast(t.title, t.text, 'tip', 9000);
-      }, 4000);
+      setTimeout(() => toast(t.title, t.text, 'tip', 9000, getSettings().pushTips), 4000);
     }
   },
 };
@@ -63,11 +61,11 @@ setInterval(() => {
   if (!st.soonFired && soon > 0 && left <= soon && left > 0) {
     set({ soonFired: true });
     signal('restSoon');
-    toast(`Через ${Math.ceil(left / 1000)} сек — подход`, 'Подходите к снаряду и настраивайтесь.', 'info', 4000);
+    toast(`Через ${Math.ceil(left / 1000)} сек — подход`, 'Подходите к снаряду и настраивайтесь.', 'info', 4000, getSettings().pushRest);
   }
   if (left <= 0) {
     set({ running: false, elapsed: st.total });
     signal('restEnd');
-    toast('Отдых закончился', 'Начинайте следующий подход.', 'win', 5000);
+    toast('Отдых закончился', 'Начинайте следующий подход.', 'win', 5000, getSettings().pushRest);
   }
 }, 200);

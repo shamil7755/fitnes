@@ -13,7 +13,7 @@ export type Route =
   | { s: 'day'; id: number }
   | { s: 'pick'; dayId: number }
   | { s: 'calendar' }
-  | { s: 'resultDay'; date: string }
+  | { s: 'resultDay'; date: string; muscle?: string }
   | { s: 'more' }
   | { s: 'measures' }
   | { s: 'measure'; kind: string }

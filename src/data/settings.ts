@@ -20,8 +20,14 @@ export interface Settings {
   /** Запускать таймер отдыха после записи подхода. */
   autoRest: boolean;
   timerStyle: TimerStyle;
-  /** Советы по тренировкам и питанию во время отдыха. */
-  tips: boolean;
+  /** Советы во время отдыха — только по мышцам текущего упражнения. */
+  restTips: boolean;
+  /** Совет дня на главной. */
+  homeTip: boolean;
+  /** Советы уведомлением, когда приложение свёрнуто. */
+  pushTips: boolean;
+  /** «Скоро подход» и «Отдых закончился» уведомлением, когда приложение свёрнуто. */
+  pushRest: boolean;
   /** Цели по замерам: вид замера → значение (кг или см). */
   goals: Record<string, number>;
   /** Таймер в карточке упражнения развёрнут (кнопка с часами). */
@@ -65,7 +71,7 @@ export const THEMES: { id: ThemeId; name: string; bg: string; card: string; acce
 const KEY = 'fitnes.settings';
 const DEFAULTS: Settings = { mass: 'kg', length: 'cm', distance: 'km', sound: true, vibrate: true, restSeconds: 90, remindDays: [], theme: 'night',
   sounds: { restSoon: 'soft', restEnd: 'triple', workoutStart: 'chime', workoutEnd: 'fanfare', record: 'fanfare', goal: 'bell' },
-  soonSeconds: 15, volume: 0.8, clicks: true, autoRest: true, timerStyle: 'ring', tips: true, goals: {}, exTimer: false, figure: 'flat',
+  soonSeconds: 15, volume: 0.8, clicks: true, autoRest: true, timerStyle: 'ring', restTips: false, homeTip: false, pushTips: false, pushRest: true, goals: {}, exTimer: false, figure: 'flat',
 };
 
 function load(): Settings {

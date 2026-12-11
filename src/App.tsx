@@ -40,7 +40,7 @@ function render(r: Route) {
     case 'day': return <DayPlan id={r.id} />;
     case 'pick': return <PickExercise dayId={r.dayId} />;
     case 'calendar': return <Calendar />;
-    case 'resultDay': return <ResultDay date={r.date} />;
+    case 'resultDay': return <ResultDay date={r.date} muscle={r.muscle} />;
     case 'more': return <MoreMenu />;
     case 'measures': return <Measures />;
     case 'measure': return <MeasureDetail kind={r.kind} />;

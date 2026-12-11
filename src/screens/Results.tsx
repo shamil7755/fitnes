@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useCallback, useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { db, type WorkSet } from '../data/db';
 import { groupById, iconMuscles } from '../data/catalog';
@@ -7,7 +7,9 @@ import { Bar, Icon, useNav } from '../nav';
 import { addDays, dayMonth, iso, longDate, parseIso, today } from '../data/dates';
 import { groupShare, musclesFor, tonnage } from '../data/stats';
 import { fmt, massLabel, toMass, useSettings } from '../data/settings';
-import { SetList } from './Exercises';
+import { SetEditor, SetList } from './Exercises';
+import { PART_NAMES } from '../body/BodyMap';
+import { musclesOf } from '../data/catalog';
 
 const WD = ['пн', 'вт', 'ср', 'чт', 'пт', 'сб', 'вс'];
 
@@ -62,10 +64,12 @@ export function Calendar() {
   );
 }
 
-export function ResultDay({ date }: { date: string }) {
+export function ResultDay({ date, muscle }: { date: string; muscle?: string }) {
   const s = useSettings();
   const nav = useNav();
   const [desc, setDesc] = useState(false);
+  const [picked, setPicked] = useState<WorkSet | null>(null);
+  const closePicked = useCallback(() => setPicked(null), []);
   const data = useLiveQuery(async () => ({ sets: await db.sets.where('date').equals(date).toArray(), exercises: await db.exercises.toArray() }), [date]);
   if (!data) return <div className="screen"><Bar /></div>;
   const byId = new Map(data.exercises.map((e) => [e.id, e]));
@@ -73,6 +77,12 @@ export function ResultDay({ date }: { date: string }) {
   [...data.sets].sort((a, b) => a.createdAt - b.createdAt).forEach((x) => groups.set(x.exerciseId, [...(groups.get(x.exerciseId) ?? []), x]));
   const entries = [...groups.entries()];
   if (desc) entries.reverse();
+  const usesMuscle = (exId: number) => !!muscle && musclesOf(byId.get(exId)?.groups ?? []).includes(muscle);
+  // Упражнения на выбранную мышцу — первыми.
+  if (muscle) entries.sort((a, b) => Number(usesMuscle(b[0])) - Number(usesMuscle(a[0])));
+  const muscleSets = muscle ? data.sets.filter((x) => usesMuscle(x.exerciseId)) : [];
+  const unit = massLabel(s);
+  const kg = (v: number) => fmt(toMass(v, s), 0);
   const share = groupShare(data.sets, byId);
 
   const shareText = () => {
@@ -102,23 +112,39 @@ export function ResultDay({ date }: { date: string }) {
           <div className="stat"><div className="num">{groups.size}</div><div className="muted">упражнений</div></div>
           <div className="stat"><div className="num">{fmt(toMass(tonnage(data.sets), s), 0)}</div><div className="muted">тоннаж, {massLabel(s)}</div></div>
         </div>
+        {muscle && (
+          <div className="muscle-info">
+            <div className="row-between" style={{ fontSize: 14 }}>
+              <b>{PART_NAMES[muscle] ?? 'Мышца'}</b>
+              <span className="num" style={{ color: 'var(--pick)' }}>{kg(tonnage(muscleSets))} {unit}</span>
+            </div>
+            <div className="muted" style={{ fontSize: 13 }}>Упражнения с этой мышцей выделены и стоят первыми. Подходов: {muscleSets.length}.</div>
+          </div>
+        )}
         <div className="card flush">
           {entries.map(([exId, list]) => {
             const ex = byId.get(exId);
+            const best = Math.max(...list.map((x) => x.weight));
             return (
-              <div key={exId}>
+              <div key={exId} className={muscle ? (usesMuscle(exId) ? 'ex-hit' : 'ex-dim') : undefined}>
                 <button className="item" style={{ background: 'var(--line)' }} onClick={() => nav.push({ s: 'exercise', id: exId })}>
                   <BodyMap muscles={iconMuscles(ex?.groups ?? [])} size={44} side="auto" />
-                  <span className="grow" style={{ fontWeight: 600 }}>{ex?.name ?? 'Упражнение удалено'}</span>
+                  <span className="grow">
+                    <span style={{ fontWeight: 600 }}>{ex?.name ?? 'Упражнение удалено'}</span>
+                    <div className="sub">Подходов {list.length} · лучший вес {kg(best)} {unit}</div>
+                  </span>
+                  <span className="num" style={{ fontSize: 15, color: 'var(--accent)', whiteSpace: 'nowrap' }}>{kg(tonnage(list))} {unit}</span>
                   <span className="chev"><Icon name="chev" size={18} /></span>
                 </button>
-                <SetList sets={list} />
+                <SetList sets={list} onTap={setPicked} />
               </div>
             );
           })}
         </div>
+        <div className="faint" style={{ fontSize: 12, textAlign: 'center', marginTop: -4 }}>Справа — тоннаж упражнения. Нажмите на подход, чтобы изменить или удалить его.</div>
+        {picked && <SetEditor set={picked} onClose={closePicked} />}
         <div className="card">
-          <BodyMap muscles={musclesFor(data.sets, byId)} size={220} />
+          <BodyMap muscles={muscle ? [muscle] : musclesFor(data.sets, byId)} size={220} />
         </div>
         <div className="card" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
           <div style={{ fontWeight: 700 }}>Распределение нагрузки</div>

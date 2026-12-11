@@ -120,13 +120,17 @@ export type Body3DMode = 'solid' | 'neon' | 'flat';
  * flat — спереди и сзади рядом, без вращения: касание или ведение пальцем подсвечивает мышцу.
  * levels — нагрузка по частям 2D-фигуры (0…1), info — строка к подписи для части.
  */
-export default function Body3D({ levels, info, size = 360, mode = 'solid' }: {
+export default function Body3D({ levels, info, size = 360, mode = 'solid', onPick }: {
   levels?: Record<string, number>; info?: (part: string) => string | undefined; size?: number; mode?: Body3DMode;
+  /** Выбрана мышца (часть 2D-фигуры, например 'biceps') или выбор снят. */
+  onPick?: (part: string | null) => void;
 }) {
   const box = useRef<HTMLDivElement>(null);
   const api = useRef<{ paint: (pick: string | null) => void; view: (back: boolean) => void } | null>(null);
   const [pick, setPick] = useState<string | null>(null);
   const [state, setState] = useState<'load' | 'ok' | 'fail'>('load');
+  const onPickRef = useRef(onPick);
+  onPickRef.current = onPick;
   const levelsRef = useRef(levels);
   levelsRef.current = levels;
   const neon = mode === 'neon', flat = mode === 'flat';
@@ -350,6 +354,7 @@ export default function Body3D({ levels, info, size = 360, mode = 'solid' }: {
       if (m === current) return;
       current = m;
       setPick(m);
+      onPickRef.current?.(m ? MUSCLES_3D[m][1] : null);
       paint(m);
       if (m) click('tick');
     };
@@ -407,7 +412,7 @@ export default function Body3D({ levels, info, size = 360, mode = 'solid' }: {
   // Новые данные — перекрасить, выбранная мышца остаётся.
   useEffect(() => { api.current?.paint(pick); }, [levels]); // eslint-disable-line react-hooks/exhaustive-deps
   // Сменили вид — подпись сначала.
-  useEffect(() => setPick(null), [mode]);
+  useEffect(() => (setPick(null), onPickRef.current?.(null)), [mode]);
 
   const part = pick ? MUSCLES_3D[pick][1] : null;
   const extra = part ? info?.(part) : undefined;

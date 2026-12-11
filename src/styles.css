@@ -185,8 +185,10 @@ button { cursor: pointer; }
 
 /* Всплывающие сообщения */
 .toasts { position: fixed; left: 0; right: 0; top: calc(env(safe-area-inset-top) + 8px); z-index: 50; display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 0 12px; pointer-events: none; }
-.toast { pointer-events: none; width: 100%; max-width: 520px; text-align: left; background: var(--card); color: var(--text); border: 1px solid var(--line); border-left: 4px solid var(--accent); border-radius: 14px; padding: 12px 14px; display: flex; flex-direction: column; gap: 3px; box-shadow: 0 10px 30px rgb(0 0 0 / .35); animation: toast-in .35s cubic-bezier(.2,.9,.3,1.2); }
+.toast { pointer-events: auto; touch-action: none; user-select: none; cursor: pointer; position: relative; padding-right: 40px !important; width: 100%; max-width: 520px; text-align: left; background: var(--card); color: var(--text); border: 1px solid var(--line); border-left: 4px solid var(--accent); border-radius: 14px; padding: 12px 14px; display: flex; flex-direction: column; gap: 3px; box-shadow: 0 10px 30px rgb(0 0 0 / .35); animation: toast-in .35s cubic-bezier(.2,.9,.3,1.2); }
 .toast span { font-size: 13px; color: var(--muted); line-height: 1.4; }
+.toast-x { position: absolute; top: 4px; right: 4px; width: 34px; height: 34px; border: 0; border-radius: 99px; background: none; color: var(--faint); font-size: 22px; line-height: 1; display: grid; place-items: center; }
+.toast-x:active { background: var(--dim); }
 .toast.win { border-left-color: #ffd166; }
 .toast.tip { border-left-color: var(--accent); }
 @keyframes toast-in { from { transform: translateY(-20px) scale(.96); opacity: 0; } }
@@ -234,6 +236,11 @@ button { cursor: pointer; }
 /* Окно с техникой */
 .popup-back { position: fixed; inset: 0; z-index: 60; background: rgb(0 0 0 / .55); display: grid; place-items: center; padding: 20px; animation: fade .2s ease-out; }
 .popup { position: relative; overflow: hidden; width: 100%; max-width: 480px; max-height: 80vh; overflow-y: auto; background: var(--card); border: 1px solid var(--line); border-radius: 18px; padding: 20px 18px 16px; display: flex; flex-direction: column; gap: 10px; animation: pop .25s cubic-bezier(.2,.9,.3,1.2); }
+.muscle-info { display: flex; flex-direction: column; gap: 8px; padding: 10px 12px; border-radius: 12px; background: color-mix(in srgb, var(--pick) 9%, transparent); border: 1px solid color-mix(in srgb, var(--pick) 35%, transparent); }
+.muscle-info .list { display: flex; flex-direction: column; gap: 4px; }
+.ex-dim { opacity: .5; }
+.ex-hit > .item { box-shadow: inset 4px 0 0 var(--pick); }
+.popup-x { position: absolute; top: 8px; right: 8px; z-index: 1; width: 38px; height: 38px; border: 0; border-radius: 99px; background: var(--dim); color: var(--text); font-size: 24px; line-height: 1; display: grid; place-items: center; }
 .popup-timer { position: absolute; left: 0; top: 0; height: 3px; width: 100%; background: var(--accent); transform-origin: left; animation: shrink 20s linear forwards; }
 @keyframes shrink { to { transform: scaleX(0); } }
 @keyframes fade { from { opacity: 0; } }

@@ -3,10 +3,39 @@ import { getSettings, type SoundEvent, type SoundId } from './data/settings';
 
 let ctx: AudioContext | null = null;
 function ac() {
+  // iPhone «усыпляет» звук (состояние suspended или interrupted) после паузы, звонка, сворачивания.
+  if (ctx && (ctx.state as string) === 'closed') ctx = null;
   ctx ??= new AudioContext();
-  if (ctx.state === 'suspended') ctx.resume();
+  if (ctx.state !== 'running') ctx.resume().catch(() => {});
   return ctx;
 }
+
+/**
+ * Сигналы таймера должны звучать и при переключателе «Без звука» (как будильник), и поверх музыки:
+ * «transient» — короткий звук, музыка на это время приглушается, а не останавливается.
+ */
+function audioSession(kind: 'transient' | 'auto') {
+  const s = (navigator as Navigator & { audioSession?: { type: string } }).audioSession;
+  if (s) try { s.type = kind; } catch { /* не поддерживается */ }
+}
+
+/** Разбудить звук и сыграть, когда он реально готов (иначе ноты «проигрываются» в тишину). */
+function whenReady(play: () => void) {
+  try {
+    const a = ac();
+    if (a.state === 'running') return play();
+    let done = false;
+    const go = () => { if (!done && a.state === 'running') { done = true; play(); } };
+    a.resume().then(go, () => {});
+    a.addEventListener('statechange', go, { once: true });
+    setTimeout(() => { if (!done) { ctx = null; try { done = true; play(); } catch { /* нет звука */ } } }, 400);
+  } catch {
+    /* звук недоступен */
+  }
+}
+
+// Вернулись в приложение — сразу будим звук, чтобы следующий сигнал не потерялся.
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && ctx) ctx.resume().catch(() => {}); });
 
 /** Нота: частота, начало, длительность, форма, громкость, сдвиг частоты к концу. */
 function tone(f: number, at: number, dur: number, type: OscillatorType = 'sine', gain = 0.3, toF?: number) {
@@ -59,7 +88,10 @@ export function playSound(id: SoundId) {
 export function signal(ev: SoundEvent) {
   const s = getSettings();
   if (s.vibrate) navigator.vibrate?.(VIBRO[ev]);
-  if (s.sound) playSound(s.sounds[ev]);
+  if (!s.sound || s.sounds[ev] === 'none') return;
+  audioSession('transient');
+  whenReady(() => playSound(s.sounds[ev]));
+  setTimeout(() => audioSession('auto'), 3000);
 }
 
 /** Короткий щелчок для колеса прокрутки и кнопок. */
@@ -91,9 +123,7 @@ export function click(kind: 'tick' | 'tap' = 'tick') {
 
 /** iOS разрешает звук только после касания — «будим» звук при первом касании. */
 export function unlockAudio() {
-  const go = () => {
-    try { ac(); } catch { /* нет звука */ }
-    window.removeEventListener('pointerdown', go);
-  };
+  // Каждое касание поддерживает звук «бодрым»: iPhone может усыпить его в любой момент.
+  const go = () => { try { if (!ctx || ctx.state !== 'running') ac(); } catch { /* нет звука */ } };
   window.addEventListener('pointerdown', go);
 }

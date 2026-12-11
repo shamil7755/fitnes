@@ -247,10 +247,13 @@ export function TimerScreen() {
 
 const DAYS = ['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Вс'];
 
-function Toggle({ label, on, set }: { label: string; on: boolean; set: (v: boolean) => void }) {
+function Toggle({ label, sub, on, set }: { label: string; sub?: string; on: boolean; set: (v: boolean) => void }) {
   return (
     <div className="item">
-      <span className="grow">{label}</span>
+      <span className="grow">
+        {label}
+        {sub && <div className="sub">{sub}</div>}
+      </span>
       <div className="seg" style={{ width: 130 }}>
         <button aria-pressed={on} onClick={() => set(true)}>Вкл</button>
         <button aria-pressed={!on} onClick={() => set(false)}>Выкл</button>
@@ -306,7 +309,18 @@ export function NotifyScreen() {
           </div>
           <Toggle label="Щелчки колёс и кнопок" on={s.clicks} set={(v) => setSettings({ clicks: v })} />
           <Toggle label="Отдых после подхода сам" on={s.autoRest} set={(v) => setSettings({ autoRest: v })} />
-          <Toggle label="Советы во время отдыха" on={s.tips} set={(v) => setSettings({ tips: v })} />
+        </div>
+
+        <div className="section-label">Подсказки</div>
+        <div className="card flush list">
+          <Toggle label="Советы во время отдыха" sub="Только про мышцы упражнения, которое вы делаете" on={s.restTips} set={(v) => setSettings({ restTips: v })} />
+          <Toggle label="Совет дня на главной" on={s.homeTip} set={(v) => setSettings({ homeTip: v })} />
+        </div>
+
+        <div className="section-label">Уведомления, когда приложение свёрнуто</div>
+        <div className="card flush list">
+          <Toggle label="Время отдыха" sub="«Скоро подход» и «Отдых закончился»" on={s.pushRest} set={(v) => setSettings({ pushRest: v })} />
+          <Toggle label="Советы" sub="Если включены советы во время отдыха" on={s.pushTips} set={(v) => setSettings({ pushTips: v })} />
         </div>
 
         <div className="section-label">Дни тренировок</div>
