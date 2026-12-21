@@ -76,7 +76,9 @@ export const range = (from: number, to: number, step: number) =>
   Array.from({ length: Math.round((to - from) / step) + 1 }, (_, i) => Math.round((from + i * step) * 100) / 100);
 
 /** Два барабана: целая часть и доли (граммы, миллиметры, десятые). */
-export function SplitWheel({ value, onChange, min, max, frac, intSuffix, fracFormat, fracSuffix, label }: {
+export function SplitWheel({ value, onChange, min, max, frac, intSuffix, fracFormat, fracSuffix, label, intWidth = 96, fracWidth = 84 }: {
+  intWidth?: number;
+  fracWidth?: number;
   value: number;
   onChange: (v: number) => void;
   min: number;
@@ -95,8 +97,8 @@ export function SplitWheel({ value, onChange, min, max, frac, intSuffix, fracFor
   const set = (w: number, p: number) => onChange(Math.round((w + p) * 1000) / 1000);
   return (
     <div className="wheels">
-      <Wheel label={`${label}: ${intSuffix}`} values={ints} value={whole} onChange={(w) => set(w, part)} suffix={intSuffix} width={96} />
-      <Wheel label={`${label}: ${fracSuffix ?? 'доли'}`} values={parts} value={part} onChange={(p) => set(whole, p)} format={fracFormat} suffix={fracSuffix} width={84} />
+      <Wheel label={`${label}: ${intSuffix}`} values={ints} value={whole} onChange={(w) => set(w, part)} suffix={intSuffix} width={intWidth} />
+      <Wheel label={`${label}: ${fracSuffix ?? 'доли'}`} values={parts} value={part} onChange={(p) => set(whole, p)} format={fracFormat} suffix={fracSuffix} width={fracWidth} />
     </div>
   );
 }

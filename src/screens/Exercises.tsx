@@ -23,12 +23,46 @@ export function rpeHint(v: number) {
   return `До отказа оставалось ${rpeText(left)} ${left === 1 ? 'повторение' : left < 1 ? 'повторения (почти отказ)' : left < 5 ? 'повторения' : 'повторений'}`;
 }
 
-/** Барабан RPE с пояснением справа. */
-function RpeWheel({ value, onChange }: { value: number; onChange: (v: number) => void }) {
+/** Окно «Что такое RPE». */
+function RpeHelp({ value, onClose }: { value: number; onClose: () => void }) {
   return (
-    <div className="rpe-row">
-      <Wheel label="RPE" values={RPES} value={value} onChange={onChange} format={rpeText} suffix="RPE" width={96} />
-      <span className="faint" style={{ fontSize: 13, lineHeight: 1.35 }}>{rpeHint(value)}</span>
+    <div className="popup-back" onClick={onClose}>
+      <div className="popup" role="dialog" aria-modal="true" aria-label="Что такое RPE" onClick={(e) => e.stopPropagation()}>
+        <PopupClose onClose={onClose} />
+        <div style={{ fontWeight: 700, fontSize: 17, paddingRight: 30 }}>Что такое RPE</div>
+        <div className="muted" style={{ fontSize: 14, lineHeight: 1.5 }}>
+          RPE — насколько тяжёлым был подход: сколько полных повторений с чистой техникой оставалось до отказа.
+          RPE 10 — отказ, больше ни одного повтора. RPE 9 — оставалось одно повторение, 8 — два, 7 — три.
+          Половинки: 9,5 — может быть, вышло бы ещё одно. 11 — сверх отказа, с помощью или читингом.
+        </div>
+        <div className="muted" style={{ fontSize: 14, lineHeight: 1.5 }}>
+          Пример: вы сделали 10 повторений, а максимум смогли бы 11 — это RPE 9.
+          Для роста мышц большинство подходов делают на RPE 7–9.
+        </div>
+        <div style={{ fontWeight: 600 }}>Сейчас выбрано {rpeText(value)}: {rpeHint(value).toLowerCase()}.</div>
+      </div>
+    </div>
+  );
+}
+
+/** Строка ввода: повторения × вес | RPE (с «?» — что это такое). */
+function SetWheels({ reps, setReps, weight, setWeight, rpe, setRpe }: {
+  reps: number; setReps: (v: number) => void; weight: number; setWeight: (v: number) => void; rpe: number; setRpe: (v: number) => void;
+}) {
+  const s = useSettings();
+  const [help, setHelp] = useState(false);
+  return (
+    <div className="wheels set-wheels">
+      <Wheel label="Повторения" values={REPS} value={reps} onChange={setReps} suffix="повт" width={74} />
+      <span className="x">×</span>
+      <SplitWheel label="Вес" value={weight} onChange={setWeight} min={0} max={s.mass === 'kg' ? 400 : 880} frac={s.mass === 'kg' ? 0.25 : 0.5} intWidth={66} fracWidth={56}
+        intSuffix={massLabel(s)} fracFormat={(f) => (s.mass === 'kg' ? String(Math.round(f * 1000)) : f ? ',5' : ',0')} fracSuffix={s.mass === 'kg' ? 'г' : undefined} />
+      <span className="wheel-sep" aria-hidden="true" />
+      <div className="rpe-col">
+        <button className="rpe-q" aria-label="Что такое RPE" onClick={() => setHelp(true)}>RPE <b>?</b></button>
+        <Wheel label="RPE" values={RPES} value={rpe} onChange={setRpe} format={rpeText} width={58} />
+      </div>
+      {help && <RpeHelp value={rpe} onClose={() => setHelp(false)} />}
     </div>
   );
 }
@@ -182,13 +216,7 @@ export function SetEditor({ set, onClose }: { set: WorkSet; onClose: () => void 
         <PopupClose onClose={onClose} />
         <div style={{ fontWeight: 700, fontSize: 17, lineHeight: 1.25, paddingRight: 30 }}>Изменить подход</div>
         {ex && <div className="muted" style={{ fontSize: 14, marginTop: -6 }}>{ex.name}</div>}
-        <div className="wheels" style={{ flexWrap: 'wrap', justifyContent: 'center' }}>
-          <Wheel label="Повторения" values={REPS} value={reps} onChange={setReps} suffix="повт" width={86} />
-          <span className="x">×</span>
-          <SplitWheel label="Вес" value={weight} onChange={setWeight} min={0} max={s.mass === 'kg' ? 400 : 880} frac={step}
-            intSuffix={massLabel(s)} fracFormat={(f) => (s.mass === 'kg' ? String(Math.round(f * 1000)) : f ? ',5' : ',0')} fracSuffix={s.mass === 'kg' ? 'г' : undefined} />
-        </div>
-        <RpeWheel value={rpe} onChange={setRpe} />
+        <SetWheels reps={reps} setReps={setReps} weight={weight} setWeight={setWeight} rpe={rpe} setRpe={setRpe} />
         <input className="input" placeholder="Комментарий" aria-label="Комментарий" value={comment} onChange={(e) => setComment(e.target.value)} />
         <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
           <input className="input" type="date" aria-label="Дата" value={date} max={today()} onChange={(e) => setDate(e.target.value || set.date)} style={{ width: 140, flex: 'none', padding: '11px 6px' }} />
@@ -287,13 +315,7 @@ export function ExerciseLog({ id }: { id: number }) {
             <input className="input" type="date" aria-label="Дата" value={date} max={today()} onChange={(e) => setDate(e.target.value || today())} style={{ width: 128, flex: 'none', padding: '11px 6px' }} />
             <span className="faint" style={{ fontSize: 13 }}>Дата подхода</span>
           </div>
-          <div className="wheels" style={{ flexWrap: 'wrap' }}>
-            <Wheel label="Повторения" values={REPS} value={r} onChange={setReps} suffix="повт" width={86} />
-            <span className="x">×</span>
-            <SplitWheel label="Вес" value={w} onChange={setWeight} min={0} max={s.mass === 'kg' ? 400 : 880} frac={s.mass === 'kg' ? 0.25 : 0.5}
-              intSuffix={massLabel(s)} fracFormat={(f) => (s.mass === 'kg' ? String(Math.round(f * 1000)) : f ? ',5' : ',0')} fracSuffix={s.mass === 'kg' ? 'г' : undefined} />
-          </div>
-          <RpeWheel value={rpe} onChange={setRpe} />
+          <SetWheels reps={r} setReps={setReps} weight={w} setWeight={setWeight} rpe={rpe} setRpe={setRpe} />
           <div style={{ display: 'flex', gap: 8 }}>
             <input className="input" placeholder="Комментарий" aria-label="Комментарий" value={comment} onChange={(e) => setComment(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && add()} />
             <button key={burst} className={'btn' + (burst ? ' pulse' : '')} onClick={add} aria-label="Записать подход" style={{ width: 52, padding: 0, flex: 'none' }}>
