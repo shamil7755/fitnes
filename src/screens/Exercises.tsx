@@ -10,6 +10,7 @@ import { click, signal } from '../sound';
 import { toast } from '../toast';
 import { timer } from '../data/timer';
 import { POPULAR } from '../data/popular';
+import { KEGEL_CATALOG_ID, KegelLog } from './Kegel';
 
 const REPS = range(1, 100, 1);
 const RPES = range(0, 11, 0.5);
@@ -229,7 +230,7 @@ export function SetEditor({ set, onClose }: { set: WorkSet; onClose: () => void 
   );
 }
 
-export function SetList({ sets, onTap }: { sets: WorkSet[]; onTap?: (s: WorkSet) => void }) {
+export function SetList({ sets, onTap, kegel }: { sets: WorkSet[]; onTap?: (s: WorkSet) => void; kegel?: boolean }) {
   const s = useSettings();
   return (
     <>
@@ -238,7 +239,7 @@ export function SetList({ sets, onTap }: { sets: WorkSet[]; onTap?: (s: WorkSet)
           <span className="n">#{i + 1}</span>
           <span style={{ flex: 1 }}>
             <span className="v">
-              {x.reps} повт × {fmt(toMass(x.weight, s))} {massLabel(s)}
+              {kegel ? `Сжатий: ${x.reps}` : <>{x.reps} повт × {fmt(toMass(x.weight, s))} {massLabel(s)}</>}
             </span>
             {x.rpe !== undefined && <span className="rpe-badge">RPE {rpeText(x.rpe)}</span>}
             {x.comment && <div className="c">{x.comment}</div>}
@@ -264,6 +265,7 @@ export function ExerciseLog({ id }: { id: number }) {
   const closePicked = useCallback(() => setPicked(null), []);
 
   if (!ex) return <div className="screen"><Bar /></div>;
+  if (ex.catalogId === KEGEL_CATALOG_ID) return <KegelLog ex={ex} />;
 
   const byDate = new Map<string, WorkSet[]>();
   [...(sets ?? [])].sort((a, b) => b.date.localeCompare(a.date) || a.createdAt - b.createdAt).forEach((x) => {

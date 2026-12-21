@@ -5,6 +5,7 @@ export type Extra = [string, string[], string, string];
 const Y = 'Коврик';
 
 export const EXTRA_GROUPS = [
+  { id: 'pelvic', name: 'Тазовое дно (Кегель)', muscles: [] as string[] },
   { id: 'yoga', name: 'Йога', muscles: ['abs', 'lower_back', 'hamstring'] },
   { id: 'pilates', name: 'Пилатес', muscles: ['abs', 'obliques', 'lower_back'] },
   { id: 'women', name: 'Для девушек: ягодицы и ноги', muscles: ['gluteal', 'abductors', 'hamstring'] },

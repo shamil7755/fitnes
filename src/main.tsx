@@ -10,7 +10,7 @@ import './styles.css';
 import { unlockAudio } from './sound';
 import { watchScreen } from './screen';
 import { App } from './App';
-import { ensureCatalog, ensureExtra } from './data/db';
+import { ensureCatalog, ensureExtra, ensureKegel } from './data/db';
 import { getSettings, subscribeSettings, THEMES } from './data/settings';
 
 /** Светлый ли фон темы — по яркости цвета. */
@@ -42,6 +42,7 @@ subscribeSettings(applyTheme);
 createRoot(document.getElementById('root')!).render(<App />);
 ensureCatalog()
   .then(ensureExtra)
+  .then(ensureKegel)
   .catch((e) => console.error('Каталог упражнений не загрузился', e));
 
 if ('serviceWorker' in navigator && import.meta.env.PROD) {

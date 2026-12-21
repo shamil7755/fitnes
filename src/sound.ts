@@ -94,6 +94,20 @@ export function signal(ev: SoundEvent) {
   setTimeout(() => audioSession('auto'), 3000);
 }
 
+/** Сигналы упражнения Кегеля: сжатие — короткий восходящий, ступень — щелчок выше, расслабление — мягкий нисходящий. */
+export function kegelCue(kind: 'squeeze' | 'step' | 'relax' | 'done') {
+  const s = getSettings();
+  if (s.vibrate) navigator.vibrate?.(kind === 'squeeze' ? [70] : kind === 'step' ? [30] : kind === 'done' ? [80, 60, 160] : [20, 40, 20]);
+  if (!s.sound) return;
+  audioSession('transient');
+  whenReady(() => {
+    if (kind === 'squeeze') { tone(440, 0, 0.12, 'triangle', 0.3, 660); tone(660, 0.1, 0.16, 'sine', 0.3, 880); }
+    else if (kind === 'step') tone(880, 0, 0.1, 'triangle', 0.28, 1100);
+    else if (kind === 'relax') tone(620, 0, 0.6, 'sine', 0.22, 330);
+    else RECIPES.chime();
+  });
+}
+
 /** Короткий щелчок для колеса прокрутки и кнопок. */
 export function click(kind: 'tick' | 'tap' = 'tick') {
   const s = getSettings();

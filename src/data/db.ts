@@ -120,9 +120,16 @@ export async function ensureCatalog() {
   localStorage.setItem(CATALOG_KEY, String(CATALOG_VERSION));
 }
 
+/** Упражнения Кегеля — отдельный экран с программой под таймер (номер каталога 99000). */
+export async function ensureKegel() {
+  if (await db.exercises.where('catalogId').equals(99000).count()) return;
+  await db.exercises.add({ name: 'Упражнения Кегеля', groups: ['pelvic'], equipment: 'Без снаряда', custom: false, catalogId: 99000,
+    howTo: 'Сожмите мышцы тазового дна, как будто останавливаете мочеиспускание, и подтяните вверх; затем полностью расслабьте. Ягодицы, бёдра и пресс не напрягайте, дышите свободно.' } as Exercise);
+}
+
 /** Йога, пилатес и упражнения для девушек — номера каталога с 90000. */
 export async function ensureExtra() {
-  if ((await db.exercises.where('catalogId').between(90000, 100000).count()) > 0) return;
+  if ((await db.exercises.where('catalogId').between(90000, 99000).count()) > 0) return;
   const { EXTRA } = await import('./extra');
   await db.exercises.bulkAdd(EXTRA.map(([name, groups, equipment, howTo], i) => ({ name, groups, equipment, howTo, custom: false, catalogId: 90000 + i }) as Exercise));
 }
