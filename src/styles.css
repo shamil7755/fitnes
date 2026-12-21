@@ -117,6 +117,9 @@ button { cursor: pointer; }
 .set-row { display: flex; align-items: center; gap: 10px; padding: 10px 16px; border-top: 1px solid var(--line); width: 100%; background: none; border-left: 0; border-right: 0; border-bottom: 0; text-align: left; }
 .set-row .n { color: var(--faint); width: 26px; flex: none; }
 .set-row .v { font-weight: 700; }
+.rpe-row { display: flex; align-items: center; gap: 12px; justify-content: center; }
+.rpe-row > span { flex: 0 1 170px; }
+.rpe-badge { flex: none; margin-left: 8px; font-size: 12px; font-weight: 700; color: var(--accent); background: color-mix(in srgb, var(--accent) 14%, transparent); border-radius: 99px; padding: 3px 8px; }
 .set-row .c { font-size: 13px; color: var(--muted); }
 
 .tabbar {

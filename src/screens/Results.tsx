@@ -89,7 +89,7 @@ export function ResultDay({ date, muscle }: { date: string; muscle?: string }) {
     const lines = [`Тренировка ${longDate(date)}`];
     for (const [exId, list] of groups) {
       lines.push('', byId.get(exId)?.name ?? '');
-      list.forEach((x, i) => lines.push(`#${i + 1}. ${x.reps} повт × ${fmt(toMass(x.weight, s))} ${massLabel(s)}${x.comment ? ` — ${x.comment}` : ''}`));
+      list.forEach((x, i) => lines.push(`#${i + 1}. ${x.reps} повт × ${fmt(toMass(x.weight, s))} ${massLabel(s)}${x.rpe !== undefined ? `, RPE ${String(x.rpe).replace('.', ',')}` : ''}${x.comment ? ` — ${x.comment}` : ''}`));
     }
     const text = lines.join('\n');
     if (navigator.share) navigator.share({ text }).catch(() => {});

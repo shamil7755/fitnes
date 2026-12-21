@@ -20,6 +20,8 @@ export interface WorkSet {
   date: string;
   reps: number;
   weight: number;
+  /** RPE 0–11, шаг 0,5: 10 — отказ, 9 — оставался 1 повтор. У старых подходов нет. */
+  rpe?: number;
   comment: string;
   createdAt: number;
 }

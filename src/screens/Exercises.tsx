@@ -12,6 +12,26 @@ import { timer } from '../data/timer';
 import { POPULAR } from '../data/popular';
 
 const REPS = range(1, 100, 1);
+const RPES = range(0, 11, 0.5);
+const RPE_DEFAULT = 8;
+const rpeText = (v: number) => String(v).replace('.', ',');
+/** Что значит RPE: сколько чистых повторений оставалось до отказа. */
+export function rpeHint(v: number) {
+  if (v >= 10.5) return 'Сверх отказа: с помощью, читингом';
+  if (v >= 10) return 'Отказ: больше ни одного повтора';
+  const left = 10 - v;
+  return `До отказа оставалось ${rpeText(left)} ${left === 1 ? 'повторение' : left < 1 ? 'повторения (почти отказ)' : left < 5 ? 'повторения' : 'повторений'}`;
+}
+
+/** Барабан RPE с пояснением справа. */
+function RpeWheel({ value, onChange }: { value: number; onChange: (v: number) => void }) {
+  return (
+    <div className="rpe-row">
+      <Wheel label="RPE" values={RPES} value={value} onChange={onChange} format={rpeText} suffix="RPE" width={96} />
+      <span className="faint" style={{ fontSize: 13, lineHeight: 1.35 }}>{rpeHint(value)}</span>
+    </div>
+  );
+}
 import { fmt, fromMass, massLabel, setSettings, toMass, useSettings } from '../data/settings';
 import { longDate, today } from '../data/dates';
 
@@ -136,6 +156,7 @@ export function SetEditor({ set, onClose }: { set: WorkSet; onClose: () => void 
   const [reps, setReps] = useState(set.reps);
   const [weight, setWeight] = useState(Math.round(toMass(set.weight, s) / step) * step);
   const [comment, setComment] = useState(set.comment);
+  const [rpe, setRpe] = useState(set.rpe ?? RPE_DEFAULT);
   const [date, setDate] = useState(set.date);
   const [sure, setSure] = useState(false);
   useEffect(() => {
@@ -144,7 +165,7 @@ export function SetEditor({ set, onClose }: { set: WorkSet; onClose: () => void 
     return () => window.removeEventListener('keydown', esc);
   }, [onClose]);
   const save = async () => {
-    await db.sets.update(set.id, { reps, weight: fromMass(weight, s), comment: comment.trim(), date });
+    await db.sets.update(set.id, { reps, weight: fromMass(weight, s), comment: comment.trim(), date, rpe });
     click('tap');
     toast('Подход исправлен', `${reps} повт × ${fmt(weight)} ${massLabel(s)}`, 'info', 2500, false);
     onClose();
@@ -167,6 +188,7 @@ export function SetEditor({ set, onClose }: { set: WorkSet; onClose: () => void 
           <SplitWheel label="Вес" value={weight} onChange={setWeight} min={0} max={s.mass === 'kg' ? 400 : 880} frac={step}
             intSuffix={massLabel(s)} fracFormat={(f) => (s.mass === 'kg' ? String(Math.round(f * 1000)) : f ? ',5' : ',0')} fracSuffix={s.mass === 'kg' ? 'г' : undefined} />
         </div>
+        <RpeWheel value={rpe} onChange={setRpe} />
         <input className="input" placeholder="Комментарий" aria-label="Комментарий" value={comment} onChange={(e) => setComment(e.target.value)} />
         <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
           <input className="input" type="date" aria-label="Дата" value={date} max={today()} onChange={(e) => setDate(e.target.value || set.date)} style={{ width: 140, flex: 'none', padding: '11px 6px' }} />
@@ -190,6 +212,7 @@ export function SetList({ sets, onTap }: { sets: WorkSet[]; onTap?: (s: WorkSet)
             <span className="v">
               {x.reps} повт × {fmt(toMass(x.weight, s))} {massLabel(s)}
             </span>
+            {x.rpe !== undefined && <span className="rpe-badge">RPE {rpeText(x.rpe)}</span>}
             {x.comment && <div className="c">{x.comment}</div>}
           </span>
         </button>
@@ -207,6 +230,7 @@ export function ExerciseLog({ id }: { id: number }) {
   const [weight, setWeight] = useState<number | null>(null);
   const [burst, setBurst] = useState(0);
   const [comment, setComment] = useState('');
+  const [rpe, setRpe] = useState(RPE_DEFAULT);
   const [picked, setPicked] = useState<WorkSet | null>(null);
   const [showHow, setShowHow] = useState(false);
   const closePicked = useCallback(() => setPicked(null), []);
@@ -226,7 +250,7 @@ export function ExerciseLog({ id }: { id: number }) {
   const add = async () => {
     const kg = fromMass(w, s);
     const firstToday = date === today() && (await db.sets.where('date').equals(date).count()) === 0;
-    await db.sets.add({ exerciseId: id, date, reps: r, weight: kg, comment: comment.trim(), createdAt: Date.now() } as WorkSet);
+    await db.sets.add({ exerciseId: id, date, reps: r, weight: kg, rpe, comment: comment.trim(), createdAt: Date.now() } as WorkSet);
     setComment('');
     setBurst((b) => b + 1);
     if (kg > best && best > 0) {
@@ -269,6 +293,7 @@ export function ExerciseLog({ id }: { id: number }) {
             <SplitWheel label="Вес" value={w} onChange={setWeight} min={0} max={s.mass === 'kg' ? 400 : 880} frac={s.mass === 'kg' ? 0.25 : 0.5}
               intSuffix={massLabel(s)} fracFormat={(f) => (s.mass === 'kg' ? String(Math.round(f * 1000)) : f ? ',5' : ',0')} fracSuffix={s.mass === 'kg' ? 'г' : undefined} />
           </div>
+          <RpeWheel value={rpe} onChange={setRpe} />
           <div style={{ display: 'flex', gap: 8 }}>
             <input className="input" placeholder="Комментарий" aria-label="Комментарий" value={comment} onChange={(e) => setComment(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && add()} />
             <button key={burst} className={'btn' + (burst ? ' pulse' : '')} onClick={add} aria-label="Записать подход" style={{ width: 52, padding: 0, flex: 'none' }}>
