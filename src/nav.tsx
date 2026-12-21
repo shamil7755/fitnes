@@ -42,6 +42,7 @@ export function Icon({ name, size = 24 }: { name: string; size?: number }) {
     back: <path d="M15 5l-7 7 7 7" />,
     chev: <path d="M9 5l7 7-7 7" />,
     plus: <path d="M12 5v14M5 12h14" />,
+    pencil: <path d="M4 20h4L19 9l-4-4L4 16v4zM13.5 6.5l4 4" />,
     swap: <path d="M7 4L3 8l4 4M3 8h14M17 20l4-4-4-4M21 16H7" />,
     trash: <path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13" />,
     calendar: <path d="M4 6h16v14H4zM4 10h16M8 3v4M16 3v4" />,

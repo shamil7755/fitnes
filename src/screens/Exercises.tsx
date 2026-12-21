@@ -1,6 +1,6 @@
 import { Fragment, useCallback, useEffect, useRef, useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
-import { db, type Exercise, type WorkSet } from '../data/db';
+import { db, KEGEL_CATALOG_ID, type Exercise, type WorkSet } from '../data/db';
 import { GROUPS, groupById, iconMuscles, musclesOf } from '../data/catalog';
 import { BodyMap } from '../body/BodyMap';
 import { Bar, Icon, useNav } from '../nav';
@@ -10,9 +10,10 @@ import { click, signal } from '../sound';
 import { toast } from '../toast';
 import { timer } from '../data/timer';
 import { POPULAR } from '../data/popular';
-import { KEGEL_CATALOG_ID, KegelLog } from './Kegel';
+import { KegelLog } from './Kegel';
 
 const REPS = range(1, 100, 1);
+const SQUEEZES = range(1, 400, 1);
 const RPES = range(0, 11, 0.5);
 const RPE_DEFAULT = 8;
 const rpeText = (v: number) => String(v).replace('.', ',');
@@ -184,7 +185,8 @@ export function PopupClose({ onClose }: { onClose: () => void }) {
 }
 
 /** Окно правки записанного подхода: повторения, вес, комментарий, дата; удаление — со вторым нажатием. */
-export function SetEditor({ set, onClose }: { set: WorkSet; onClose: () => void }) {
+/** Правка подхода. kegel — подход упражнений Кегеля: только число сжатий, без веса и RPE. */
+export function SetEditor({ set, onClose, kegel }: { set: WorkSet; onClose: () => void; kegel?: boolean }) {
   const s = useSettings();
   const ex = useLiveQuery(() => db.exercises.get(set.exerciseId), [set.exerciseId]);
   const step = s.mass === 'kg' ? 0.25 : 0.5;
@@ -200,9 +202,9 @@ export function SetEditor({ set, onClose }: { set: WorkSet; onClose: () => void 
     return () => window.removeEventListener('keydown', esc);
   }, [onClose]);
   const save = async () => {
-    await db.sets.update(set.id, { reps, weight: fromMass(weight, s), comment: comment.trim(), date, rpe });
+    await db.sets.update(set.id, kegel ? { reps, comment: comment.trim(), date } : { reps, weight: fromMass(weight, s), comment: comment.trim(), date, rpe });
     click('tap');
-    toast('Подход исправлен', `${reps} повт × ${fmt(weight)} ${massLabel(s)}`, 'info', 2500, false);
+    toast('Подход исправлен', kegel ? `Сжатий: ${reps}` : `${reps} повт × ${fmt(weight)} ${massLabel(s)}`, 'info', 2500, false);
     onClose();
   };
   const remove = async () => {
@@ -217,7 +219,14 @@ export function SetEditor({ set, onClose }: { set: WorkSet; onClose: () => void 
         <PopupClose onClose={onClose} />
         <div style={{ fontWeight: 700, fontSize: 17, lineHeight: 1.25, paddingRight: 30 }}>Изменить подход</div>
         {ex && <div className="muted" style={{ fontSize: 14, marginTop: -6 }}>{ex.name}</div>}
-        <SetWheels reps={reps} setReps={setReps} weight={weight} setWeight={setWeight} rpe={rpe} setRpe={setRpe} />
+        {kegel ? (
+          <div className="wheels">
+            <span className="muted" style={{ marginRight: 10 }}>Сжатий</span>
+            <Wheel label="Сжатий" values={SQUEEZES} value={reps} onChange={setReps} width={96} />
+          </div>
+        ) : (
+          <SetWheels reps={reps} setReps={setReps} weight={weight} setWeight={setWeight} rpe={rpe} setRpe={setRpe} />
+        )}
         <input className="input" placeholder="Комментарий" aria-label="Комментарий" value={comment} onChange={(e) => setComment(e.target.value)} />
         <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
           <input className="input" type="date" aria-label="Дата" value={date} max={today()} onChange={(e) => setDate(e.target.value || set.date)} style={{ width: 140, flex: 'none', padding: '11px 6px' }} />

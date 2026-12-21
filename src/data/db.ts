@@ -120,11 +120,24 @@ export async function ensureCatalog() {
   localStorage.setItem(CATALOG_KEY, String(CATALOG_VERSION));
 }
 
-/** Упражнения Кегеля — отдельный экран с программой под таймер (номер каталога 99000). */
+/** Упражнения Кегеля — отдельный экран с программами под таймер. */
+export const KEGEL_CATALOG_ID = 99000;
+/** Старые карточки Кегеля из общего каталога (убраны в 0.18): их подходы переносим в новую карточку. */
+const OLD_KEGEL = [1639, 100378];
+
 export async function ensureKegel() {
-  if (await db.exercises.where('catalogId').equals(99000).count()) return;
-  await db.exercises.add({ name: 'Упражнения Кегеля', groups: ['pelvic'], equipment: 'Без снаряда', custom: false, catalogId: 99000,
-    howTo: 'Сожмите мышцы тазового дна, как будто останавливаете мочеиспускание, и подтяните вверх; затем полностью расслабьте. Ягодицы, бёдра и пресс не напрягайте, дышите свободно.' } as Exercise);
+  let id = (await db.exercises.where('catalogId').equals(KEGEL_CATALOG_ID).first())?.id;
+  if (id === undefined)
+    id = (await db.exercises.add({ name: 'Упражнения Кегеля', groups: ['pelvic'], equipment: 'Без снаряда', custom: false, catalogId: KEGEL_CATALOG_ID,
+      howTo: 'Сожмите мышцы тазового дна, как будто останавливаете мочеиспускание, и подтяните вверх; затем полностью расслабьте. Ягодицы, бёдра и пресс не напрягайте, дышите свободно.' } as Exercise)) as number;
+  const old = (await db.exercises.where('catalogId').anyOf(OLD_KEGEL).primaryKeys()) as number[];
+  if (!old.length) return;
+  const to = id;
+  await db.transaction('rw', db.exercises, db.sets, db.dayItems, async () => {
+    await db.sets.where('exerciseId').anyOf(old).modify({ exerciseId: to });
+    await db.dayItems.filter((d) => old.includes(d.exerciseId)).modify({ exerciseId: to });
+    await db.exercises.bulkDelete(old);
+  });
 }
 
 /** Йога, пилатес и упражнения для девушек — номера каталога с 90000. */

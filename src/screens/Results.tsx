@@ -1,6 +1,6 @@
 import { useCallback, useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
-import { db, type WorkSet } from '../data/db';
+import { db, KEGEL_CATALOG_ID, type WorkSet } from '../data/db';
 import { groupById, iconMuscles } from '../data/catalog';
 import { BodyMap } from '../body/BodyMap';
 import { Bar, Icon, useNav } from '../nav';
@@ -89,7 +89,8 @@ export function ResultDay({ date, muscle }: { date: string; muscle?: string }) {
     const lines = [`Тренировка ${longDate(date)}`];
     for (const [exId, list] of groups) {
       lines.push('', byId.get(exId)?.name ?? '');
-      list.forEach((x, i) => lines.push(`#${i + 1}. ${x.reps} повт × ${fmt(toMass(x.weight, s))} ${massLabel(s)}${x.rpe !== undefined ? `, RPE ${String(x.rpe).replace('.', ',')}` : ''}${x.comment ? ` — ${x.comment}` : ''}`));
+      const kegel = byId.get(exId)?.catalogId === KEGEL_CATALOG_ID;
+      list.forEach((x, i) => lines.push(kegel ? `#${i + 1}. Сжатий: ${x.reps}${x.comment ? ` — ${x.comment}` : ''}` : `#${i + 1}. ${x.reps} повт × ${fmt(toMass(x.weight, s))} ${massLabel(s)}${x.rpe !== undefined ? `, RPE ${String(x.rpe).replace('.', ',')}` : ''}${x.comment ? ` — ${x.comment}` : ''}`));
     }
     const text = lines.join('\n');
     if (navigator.share) navigator.share({ text }).catch(() => {});
@@ -125,24 +126,25 @@ export function ResultDay({ date, muscle }: { date: string; muscle?: string }) {
           {entries.map(([exId, list]) => {
             const ex = byId.get(exId);
             const best = Math.max(...list.map((x) => x.weight));
+            const kegel = ex?.catalogId === KEGEL_CATALOG_ID;
             return (
               <div key={exId} className={muscle ? (usesMuscle(exId) ? 'ex-hit' : 'ex-dim') : undefined}>
                 <button className="item" style={{ background: 'var(--line)' }} onClick={() => nav.push({ s: 'exercise', id: exId })}>
                   <BodyMap muscles={iconMuscles(ex?.groups ?? [])} size={44} side="auto" />
                   <span className="grow">
                     <span style={{ fontWeight: 600 }}>{ex?.name ?? 'Упражнение удалено'}</span>
-                    <div className="sub">Подходов {list.length} · лучший вес {kg(best)} {unit}</div>
+                    <div className="sub">{kegel ? `Подходов ${list.length} · сжатий ${list.reduce((a, x) => a + x.reps, 0)}` : `Подходов ${list.length} · лучший вес ${kg(best)} ${unit}`}</div>
                   </span>
-                  <span className="num" style={{ fontSize: 15, color: 'var(--accent)', whiteSpace: 'nowrap' }}>{kg(tonnage(list))} {unit}</span>
+                  {!kegel && <span className="num" style={{ fontSize: 15, color: 'var(--accent)', whiteSpace: 'nowrap' }}>{kg(tonnage(list))} {unit}</span>}
                   <span className="chev"><Icon name="chev" size={18} /></span>
                 </button>
-                <SetList sets={list} onTap={setPicked} />
+                <SetList sets={list} onTap={setPicked} kegel={kegel} />
               </div>
             );
           })}
         </div>
         <div className="faint" style={{ fontSize: 12, textAlign: 'center', marginTop: -4 }}>Справа — тоннаж упражнения. Нажмите на подход, чтобы изменить или удалить его.</div>
-        {picked && <SetEditor set={picked} onClose={closePicked} />}
+        {picked && <SetEditor set={picked} onClose={closePicked} kegel={byId.get(picked.exerciseId)?.catalogId === KEGEL_CATALOG_ID} />}
         <div className="card">
           <BodyMap muscles={muscle ? [muscle] : musclesFor(data.sets, byId)} size={220} />
         </div>
