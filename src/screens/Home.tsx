@@ -6,7 +6,7 @@ import { useLiveQuery } from 'dexie-react-hooks';
 import { db } from '../data/db';
 import { BodyMap, PART_NAMES } from '../body/BodyMap';
 import { exerciseCount, groupShare, muscleLevels, sinceDays, tonnage, weeklyTonnage, workoutDates } from '../data/stats';
-import { fmt, massLabel, setSettings, toMass, useSettings } from '../data/settings';
+import { fmt, massLabel, toMass, useSettings } from '../data/settings';
 import { shortDate, today } from '../data/dates';
 import { useNav } from '../nav';
 import { groupById, musclesOf } from '../data/catalog';
@@ -18,20 +18,14 @@ const FIN = 'fitnes.finished';
 /** Голова, кисти, колени и стопы — не мышцы, подходов по ним не считаем. */
 const Body3D = lazy(() => import('../body/Body3D'));
 
-/** Фигура на главной: плоская или 3D, переключатель под ней запоминается. */
+/** Фигура на главной — объёмная, из 3D-модели. */
 function Figure({ levels, info, onPick }: { levels?: Record<string, number>; info?: (part: string) => string | undefined; onPick?: (part: string | null) => void }) {
-  const s = useSettings();
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 8, alignSelf: 'stretch' }}>
       {/* Пока грузится модель — прежняя нарисованная фигура. */}
       <Suspense fallback={<BodyMap muscles={[]} levels={levels} size={300} interactive info={info} />}>
-        <Body3D levels={levels} info={info} onPick={onPick} size={s.figure === 'flat' ? 330 : 400} mode={s.figure === 'neon' ? 'neon' : s.figure === 'flat' ? 'flat' : 'solid'} />
+        <Body3D levels={levels} info={info} onPick={onPick} size={400} />
       </Suspense>
-      <div className="seg seg-small" role="group" aria-label="Вид фигуры">
-        {([['flat', 'Плоская'], ['3d', '3D'], ['neon', 'Неон']] as const).map(([id, name]) => (
-          <button key={id} aria-pressed={s.figure === id} onClick={() => (click('tick'), setSettings({ figure: id }))}>{name}</button>
-        ))}
-      </div>
     </div>
   );
 }
