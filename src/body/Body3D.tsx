@@ -42,13 +42,25 @@ const LINE_GLSL = `
     return (1.0 - smoothstep(hw - 0.6, hw + 0.6, d)) * min(1.0, hw / 0.7) * step(e, 0.995);
   }`;
 
-/** Добавить к обычному материалу линии по границам мышц. */
-function withLines<T extends THREE.Material>(mat: T, u: LineUniforms): T {
+/**
+ * Объёмный материал для плоской и 3D: линия по границе мышцы + широкая мягкая «канавка» (даёт рельеф),
+ * отсвет по краю силуэта цветом темы и свечение мышцы — сила свечения хранится в альфе палитры.
+ */
+function sculptMaterial(map: THREE.Texture, u: LineUniforms, rim: { value: THREE.Color }) {
+  const mat = new THREE.MeshStandardMaterial({ map, roughness: 0.48, metalness: 0.08, side: THREE.DoubleSide });
   mat.onBeforeCompile = (shader) => {
-    Object.assign(shader.uniforms, u);
+    Object.assign(shader.uniforms, u, { rimColor: rim });
     shader.vertexShader = `attribute float _edge;\nvarying float vEdge;\n${shader.vertexShader}`.replace('#include <begin_vertex>', '#include <begin_vertex>\n  vEdge = _edge;');
-    shader.fragmentShader = `varying float vEdge;\nuniform vec3 lineColor;\nuniform float lineWidth;\nuniform float lineMix;\n${LINE_GLSL}\n${shader.fragmentShader}`
-      .replace('#include <map_fragment>', '#include <map_fragment>\n  diffuseColor.rgb = mix(diffuseColor.rgb, lineColor, edgeLine(vEdge, lineWidth) * lineMix);');
+    shader.fragmentShader = `varying float vEdge;\nuniform vec3 lineColor;\nuniform float lineWidth;\nuniform float lineMix;\nuniform vec3 rimColor;\n${LINE_GLSL}\n${shader.fragmentShader}`
+      .replace('#include <map_fragment>', `#include <map_fragment>
+  float glowAmt = sampledDiffuseColor.a;
+  diffuseColor.a = 1.0;
+  float groove = 1.0 - smoothstep(0.0, 0.32, vEdge);
+  diffuseColor.rgb *= 1.0 - 0.38 * groove * groove;
+  diffuseColor.rgb = mix(diffuseColor.rgb, lineColor, edgeLine(vEdge, lineWidth) * lineMix);`)
+      .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+  float rimF = pow(1.0 - abs(normal.z), 2.6);
+  totalEmissiveRadiance += rimColor * rimF * 0.55 + diffuseColor.rgb * glowAmt * 0.9;`);
   };
   return mat;
 }
@@ -143,7 +155,7 @@ export default function Body3D({ levels, info, size = 360, mode = 'solid', onPic
     renderer.setSize(w, h);
     renderer.setClearColor(0x000000, 0);
     renderer.outputColorSpace = THREE.SRGBColorSpace;
-    renderer.toneMapping = mode === 'solid' ? THREE.ACESFilmicToneMapping : THREE.NoToneMapping;
+    renderer.toneMapping = !neon ? THREE.ACESFilmicToneMapping : THREE.NoToneMapping;
     renderer.toneMappingExposure = 1.15;
     el.appendChild(renderer.domElement);
 
@@ -183,7 +195,8 @@ export default function Body3D({ levels, info, size = 360, mode = 'solid', onPic
     }
 
     const pr = renderer.getPixelRatio();
-    const lineU: LineUniforms = { lineColor: { value: new THREE.Color() }, lineWidth: { value: (neon ? 0.85 : flat ? 1.15 : 0.75) * pr }, lineMix: { value: 1 } };
+    const rimU = { value: new THREE.Color() };
+    const lineU: LineUniforms = { lineColor: { value: new THREE.Color() }, lineWidth: { value: (neon ? 0.85 : flat ? 1.1 : 0.75) * pr }, lineMix: { value: 1 } };
 
     // Неон: поверх тела — контур силуэта и свечение. В буфер глубины попадает только само тело.
     const idTarget = neon ? new THREE.WebGLRenderTarget(w * pr, h * pr, { type: THREE.HalfFloatType, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter }) : null;
@@ -211,10 +224,10 @@ export default function Body3D({ levels, info, size = 360, mode = 'solid', onPic
     palette.flipY = false;
     palette.minFilter = palette.magFilter = THREE.LinearFilter;
     palette.generateMipmaps = false;
-    const fillCell = (cell: number, [r, g, b]: RGB, shade = 1) => {
+    const fillCell = (cell: number, [r, g, b]: RGB, shade = 1, glow = 0) => {
       for (let row = 0; row < rows; row++) {
         const f = 1 - shade * (1 - (shadeMin + (1 - shadeMin) * (row / (rows - 1))));
-        for (let p = 0; p < cellPixels; p++) data.set([r * f, g * f, b * f, 255].map(Math.round), (row * width + cell * cellPixels + p) * 4);
+        for (let p = 0; p < cellPixels; p++) data.set([r * f, g * f, b * f, 255 * glow].map(Math.round), (row * width + cell * cellPixels + p) * 4);
       }
     };
 
@@ -250,25 +263,27 @@ export default function Body3D({ levels, info, size = 360, mode = 'solid', onPic
         for (let c = 0; c < cells; c++) {
           const m = CELL_MUSCLE[c];
           const part = m ? MUSCLES_3D[m][1] : '';
-          if (m && m === picked) fillCell(c, mix(dark, NEON, 0.42), 0);
-          else if (m && lv[part] !== undefined) fillCell(c, mix(dark, NEON, 0.05 + 0.14 * lv[part]), 0);
-          else fillCell(c, dark, 0);
+            if (m && m === picked) fillCell(c, mix(dark, NEON, 0.42), 0, 1);
+          else if (m && lv[part] !== undefined) fillCell(c, mix(dark, NEON, 0.05 + 0.14 * lv[part]), 0, 1);
+          else fillCell(c, dark, 0, 1);
         }
       } else {
         const bg = cssColor('--bg'), dim = cssColor('--dim'), head = cssColor('--head'), on = cssColor('--accent'), sel = cssColor('--pick');
-        const base = flat ? dim : mix(dim, head, 0.55);
-        const shade = flat ? 0.5 : 1;
-        // Плоская: линии цветом фона — чёткие. Объёмная: линии лишь слегка темнее мышцы, рельеф делает остальное.
-        lineU.lineColor.value.copy(toColor(flat ? bg : mix(bg, [0, 0, 0], 0.35)));
-        lineU.lineMix.value = flat ? 1 : 0.6;
+        // Мышцы — светлый стальной оттенок темы, сухожилия и голова темнее; у соседних мышц чуть разный тон.
+        const base = mix(mix(dim, head, 0.7), [196, 204, 218], 0.3);
+        const skin = mix(dim, head, 0.35);
+        lineU.lineColor.value.copy(toColor(mix(bg, [0, 0, 0], 0.4)));
+        lineU.lineMix.value = 0.85;
+        rimU.value.copy(toColor(mix(on, [255, 255, 255], 0.3))).multiplyScalar(0.55);
         for (let c = 0; c < cells; c++) {
           const m = CELL_MUSCLE[c];
           const other = CELL_OTHER[c];
-          if (!m) { fillCell(c, other && other !== 'bone' ? head : flat ? head : base, shade); continue; }
+          if (!m) { fillCell(c, other && other !== 'bone' ? skin : base, 1); continue; }
           const part = MUSCLES_3D[m][1];
-          if (m === picked) fillCell(c, sel, shade);
-          else if (lv[part] !== undefined) fillCell(c, mix(base, on, 0.3 + 0.7 * lv[part]), shade);
-          else fillCell(c, base, shade);
+          const tone = mix(base, [0, 0, 0], ((c * 37) % 7) * 0.012);
+          if (m === picked) fillCell(c, sel, 1, 0.25);
+          else if (lv[part] !== undefined) fillCell(c, mix(mix(tone, [0, 0, 0], 0.15), mix(on, [0, 30, 70], 0.42), 0.55 + 0.45 * lv[part]), 1, 0.06 + 0.2 * lv[part]);
+          else fillCell(c, tone, 1);
         }
       }
       palette.needsUpdate = true;
@@ -309,9 +324,7 @@ export default function Body3D({ levels, info, size = 360, mode = 'solid', onPic
       gltf.scene.traverse((o) => (o as THREE.Mesh).isMesh && srcs.push(o as THREE.Mesh));
       const mat = neon
         ? neonBodyMaterial(palette, lineU)
-        : flat
-          ? withLines(new THREE.MeshBasicMaterial({ map: palette, side: THREE.DoubleSide }), lineU)
-          : withLines(new THREE.MeshStandardMaterial({ map: palette, roughness: 0.55, metalness: 0.05, side: THREE.DoubleSide }), lineU);
+        : sculptMaterial(palette, lineU, rimU);
       const front = new THREE.Group(), back = new THREE.Group();
       const v = new THREE.Vector3();
       for (const src of srcs) {
