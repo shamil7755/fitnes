@@ -8,6 +8,7 @@ import '@fontsource/unbounded/cyrillic-700.css';
 import '@fontsource/unbounded/latin-700.css';
 import './styles.css';
 import { unlockAudio } from './sound';
+import { watchAwake } from './awake';
 import { watchScreen } from './screen';
 import { App } from './App';
 import { ensureCatalog, ensureExtra, ensureKegel } from './data/db';
@@ -35,6 +36,7 @@ const applyTheme = () => {
 };
 applyTheme();
 unlockAudio();
+watchAwake();
 
 watchScreen();
 subscribeSettings(applyTheme);

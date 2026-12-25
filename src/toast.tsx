@@ -1,4 +1,5 @@
 import { useRef, useSyncExternalStore } from 'react';
+import { trackPlays } from './sound';
 
 export interface Toast { id: number; title: string; text?: string; kind?: 'tip' | 'win' | 'info' }
 
@@ -30,7 +31,8 @@ async function systemNotify(title: string, body: string | undefined, ms: number)
     const reg = await navigator.serviceWorker?.getRegistration();
     if (reg) {
       // Один тег: новое уведомление заменяет прошлое, а не копится стопкой.
-      await reg.showNotification(title, { body, icon: './icons/icon-192.png', tag: 'fitnes' });
+      // Сигнал уже звучит в дорожке отдыха — тогда без звука, иначе «дзынь» телефона может её прервать.
+      await reg.showNotification(title, { body, icon: './icons/icon-192.png', tag: 'fitnes', silent: trackPlays() });
       setTimeout(async () => (await reg.getNotifications({ tag: 'fitnes' })).forEach((x) => x.title === title && x.close()), ms);
     } else {
       const x = new Notification(title, { body });

@@ -21,6 +21,12 @@ export const shortDate = (s: string) => parseIso(s).toLocaleDateString('ru-RU', 
 
 export const dayMonth = (s: string) => parseIso(s).toLocaleDateString('ru-RU', { day: 'numeric', month: 'long' });
 
+/** Дата цифрами: 24-12, а если год не текущий — 24-12-2025. */
+export const digitDate = (s: string) => {
+  const [y, m, d] = s.split('-');
+  return y === today().slice(0, 4) ? `${d}-${m}` : `${d}-${m}-${y}`;
+};
+
 export const weekday = (s: string) => parseIso(s).toLocaleDateString('ru-RU', { weekday: 'long' });
 
 /** Понедельник недели, в которую попадает дата. */

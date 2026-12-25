@@ -7,7 +7,9 @@ import { Stopwatch, TIMER_STYLES } from '../components/Stopwatch';
 import { SplitWheel, Wheel, range } from '../components/Wheel';
 import { toast } from '../toast';
 import { screenInfo } from '../screen';
-import { click, playSound, signal } from '../sound';
+import { click, playSound, signal, soundError, startTrack, stopTrack, trackPlays } from '../sound';
+import { awakeInfo } from '../awake';
+import { timer, useTimer } from '../data/timer';
 import { LineChart } from '../components/LineChart';
 import { fmt, fromLength, fromMass, lengthLabel, massLabel, setSettings, SOUND_EVENTS, SOUNDS, THEMES, type SoundId, toLength, toMass, useSettings, type Settings } from '../data/settings';
 import { longDate, today } from '../data/dates';
@@ -262,6 +264,60 @@ function Toggle({ label, sub, on, set }: { label: string; sub?: string; on: bool
   );
 }
 
+/** Проверка: сигнал через 5 секунд тем же путём, что и в конце отдыха, и что ответил телефон. */
+function SignalCheck({ perm }: { perm: string }) {
+  const s = useSettings();
+  const resting = useTimer().running;
+  const [end, setEnd] = useState(0);
+  const [result, setResult] = useState<{ ok: boolean; text: string } | null>(null);
+  const [, tick] = useState(0);
+  useEffect(() => {
+    const id = setInterval(() => tick((x) => x + 1), 250);
+    return () => clearInterval(id);
+  }, []);
+  useEffect(() => {
+    if (!end) return;
+    let late = 0;
+    const id = setInterval(() => {
+      if (Date.now() < end) return;
+      clearInterval(id);
+      signal('restEnd', trackPlays());
+      toast('Проверка сигнала', 'Так закончится отдых.', 'info', 4000);
+      late = window.setTimeout(() => {
+        const e = soundError();
+        setResult(!s.sound || s.sounds.restEnd === 'none' ? { ok: false, text: 'выключен в настройках ниже' } : e ? { ok: false, text: `телефон не дал включить (${e})` } : { ok: true, text: 'сигнал сыгран' });
+        setEnd(0);
+      }, 1200);
+    }, 100);
+    return () => { clearInterval(id); clearTimeout(late); };
+  }, [end]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => () => { if (!timer.running()) stopTrack(); }, []);
+  const go = () => {
+    setResult(null);
+    startTrack(5000, 0, { pause: () => {}, play: () => {} });
+    setEnd(Date.now() + 5000);
+  };
+  const left = Math.ceil((end - Date.now()) / 1000);
+  const awake = awakeInfo();
+  const rows: [string, boolean, string][] = [
+    ['Экран', awake.ok, awake.text],
+    ['Уведомления', perm === 'granted', perm === 'granted' ? 'разрешены' : perm === 'unsupported' ? 'появятся, если открыть дневник со значка на экране «Домой»' : perm === 'denied' ? 'запрещены в настройках телефона' : 'не разрешены — кнопка внизу'],
+  ];
+  if (result) rows.unshift(['Звук', result.ok, result.text]);
+  return (
+    <div className="card" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+      <button className="btn" onClick={go} disabled={resting || end > 0}>{resting ? 'Идёт отдых — проверьте после него' : end ? (left > 0 ? `Сигнал через ${left}…` : 'Сигнал') : 'Проверить сигнал'}</button>
+      <div className="muted" style={{ fontSize: 13 }}>
+        Прозвучит через 5 секунд, как в конце отдыха.{s.lockSound ? ' Успейте заблокировать телефон — так видно, слышен ли сигнал при выключенном экране.' : ''}
+      </div>
+      {rows.map(([name, ok, text]) => (
+        <div className="check-row" key={name}><i className={ok ? 'ok' : ''} aria-hidden="true" /><span><b>{name}:</b> {text}</span></div>
+      ))}
+      {result?.ok && <div className="faint" style={{ fontSize: 12 }}>Не услышали? Прибавьте громкость боковой кнопкой{s.lockSound ? '' : ' и проверьте, что телефон не в беззвучном режиме'}.</div>}
+    </div>
+  );
+}
+
 export function NotifyScreen() {
   const s = useSettings();
   const [perm, setPerm] = useState(() => ('Notification' in window ? Notification.permission : 'unsupported'));
@@ -272,6 +328,13 @@ export function NotifyScreen() {
     <div className="screen">
       <Bar title="Звуки и уведомления" />
       <div className="body">
+        <div className="section-label">Когда слышен сигнал</div>
+        <div className="card flush list">
+          <Toggle label="Слышно всегда" on={s.lockSound} set={(v) => { setSettings({ lockSound: v }); if (timer.running()) timer.sync(); }}
+            sub={s.lockSound ? 'И на заблокированном экране, и в беззвучном режиме. Музыка из других приложений на время отдыха остановится.' : 'Сигнал идёт поверх музыки, но только пока дневник на экране и телефон не в беззвучном режиме.'} />
+        </div>
+        <SignalCheck perm={perm} />
+
         <div className="section-label">Предупреждение до конца отдыха</div>
         <div className="card" style={{ display: 'flex', alignItems: 'center', gap: 14 }}>
           <Wheel label="За сколько секунд предупредить" values={range(0, 60, 5)} value={s.soonSeconds} onChange={(v) => setSettings({ soonSeconds: v })}
@@ -319,7 +382,7 @@ export function NotifyScreen() {
 
         <div className="section-label">Уведомления, когда приложение свёрнуто</div>
         <div className="card flush list">
-          <Toggle label="Время отдыха" sub="«Скоро подход» и «Отдых закончился»" on={s.pushRest} set={(v) => setSettings({ pushRest: v })} />
+          <Toggle label="Время отдыха" sub={s.lockSound ? '«Скоро подход» и «Отдых закончился»' : 'На iPhone приходят, только если включено «Слышно всегда»'} on={s.pushRest} set={(v) => setSettings({ pushRest: v })} />
           <Toggle label="Советы" sub="Если включены советы во время отдыха" on={s.pushTips} set={(v) => setSettings({ pushTips: v })} />
         </div>
 
@@ -336,14 +399,14 @@ export function NotifyScreen() {
         <div className="section-label">Уведомления системы</div>
         <div className="card" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
           {perm === 'granted' ? (
-            <div className="muted" style={{ fontSize: 13 }}>Разрешены. Если свернуть приложение, конец отдыха придёт уведомлением, пока телефон не усыпил приложение.</div>
+            <div className="muted" style={{ fontSize: 13 }}>Разрешены. Если свернуть дневник во время отдыха, вместе с сигналом придёт уведомление.</div>
           ) : perm === 'unsupported' ? (
             <div className="muted" style={{ fontSize: 13 }}>На iPhone уведомления доступны, только когда приложение добавлено на экран «Домой».</div>
           ) : (
             <button className="btn" onClick={ask} disabled={perm === 'denied'}>{perm === 'denied' ? 'Запрещены в настройках телефона' : 'Разрешить уведомления'}</button>
           )}
           <div className="faint" style={{ fontSize: 12 }}>
-            Звуки играют, пока приложение открыто. На заблокированном iPhone веб-приложение звук не играет — держите экран включённым во время отдыха.
+            Если во время отдыха включить видео или музыку в другом приложении, телефон остановит дневник и сигнала не будет.
           </div>
         </div>
       </div>
@@ -387,6 +450,10 @@ export function SettingsScreen() {
               {t.name}
             </button>
           ))}
+        </div>
+        <div className="section-label">Экран</div>
+        <div className="card flush list">
+          <Toggle label="Не гасить экран" sub="Пока открыт дневник. Заряд тратится быстрее" on={s.awake} set={(v) => setSettings({ awake: v })} />
         </div>
         <div className="section-label">Звук</div>
         <div className="card flush list">

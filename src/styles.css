@@ -113,6 +113,14 @@ button { cursor: pointer; }
 .seg button { flex: 1; border: 0; background: none; border-radius: 9px; min-height: 38px; color: var(--muted); font-weight: 600; }
 .seg button[aria-pressed='true'] { background: var(--dim); color: var(--text); }
 
+.day-head { display: flex; align-items: center; justify-content: space-between; padding: 4px 6px 0 16px; font-weight: 700; font-size: 15px; }
+.day-head .icon-btn { height: 40px; color: var(--muted); }
+.check-row { display: flex; gap: 9px; align-items: baseline; font-size: 14px; color: var(--muted); }
+.check-row b { color: var(--text); }
+.check-row i { width: 9px; height: 9px; flex: none; border-radius: 99px; background: #ffb454; }
+.check-row i.ok { background: #4cd787; }
+.set-tabs { margin-bottom: 14px; }
+.set-tabs .chip { font-size: 13px; font-weight: 500; padding: 7px 12px; min-height: 36px; }
 .date-head { font-size: 13px; color: var(--muted); padding: 14px 16px 6px; }
 .set-row { display: flex; align-items: center; gap: 10px; padding: 10px 16px; border-top: 1px solid var(--line); width: 100%; background: none; border-left: 0; border-right: 0; border-bottom: 0; text-align: left; }
 .set-row .n { color: var(--faint); width: 26px; flex: none; }

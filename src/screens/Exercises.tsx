@@ -69,7 +69,7 @@ function SetWheels({ reps, setReps, weight, setWeight, rpe, setRpe }: {
   );
 }
 import { fmt, fromMass, massLabel, setSettings, toMass, useSettings } from '../data/settings';
-import { longDate, today } from '../data/dates';
+import { digitDate, longDate, today } from '../data/dates';
 
 export function Groups() {
   const nav = useNav();
@@ -184,17 +184,34 @@ export function PopupClose({ onClose }: { onClose: () => void }) {
   return <button className="popup-x" aria-label="Закрыть" onClick={(e) => (e.stopPropagation(), onClose())}>×</button>;
 }
 
-/** Окно правки записанного подхода: повторения, вес, комментарий, дата; удаление — со вторым нажатием. */
-/** Правка подхода. kegel — подход упражнений Кегеля: только число сжатий, без веса и RPE. */
-export function SetEditor({ set, onClose, kegel }: { set: WorkSet; onClose: () => void; kegel?: boolean }) {
+/** Шапка дня в истории: дата цифрами, в углу карандаш — правка подходов этого дня. */
+export function DayHead({ date, onEdit }: { date: string; onEdit: () => void }) {
+  return (
+    <div className="day-head">
+      <span>{digitDate(date)}</span>
+      <button className="icon-btn" aria-label={`Изменить подходы: ${longDate(date)}`} onClick={() => (click('tick'), onEdit())}><Icon name="pencil" size={19} /></button>
+    </div>
+  );
+}
+
+interface Draft { reps: number; weight: number; comment: string; rpe: number; date: string }
+
+/**
+ * Окно правки подходов: повторения, вес, комментарий, дата; удаление — со вторым нажатием.
+ * sets — все подходы дня: между ними можно переключаться, правки сохраняются разом.
+ * kegel — подход упражнений Кегеля: только число сжатий, без веса и RPE.
+ */
+export function SetEditor({ set, sets = [set], onClose, kegel }: { set: WorkSet; sets?: WorkSet[]; onClose: () => void; kegel?: boolean }) {
   const s = useSettings();
   const ex = useLiveQuery(() => db.exercises.get(set.exerciseId), [set.exerciseId]);
   const step = s.mass === 'kg' ? 0.25 : 0.5;
-  const [reps, setReps] = useState(set.reps);
-  const [weight, setWeight] = useState(Math.round(toMass(set.weight, s) / step) * step);
-  const [comment, setComment] = useState(set.comment);
-  const [rpe, setRpe] = useState(set.rpe ?? RPE_DEFAULT);
-  const [date, setDate] = useState(set.date);
+  const [id, setId] = useState(set.id);
+  const [drafts, setDrafts] = useState<Record<number, Draft>>({});
+  const cur = sets.find((x) => x.id === id) ?? sets[0] ?? set;
+  const read = (x: WorkSet): Draft => ({ reps: x.reps, weight: Math.round(toMass(x.weight, s) / step) * step, comment: x.comment, rpe: x.rpe ?? RPE_DEFAULT, date: x.date });
+  const of = (x: WorkSet) => drafts[x.id] ?? read(x);
+  const { reps, weight, comment, rpe, date } = of(cur);
+  const put = (p: Partial<Draft>) => setDrafts((all) => ({ ...all, [cur.id]: { ...(all[cur.id] ?? read(cur)), ...p } }));
   const [sure, setSure] = useState(false);
   useEffect(() => {
     const esc = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
@@ -202,34 +219,55 @@ export function SetEditor({ set, onClose, kegel }: { set: WorkSet; onClose: () =
     return () => window.removeEventListener('keydown', esc);
   }, [onClose]);
   const save = async () => {
-    await db.sets.update(set.id, kegel ? { reps, comment: comment.trim(), date } : { reps, weight: fromMass(weight, s), comment: comment.trim(), date, rpe });
+    // Открытый подход пишем всегда, остальные — только если их правда меняли.
+    const list = sets.filter((x) => x.id === cur.id || JSON.stringify(of(x)) !== JSON.stringify(read(x)));
+    await db.transaction('rw', db.sets, async () => {
+      for (const x of list) {
+        const d = of(x);
+        const common = { reps: d.reps, comment: d.comment.trim(), date: d.date };
+        await db.sets.update(x.id, kegel ? common : { ...common, weight: fromMass(d.weight, s), rpe: d.rpe });
+      }
+    });
     click('tap');
-    toast('Подход исправлен', kegel ? `Сжатий: ${reps}` : `${reps} повт × ${fmt(weight)} ${massLabel(s)}`, 'info', 2500, false);
+    if (list.length > 1) toast(`Исправлено подходов: ${list.length}`, undefined, 'info', 2500, false);
+    else toast('Подход исправлен', kegel ? `Сжатий: ${reps}` : `${reps} повт × ${fmt(weight)} ${massLabel(s)}`, 'info', 2500, false);
     onClose();
   };
   const remove = async () => {
     if (!sure) return setSure(true);
-    await db.sets.delete(set.id);
+    const next = sets.filter((x) => x.id !== cur.id).at(-1);
+    await db.sets.delete(cur.id);
     toast('Подход удалён', undefined, 'info', 2500, false);
-    onClose();
+    if (!next) return onClose();
+    setSure(false);
+    setId(next.id);
   };
   return (
     <div className="popup-back" onClick={onClose}>
       <div className="popup" role="dialog" aria-modal="true" aria-label="Изменить подход" onClick={(e) => e.stopPropagation()}>
         <PopupClose onClose={onClose} />
-        <div style={{ fontWeight: 700, fontSize: 17, lineHeight: 1.25, paddingRight: 30 }}>Изменить подход</div>
+        <div style={{ fontWeight: 700, fontSize: 17, lineHeight: 1.25, paddingRight: 30 }}>{sets.length > 1 ? `Подходы ${digitDate(set.date)}` : 'Изменить подход'}</div>
         {ex && <div className="muted" style={{ fontSize: 14, marginTop: -6 }}>{ex.name}</div>}
+        {sets.length > 1 && (
+          <div className="chips set-tabs" role="group" aria-label="Какой подход менять">
+            {sets.map((x, i) => (
+              <button key={x.id} className="chip" aria-pressed={x.id === cur.id} onClick={() => (click('tick'), setId(x.id), setSure(false))}>
+                <b>#{i + 1}</b> {kegel ? of(x).reps : `${of(x).reps} × ${fmt(of(x).weight)}`}
+              </button>
+            ))}
+          </div>
+        )}
         {kegel ? (
           <div className="wheels">
             <span className="muted" style={{ marginRight: 10 }}>Сжатий</span>
-            <Wheel label="Сжатий" values={SQUEEZES} value={reps} onChange={setReps} width={96} />
+            <Wheel key={cur.id} label="Сжатий" values={SQUEEZES} value={reps} onChange={(v) => put({ reps: v })} width={96} />
           </div>
         ) : (
-          <SetWheels reps={reps} setReps={setReps} weight={weight} setWeight={setWeight} rpe={rpe} setRpe={setRpe} />
+          <SetWheels key={cur.id} reps={reps} setReps={(v) => put({ reps: v })} weight={weight} setWeight={(v) => put({ weight: v })} rpe={rpe} setRpe={(v) => put({ rpe: v })} />
         )}
-        <input className="input" placeholder="Комментарий" aria-label="Комментарий" value={comment} onChange={(e) => setComment(e.target.value)} />
+        <input className="input" placeholder="Комментарий" aria-label="Комментарий" value={comment} onChange={(e) => put({ comment: e.target.value })} />
         <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
-          <input className="input" type="date" aria-label="Дата" value={date} max={today()} onChange={(e) => setDate(e.target.value || set.date)} style={{ width: 140, flex: 'none', padding: '11px 6px' }} />
+          <input className="input" type="date" aria-label="Дата" value={date} max={today()} onChange={(e) => put({ date: e.target.value || cur.date })} style={{ width: 140, flex: 'none', padding: '11px 6px' }} />
           <span className="faint" style={{ fontSize: 13 }}>Дата подхода</span>
         </div>
         <button className="btn" onClick={save}>Сохранить</button>
@@ -335,7 +373,7 @@ export function ExerciseLog({ id }: { id: number }) {
           </div>
         </div>
 
-        {picked && <SetEditor set={picked} onClose={closePicked} />}
+        {picked && <SetEditor set={picked} sets={byDate.get(picked.date)} onClose={closePicked} />}
 
         {byDate.size === 0 ? (
           <div className="empty">Подходов пока нет. Введите повторения и вес и нажмите «+».</div>
@@ -343,7 +381,7 @@ export function ExerciseLog({ id }: { id: number }) {
           <div className="card flush">
             {[...byDate.entries()].map(([d, list]) => (
               <div key={d}>
-                <div className="date-head">{longDate(d)}<span className="faint" style={{ float: 'right', fontWeight: 400 }}>нажмите на подход, чтобы изменить</span></div>
+                <DayHead date={d} onEdit={() => setPicked(list.at(-1)!)} />
                 <SetList sets={list} onTap={setPicked} />
               </div>
             ))}

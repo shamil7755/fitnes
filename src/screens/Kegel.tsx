@@ -3,10 +3,11 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { db, type Exercise, type WorkSet } from '../data/db';
 import { Bar, Icon } from '../nav';
-import { today, longDate } from '../data/dates';
-import { kegelCue } from '../sound';
+import { today } from '../data/dates';
+import { kegelCue, kegelSound } from '../sound';
+import { holdAwake } from '../awake';
 import { toast } from '../toast';
-import { PopupClose, SetEditor, SetList } from './Exercises';
+import { DayHead, PopupClose, SetEditor, SetList } from './Exercises';
 
 /**
  * Часть программы. hold — секунды сжатия (у лесенки — самое долгое сжатие, у лифта — секунды на ступень),
@@ -383,19 +384,19 @@ export function KegelLog({ ex }: { ex: Exercise }) {
           )}
           {chosen.length ? summary(ph) : 'Отметьте хотя бы одну программу'}
         </div>
-        <button className="btn" disabled={!chosen.length} onClick={() => (kegelCue('relax'), setRun({ phases: ph, list: chosen }))}>Начать подход</button>
+        <button className="btn" disabled={!chosen.length} onClick={() => (kegelSound(true), kegelCue('relax'), setRun({ phases: ph, list: chosen }))}>Начать подход</button>
 
         {byDate.size > 0 && (
           <div className="card flush">
             {[...byDate.entries()].map(([d, list]) => (
               <div key={d}>
-                <div className="date-head">{longDate(d)}</div>
+                <DayHead date={d} onEdit={() => setPicked(list.at(-1)!)} />
                 <SetList sets={list} onTap={setPicked} kegel />
               </div>
             ))}
           </div>
         )}
-        {picked && <SetEditor set={picked} onClose={closePicked} kegel />}
+        {picked && <SetEditor set={picked} sets={byDate.get(picked.date)} onClose={closePicked} kegel />}
         {help && <Help onClose={closeHelp} />}
         {about && <About p={about} onClose={closeAbout} />}
         {edit && (
@@ -430,9 +431,9 @@ function KegelRun({ phases, names, onEnd }: { phases: Phase[]; names: string[]; 
 
   // Экран не гаснет во время подхода.
   useEffect(() => {
-    let lock: { release: () => Promise<void> } | null = null;
-    (navigator as Navigator & { wakeLock?: { request: (t: 'screen') => Promise<typeof lock> } }).wakeLock?.request('screen').then((l) => (lock = l), () => {});
-    return () => { lock?.release().catch(() => {}); };
+    const free = holdAwake();
+    kegelSound(true);
+    return () => { free(); setTimeout(() => kegelSound(false), 1500); }; // дать дозвучать последнему сигналу
   }, []);
 
   useEffect(() => {
