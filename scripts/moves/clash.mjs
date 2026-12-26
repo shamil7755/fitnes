@@ -28,7 +28,8 @@ for (const name of names) {
   const gear = buildGear(move.gear, null), found = new Map(), ray = new THREE.Raycaster(), inv = new THREE.Matrix4(), p = new THREE.Vector3(), tri = new THREE.Triangle(), near = new THREE.Vector3();
   const spots = [...new Set([0, 0.15, 0.3, 0.45, 0.6, 0.75, 0.9].map((k) => Math.round(k * (move.count - 1))))];
   for (const i of spots) {
-    gear.pose({ bar: move.bar?.[i], lever: move.lever?.[i], grip: move.grip && { p: new THREE.Vector3(...move.grip[i]), q: new THREE.Quaternion(...move.grip[i].slice(3)) } });
+    const held = (g) => g && { p: new THREE.Vector3(...g[i]), q: new THREE.Quaternion(...g[i].slice(3)) };
+    gear.pose({ bar: move.bar?.[i], lever: move.lever?.[i], grip: held(move.grip), gripL: held(move.gripL), at: Object.fromEntries(Object.entries(move.tracks ?? {}).map(([k, v]) => [k, v[i]])) });
     gear.group.updateMatrixWorld(true);
     const { P } = fig.surface(world(i));
     let k = 0;

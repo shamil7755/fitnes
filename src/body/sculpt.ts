@@ -21,8 +21,16 @@ export const toColor = ([r, g, b]: RGB) => new THREE.Color().setRGB(r / 255, g /
 
 export interface LineUniforms { lineColor: { value: THREE.Color }; lineWidth: { value: number }; lineMix: { value: number } }
 
-/** Работа мышц в движении: на сколько вздувается каждая клетка палитры и как ярко светится. */
-export interface FlexUniforms { flexMap: { value: THREE.Texture }; flexAmount: { value: number }; glowPulse: { value: number } }
+/** Работа мышц в движении: на сколько вздувается каждая клетка палитры и как ярко светится (x — правая сторона, y — левая). */
+export interface FlexUniforms { flexMap: { value: THREE.Texture }; flexAmount: { value: THREE.Vector2 }; glowPulse: { value: THREE.Vector2 } }
+
+/** Нагрузка на клетку палитры: по мышце (deltoid_anterior) или части 2D-фигуры (front_deltoids); «@r» и «@l» — только справа или слева. */
+export function levelOf(levels: Record<string, number>, cell: number): number | undefined {
+  const m = CELL_MUSCLE[cell];
+  if (!m) return undefined;
+  const side = cell % 2 ? '@l' : '@r', part = MUSCLES_3D[m][1]; // у каждой мышцы две клетки: чётная — правая
+  return levels[m + side] ?? levels[m] ?? levels[part + side] ?? levels[part];
+}
 
 /** Сила линии в точке: 1 на границе мышц, плавно 0 в стороне. Ширина — в пикселях экрана. */
 const LINE_GLSL = `
@@ -41,8 +49,8 @@ export function sculptMaterial(map: THREE.Texture, u: LineUniforms, rim: { value
   const mat = new THREE.MeshStandardMaterial({ map, roughness: 0.48, metalness: 0.08, side: THREE.DoubleSide });
   mat.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, u, { rimColor: rim }, flex);
-    shader.vertexShader = `attribute float _edge;\nvarying float vEdge;\n${flex ? 'uniform sampler2D flexMap;\nuniform float flexAmount;\n' : ''}${shader.vertexShader}`
-      .replace('#include <begin_vertex>', `#include <begin_vertex>\n  vEdge = _edge;${flex ? '\n  transformed += objectNormal * texture2D(flexMap, vec2(uv.x, 0.5)).r * flexAmount * smoothstep(0.0, 1.0, _edge);' : ''}`);
+    shader.vertexShader = `attribute float _edge;\nvarying float vEdge;\n${flex ? 'uniform sampler2D flexMap;\nuniform vec2 flexAmount;\n' : ''}${shader.vertexShader}`
+      .replace('#include <begin_vertex>', `#include <begin_vertex>\n  vEdge = _edge;${flex ? `\n  transformed += objectNormal * texture2D(flexMap, vec2(uv.x, 0.5)).r * mix(flexAmount.x, flexAmount.y, mod(floor(uv.x * ${PALETTE.cells}.0), 2.0)) * smoothstep(0.0, 1.0, _edge);` : ''}`);
     shader.fragmentShader = `varying float vEdge;\nuniform vec3 lineColor;\nuniform float lineWidth;\nuniform float lineMix;\nuniform vec3 rimColor;\n${LINE_GLSL}\n${shader.fragmentShader}`
       .replace('#include <map_fragment>', `#include <map_fragment>
   float glowAmt = sampledDiffuseColor.a;
@@ -52,8 +60,8 @@ export function sculptMaterial(map: THREE.Texture, u: LineUniforms, rim: { value
   diffuseColor.rgb = mix(diffuseColor.rgb, lineColor, edgeLine(vEdge, lineWidth) * lineMix);`)
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
   float rimF = pow(1.0 - abs(normal.z), 2.6);
-  totalEmissiveRadiance += rimColor * rimF * 0.55 + diffuseColor.rgb * glowAmt * ${flex ? 'glowPulse' : '0.9'};`);
-    if (flex) shader.fragmentShader = `uniform float glowPulse;\n${shader.fragmentShader}`;
+  totalEmissiveRadiance += rimColor * rimF * 0.55 + diffuseColor.rgb * glowAmt * ${flex ? `mix(glowPulse.x, glowPulse.y, mod(floor(vMapUv.x * ${PALETTE.cells}.0), 2.0))` : '0.9'};`);
+    if (flex) shader.fragmentShader = `uniform vec2 glowPulse;\n${shader.fragmentShader}`;
   };
   return mat;
 }
@@ -87,7 +95,7 @@ export interface FigureLook {
 
 /**
  * Раскрасить фигуру в цвета темы. picked — выбранная мышца.
- * levels — нагрузка 0…1 по отдельным мышцам (deltoid_anterior) или по частям 2D-фигуры (front_deltoids).
+ * levels — нагрузка 0…1 по мышцам или частям фигуры, см. levelOf.
  * Мышцы — светлый стальной оттенок темы, сухожилия и голова темнее; у соседних мышц чуть разный тон.
  */
 export function paintFigure({ palette, line, rim, inAction = false }: FigureLook, levels: Record<string, number> = {}, picked: string | null = null) {
@@ -104,7 +112,7 @@ export function paintFigure({ palette, line, rim, inAction = false }: FigureLook
     const m = CELL_MUSCLE[c];
     const other = CELL_OTHER[c];
     if (!m) { palette.fill(c, other && other !== 'bone' ? skin : base); continue; }
-    const level = levels[m] ?? levels[MUSCLES_3D[m][1]];
+    const level = levelOf(levels, c);
     const tone = mix(base, [0, 0, 0], ((c * 37) % 7) * 0.012);
     if (m === picked) palette.fill(c, sel, 0.25);
     else if (level !== undefined) palette.fill(c, mix(mix(tone, [0, 0, 0], 0.15), hot, inAction ? 0.3 + 0.62 * level : 0.55 + 0.45 * level), inAction ? 0.03 + 0.09 * level : 0.06 + 0.2 * level);

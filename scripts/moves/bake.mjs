@@ -1,10 +1,12 @@
 // Рассчитать движение упражнения: node scripts/moves/bake.mjs bench-press [ещё имена] [--model=файл.glb]
 // Результат — src/body/moves/<имя>.json: повороты суставов по кадрам, путь снаряда, скамья или тренажёр.
-// Хранится только правая сторона (левая — отражение) и только суставы, которые двигаются.
+// Хранятся только суставы, которые двигаются; левая сторона — лишь там, где она не отражение правой.
+// Упражнение — свой файл scripts/moves/<имя>.mjs или строка в файле своей группы (biceps.mjs, triceps.mjs, …).
 import fs from 'node:fs';
 import path from 'node:path';
 import * as THREE from 'three';
 import { loadFigure, ROOT } from './lib/figure.mjs';
+import { solver } from './lib/list.mjs';
 
 const args = process.argv.slice(2), opt = Object.fromEntries(args.filter((a) => a.startsWith('--')).map((a) => a.slice(2).split('=')));
 const names = args.filter((a) => !a.startsWith('--'));
@@ -14,8 +16,7 @@ const round = (v, k = 1e5) => Math.round(v * k) / k;
 
 for (const name of names) {
   if (names.length > 1) console.log(`\n— ${name}`);
-  const def = await import(`./${name}.mjs`);
-  const res = def.solveMove(fig), { frames } = res;
+  const res = (await solver(name))(fig, console.log), { frames } = res;
   const rig = fig.rig, poses = frames.map((f) => f.q);
   const one = new THREE.Quaternion(), mirror = (q) => new THREE.Quaternion(q.x, -q.y, -q.z, q.w);
   const moving = [], still = {};
@@ -26,13 +27,16 @@ for (const name of names) {
     if (far > 4e-4) moving.push(j);
     else if (poses[0][j.i].angleTo(one) > 1e-5) still[j.name] = poses[0][j.i].toArray().map((v) => round(v));
   }
-  // Левая сторона — отражение правой; отдельно пишутся только суставы, стоящие по-своему (ноги в шаге).
+  // Левая сторона — отражение правой; отдельно пишутся только суставы, которые живут по-своему.
+  let sided = false;
   for (const j of rig.joints) {
     if (j.ease || !j.name.endsWith('_l')) continue;
     const r = rig.index.get(j.name.replace(/_l$/, '_r'));
     if (Math.max(...poses.map((q) => q[j.i].angleTo(mirror(q[r])))) < 4e-4) continue;
-    if (moving.some((m) => m.i === r)) throw new Error(`${j.name}: слева своё движение — такое пока не хранится`);
-    still[j.name] = poses[0][j.i].toArray().map((v) => round(v));
+    sided = true;
+    // если правый сустав двигается, левый придётся ставить в каждом кадре, даже когда он стоит на месте
+    if (moving.some((m) => m.i === r) || Math.max(...poses.map((q) => q[j.i].angleTo(poses[0][j.i]))) > 4e-4) moving.push(j);
+    else still[j.name] = poses[0][j.i].toArray().map((v) => round(v));
   }
   const keys = new Int16Array(poses.length * moving.length * 4);
   moving.forEach((j, k) => {
@@ -56,7 +60,7 @@ for (const name of names) {
   const { bar, ...rest } = res.extra;
   const out = {
     id: name, fps: 15, count: poses.length, duration: res.tempo.total,
-    root: shift.toArray().map((v) => round(v)), hull, still, joints: moving.map((j) => j.name),
+    root: shift.toArray().map((v) => round(v)), hull, ...(sided ? { sided } : {}), still, joints: moving.map((j) => j.name),
     keys: Buffer.from(keys.buffer).toString('base64'),
     ...(travels ? { path: frames.map((f) => f.shift.toArray().map((v) => round(v, 1e4))) } : {}),
     ...(bar ? { bar } : {}), phases: res.tempo.phases, ...rest,

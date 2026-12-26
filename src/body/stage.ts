@@ -3,9 +3,8 @@ import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
-import { CELL_MUSCLE, MUSCLES_3D } from './muscles3d';
 import { buildGear, type Gear, type Sample } from './gear';
-import { cssColor, lum, makePalette, paintFigure, sculptMaterial, type FlexUniforms, type LineUniforms } from './sculpt';
+import { cssColor, levelOf, lum, makePalette, paintFigure, sculptMaterial, type FlexUniforms, type LineUniforms } from './sculpt';
 
 // Показ упражнения: фигура со скелетом (та же, что на главной), снаряды и движение по кадрам.
 // Модель: human-muscle-rig © Robin Neubauer, CC BY 4.0, по BodyParts3D © DBCLS, CC BY 4.0.
@@ -18,18 +17,23 @@ export interface Move {
   root: number[]; still: Record<string, number[]>;
   /** Крайние точки тела за всё движение. */
   hull: number[][];
-  /** Суставы в движении и их повороты по кадрам (Int16, base64). Только правая сторона: левая — отражение. */
+  /** Тело стоит несимметрично: крайние точки записаны как есть, без отражения. */
+  sided?: boolean;
+  /** Суставы в движении и их повороты по кадрам (Int16, base64). Левая сторона — отражение правой, если не записана отдельно. */
   joints: string[]; keys: string;
   /** Путь всего тела по кадрам, если оно двигается (отжимания): вместо root. */
   path?: number[][];
-  /** Путь грифа по кадрам: [высота, вдоль скамьи]. */
-  bar?: [number, number][];
-  /** Рукоять в правой руке по кадрам: точка и поворот (x, y, z, w); слева — отражение. */
-  grip?: number[][];
+  /** Путь грифа по кадрам: [высота, вдоль тела, поворот вокруг оси]. */
+  bar?: number[][];
+  /** Рукоять в правой руке по кадрам: точка и поворот (x, y, z, w); слева — отражение или своя запись gripL. */
+  grip?: number[][]; gripL?: number[][];
+  /** Прочие подвижные части по кадрам: семь чисел — точка и поворот. */
+  tracks?: Record<string, number[][]>;
   /** Угол рычага тренажёра по кадрам, радианы. */
   lever?: number[];
-  phases: { id: string; from: number; to: number }[];
-  /** Какие мышцы работают: 0…1. */
+  /** Отрезки повтора: down и touch — растяжение, up — усилие, top — пауза наверху, hold — удержание. side — работает одна сторона. */
+  phases: { id: string; from: number; to: number; side?: 'r' | 'l' }[];
+  /** Какие мышцы работают: 0…1; «@r» и «@l» в конце — только с одной стороны. */
   levels: Record<string, number>;
   gear: Gear[];
 }
@@ -112,10 +116,10 @@ export function createStage(el: HTMLElement, move: Move, { view, still = false, 
   const palette = makePalette(), rim = { value: new THREE.Color() };
   const line: LineUniforms = { lineColor: { value: new THREE.Color() }, lineWidth: { value: 0.6 * pr }, lineMix: { value: 1 } };
   const flexData = new Uint8Array(palette.cells * 4);
-  for (let c = 0; c < palette.cells; c++) { const m = CELL_MUSCLE[c]; if (m) flexData[c * 4] = 255 * (move.levels[m] ?? move.levels[MUSCLES_3D[m][1]] ?? 0); }
+  for (let c = 0; c < palette.cells; c++) flexData[c * 4] = 255 * (levelOf(move.levels, c) ?? 0);
   const flexMap = new THREE.DataTexture(flexData, palette.cells, 1);
   flexMap.needsUpdate = true;
-  const flex: FlexUniforms = { flexMap: { value: flexMap }, flexAmount: { value: 0 }, glowPulse: { value: 0.9 } };
+  const flex: FlexUniforms = { flexMap: { value: flexMap }, flexAmount: { value: new THREE.Vector2() }, glowPulse: { value: new THREE.Vector2(0.9, 0.9) } };
   const mat = sculptMaterial(palette.texture, line, rim, flex);
   let bones: Map<string, THREE.Bone> | null = null, body: THREE.SkinnedMesh | null = null, unit = 1;
   const eases: [THREE.Bone, THREE.Bone, number][] = [];
@@ -130,12 +134,18 @@ export function createStage(el: HTMLElement, move: Move, { view, still = false, 
   };
   /** Где снаряды между кадрами i и j. */
   const sample = (i: number, j = i, f = 0): Sample => {
-    const mid = (a: number, b: number) => a + (b - a) * f, s: Sample = {};
-    if (move.bar) s.bar = [mid(move.bar[i][0], move.bar[j][0]), mid(move.bar[i][1], move.bar[j][1])];
+    const mid = (a: number, b: number) => a + (b - a) * f, s: Sample = { at: {} };
+    const held = (l: number[][]) => {
+      const a = l[i], b = l[j];
+      return { p: new THREE.Vector3(mid(a[0], b[0]), mid(a[1], b[1]), mid(a[2], b[2])), q: new THREE.Quaternion(a[3], a[4], a[5], a[6]).slerp(new THREE.Quaternion(b[3], b[4], b[5], b[6]), f) };
+    };
+    if (move.bar) s.bar = move.bar[i].map((v, k) => mid(v, move.bar![j][k]));
     if (move.lever) s.lever = mid(move.lever[i], move.lever[j]);
-    if (move.grip) {
-      const a = move.grip[i], b = move.grip[j];
-      s.grip = { p: new THREE.Vector3(mid(a[0], b[0]), mid(a[1], b[1]), mid(a[2], b[2])), q: new THREE.Quaternion(a[3], a[4], a[5], a[6]).slerp(new THREE.Quaternion(b[3], b[4], b[5], b[6]), f) };
+    if (move.grip) s.grip = held(move.grip);
+    if (move.gripL) s.gripL = held(move.gripL);
+    for (const [name, l] of Object.entries(move.tracks ?? {})) {
+      if (l[i].length < 7) s.at[name] = l[i].map((v, k) => mid(v, l[j][k]));
+      else { const { p, q } = held(l); s.at[name] = [...p.toArray(), ...q.toArray()]; }
     }
     return s;
   };
@@ -148,18 +158,27 @@ export function createStage(el: HTMLElement, move: Move, { view, still = false, 
     if (move.path) bones.get('root')!.position.fromArray(move.path[i].map((v, k) => v + (move.path![j][k] - v) * f));
     move.joints.forEach((name, k) => put(name, readKey(i, k, qa).slerp(readKey(j, k, qb), f)));
     for (const [b, of, share] of eases) b.quaternion.slerpQuaternions(one, of.quaternion, share);
-    const k = effort(time);
-    flex.flexAmount.value = (0.0015 + 0.0035 * k) / unit;
-    flex.glowPulse.value = 0.7 + 0.9 * k;
+    const r = effort(time, 'r'), l = effort(time, 'l');
+    flex.flexAmount.value.set(r, l).multiplyScalar(0.0035).addScalar(0.0015).divideScalar(unit);
+    flex.glowPulse.value.set(r, l).multiplyScalar(0.9).addScalar(0.7);
   };
 
-  // Мышцы напрягаются, пока растягиваются, работают на усилии и отпускают в конце. Повтор может начинаться с любого места.
-  const long = (id: string) => move.phases.filter((p) => p.id === id).reduce((s, p) => s + p.to - p.from, 0);
-  const up = move.phases.find((p) => p.id === 'up')!, work = long('up'), rest = long('top'), load = long('down') + long('touch');
-  function effort(t: number) {
-    const x = (t - up.from + move.duration) % move.duration;
-    if (x < work) return 1 - 0.35 * smooth(x / work);
-    return x < work + rest ? 0.65 * (1 - smooth((x - work) / rest)) : smooth(Math.min(1, (x - work - rest) / load));
+  // Мышцы напрягаются, пока растягиваются, работают на усилии и отпускают в конце. Повтор может начинаться с любого места,
+  // а стороны — работать по очереди.
+  const sideOf = (side: string) => move.phases.filter((p) => !p.side || p.side === side);
+  const own = { r: sideOf('r'), l: sideOf('l') };
+  function effort(t: number, side: 'r' | 'l') {
+    const list = own[side], i = list.findIndex((p) => t >= p.from && t < p.to), p = list[i];
+    if (!p) return list.length && list.length === move.phases.length ? 1 : 0; // другая сторона отдыхает
+    const x = (t - p.from) / (p.to - p.from);
+    if (p.id === 'hold') return 0.9;
+    if (p.id === 'up') return 1 - 0.35 * smooth(x);
+    if (p.id === 'top') return 0.65 * (1 - smooth(x));
+    // опускание и пауза внизу — одно нарастание
+    const next = list[(i + 1) % list.length], prev = list[(i + list.length - 1) % list.length];
+    const [a, b] = p.id === 'down' ? [p, next.id === 'touch' ? next : null] : [prev.id === 'down' ? prev : p, prev.id === 'down' ? p : null];
+    const first = a.to - a.from, all = first + (b ? b.to - b.from : 0);
+    return smooth(Math.min(1, ((p === a ? 0 : first) + t - p.from) / all));
   }
 
   // ---------- камера ----------
@@ -169,9 +188,10 @@ export function createStage(el: HTMLElement, move: Move, { view, still = false, 
   controls.minPolarAngle = 0.15;
   controls.maxPolarAngle = Math.PI / 2 - 0.03;
   // Что должно поместиться в кадр: тело, скамья или тренажёр целиком, снаряды внизу, наверху и на полпути.
-  const spots = [0, 0.25, 0.5, 0.75, 1].map((k) => Math.round((up.from + work * k) * move.fps) % move.count);
+  const work = move.phases.filter((p) => p.id === 'up');
+  const spots = work.length ? work.flatMap((p) => [0, 0.25, 0.5, 0.75, 1].map((k) => Math.round((p.from + (p.to - p.from) * k) * move.fps) % move.count)) : [0];
   const points = [
-    ...move.hull.flatMap(([x, y, z]) => [new THREE.Vector3(x, y, z), new THREE.Vector3(-x, y, z)]),
+    ...move.hull.flatMap(([x, y, z]) => (move.sided ? [new THREE.Vector3(x, y, z)] : [new THREE.Vector3(x, y, z), new THREE.Vector3(-x, y, z)])),
     ...gear.extent(spots.map((i) => sample(i))),
   ];
   gear.weld();

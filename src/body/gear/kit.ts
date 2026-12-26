@@ -5,15 +5,27 @@ import { cssColor, lum, mix, toColor, type RGB } from '../sculpt';
 // Детали, из которых собраны снаряды и тренажёры: брусья, трубы, подушки, ролики, тросы, стопка грузов.
 // Размеры настоящие (метры), цвета — из темы.
 
+/** Поставить снаряд в руку: слева — отражение правой, если своей записи нет. */
+export function place(o: THREE.Object3D, side: Side, { grip, gripL }: Sample) {
+  const g = side < 0 ? grip : gripL ?? grip;
+  if (!g) return;
+  if (side < 0) { o.position.copy(g.p); o.quaternion.copy(g.q); } else { o.position.set(-g.p.x, g.p.y, g.p.z); o.quaternion.set(g.q.x, -g.q.y, -g.q.z, g.q.w); }
+}
+
 /** Кадр движения: где сейчас то, что двигается вместе с человеком. */
 export interface Sample {
-  /** Гриф штанги: [высота, вдоль скамьи]. */
-  bar?: [number, number];
-  /** Рукоять в правой руке (левая — отражение): середина и поворот; ось рукояти — x. */
-  grip?: { p: THREE.Vector3; q: THREE.Quaternion };
+  /** Гриф штанги: [высота, вдоль тела, поворот вокруг своей оси, радианы]. */
+  bar?: number[];
+  /** Рукоять в правой руке: середина и поворот; ось рукояти — x. Слева — отражение, если нет gripL. */
+  grip?: Pose;
+  /** Рукоять в левой руке, записанная как отражённая (будто рука правая). */
+  gripL?: Pose;
+  /** Остальное, что двигается: по имени — числа (семь чисел — точка и поворот). */
+  at: Record<string, number[]>;
   /** Угол рычага тренажёра, радианы. */
   lever?: number;
 }
+export interface Pose { p: THREE.Vector3; q: THREE.Quaternion }
 export type P3 = readonly [number, number, number];
 /** Сторона: −1 — справа от человека (x < 0), 1 — слева. */
 export type Side = -1 | 1;

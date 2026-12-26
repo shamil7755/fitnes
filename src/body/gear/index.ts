@@ -2,17 +2,20 @@ import * as THREE from 'three';
 import { corners, createKit, SIDES, weld, type Kit, type Sample } from './kit';
 import * as free from './free';
 import * as machines from './machines';
-import type { Barbell, Bench, DipBars, Dumbbells, Incline, Mat, Rack } from './free';
+import { column, type Column } from './cable';
+import { preacher, type Preacher } from './benches';
+import type { Barbell, Bench, DipBars, Dumbbells, EzBar, Incline, Mat, Rack } from './free';
 import type { ChestPress, Crossover, PecDeck } from './machines';
 
 export type { Sample } from './kit';
 
 /** Снаряды для показа упражнений: собираются из простых форм в настоящих размерах (метры), цвета — из темы. */
-export type Gear = Bench | Incline | Rack | Barbell | Dumbbells | DipBars | Mat | PecDeck | ChestPress | Crossover;
+export type Gear = Bench | Incline | Rack | Barbell | EzBar | Dumbbells | DipBars | Mat | PecDeck | ChestPress | Crossover | Column | Preacher;
 
 const BUILD: { [K in Gear['kind']]: (k: Kit, g: Extract<Gear, { kind: K }>) => void } = {
-  bench: free.bench, incline: free.incline, rack: free.rack, barbell: free.barbell, dumbbells: free.dumbbells, dipbars: free.dipbars, mat: free.floorMat,
+  bench: free.bench, incline: free.incline, rack: free.rack, barbell: free.barbell, ezbar: free.ezbar, dumbbells: free.dumbbells, dipbars: free.dipbars, mat: free.floorMat,
   pecdeck: machines.pecdeck, chestpress: machines.chestpress, crossover: machines.crossover,
+  column, preacher,
 };
 
 export interface GearSet {

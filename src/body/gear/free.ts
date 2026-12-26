@@ -1,10 +1,10 @@
 import * as THREE from 'three';
-import { corners, creased, SIDES, type Kit, type Side } from './kit';
+import { corners, creased, place, SIDES, type Kit, type Side } from './kit';
 
 // Скамьи, стойки, штанга, гантели, брусья, коврик.
 
-/** Скамья без наклона: top — верх подушки над полом, from — край у головы (z). alone — без стоек: опоры с обеих сторон. */
-export interface Bench { kind: 'bench'; top: number; width: number; length: number; thick: number; from: number; alone?: boolean }
+/** Скамья без наклона: top — верх подушки над полом, from — край у головы (z). alone — без стоек: опоры с обеих сторон; at — сдвиг x, z и поворот, °. */
+export interface Bench { kind: 'bench'; top: number; width: number; length: number; thick: number; from: number; alone?: boolean; at?: [number, number, number] }
 /**
  * Наклонная скамья: top и z — высота и место сгиба подушек, tilt — наклон спинки к полу, °, back — её длина,
  * seat — длина сиденья, rise — на сколько ° приподнят его передний край. adjust — скамья с регулировкой и колёсами (под гантели).
@@ -14,8 +14,13 @@ export interface Incline { kind: 'incline'; top: number; z: number; width: numbe
 export interface Rack { kind: 'rack'; width: number; z: number; hook: number }
 /** Штанга: блины с одной стороны, от тяжёлого к лёгкому, кг. */
 export interface Barbell { kind: 'barbell'; plates: number[] }
-/** Пара гантелей: вес одной, кг; r — радиус рукояти; spin — поворот вокруг рукояти, чтобы надпись на картинке стояла прямо, радианы. */
-export interface Dumbbells { kind: 'dumbbells'; kg: number; r: number; spin?: number }
+/** EZ-штанга: гриф изогнут волной, кисти на нём стоят чуть наискось. flip — перевёрнута: хват за внутренние изгибы снизу. */
+export interface EzBar { kind: 'ezbar'; plates: number[]; flip?: boolean }
+/**
+ * Пара гантелей: вес одной, кг; r — радиус рукояти; spin — поворот вокруг рукояти, чтобы надпись на картинке стояла прямо, радианы
+ * (spinL — у левой, если она держится иначе). only — гантель только в одной руке.
+ */
+export interface Dumbbells { kind: 'dumbbells'; kg: number; r: number; spin?: number; spinL?: number; only?: 'r' | 'l' }
 /** Параллельные брусья: height — верх поручня, width — между их осями, length — длина, z — середина, r — радиус трубы. */
 export interface DipBars { kind: 'dipbars'; height: number; width: number; length: number; z: number; r: number }
 /** Коврик на полу: z — середина. */
@@ -29,7 +34,9 @@ export const DUMBBELLS: Record<number, [number, number]> = { 8: [0.05, 0.062], 1
 export const GRIP_LEN = 0.128;
 
 export function bench(k: Kit, g: Bench) {
-  const { group, box, mat } = k, z = g.from + g.length / 2, under = g.top - g.thick;
+  const { box, mat } = k, z = g.from + g.length / 2, under = g.top - g.thick, group = new THREE.Group();
+  k.group.add(group);
+  if (g.at) { group.position.set(g.at[0], 0, g.at[1]); group.rotation.y = g.at[2] * Math.PI / 180; }
   box(group, mat('pad'), g.width, g.thick, g.length, 0, g.top - g.thick / 2, z, 0.024);
   box(group, mat('frame'), g.width * 0.72, 0.012, g.length * 0.94, 0, under - 0.006, z, 0.004);
   box(group, mat('frame'), 0.06, 0.07, g.length + 0.02, 0, under - 0.045, z - 0.03);
@@ -98,20 +105,14 @@ export function rack(k: Kit, g: Rack) {
   box(group, frame, g.width, 0.05, 0.05, 0, 0.2, g.z);
 }
 
-export function barbell(k: Kit, g: Barbell) {
-  const { add, rod, mat } = k, { r, inner, sleeve, sleeveR } = SHAFT, moving = new THREE.Group();
-  k.group.add(moving);
-  rod(moving, mat('steel'), r, inner * 2, 0);
-  // насечка: от середины ладони до колец, с гладким кольцом-меткой
-  for (const s of SIDES) {
-    rod(moving, mat('knurl'), r + 0.0004, 0.2, s * 0.24);
-    rod(moving, mat('knurl'), r + 0.0004, 0.2, s * 0.446);
-  }
+/** Втулки с блинами и замками на обоих концах грифа; inner — от середины до бортика втулки. */
+function loaded(k: Kit, moving: THREE.Group, plates: number[], inner: number, sleeve: number) {
+  const { add, rod, mat } = k, { sleeveR } = SHAFT;
   for (const s of SIDES) {
     rod(moving, mat('steel', s), 0.037, 0.022, s * (inner + 0.011));
     rod(moving, mat('steel', s), sleeveR, sleeve, s * (inner + 0.022 + sleeve / 2));
     let x = inner + 0.022;
-    for (const kg of g.plates) {
+    for (const kg of plates) {
       const [pr, w] = PLATES[kg];
       const m = add(moving, plateGeometry(pr, w), mat('plate', s), s * x, 0, 0);
       if (s < 0) m.rotation.y = Math.PI;
@@ -124,22 +125,49 @@ export function barbell(k: Kit, g: Barbell) {
     rod(moving, mat('frame', s), 0.034, 0.026, s * (x + 0.013), 0, 0, 32);
     rod(moving, mat('frame', s), 0.012, 0.03, s * (x + 0.013), 0.036, 0, 16);
   }
-  k.poses.push(({ bar }) => { if (bar) moving.position.set(0, bar[0], bar[1]); });
+  k.poses.push(({ bar }) => { if (bar) { moving.position.set(0, bar[0], bar[1]); moving.rotation.x = bar[2] ?? 0; } });
   // в кадр вписываются круги блинов, а не углы коробок: те торчали бы дальше самих блинов
-  const edge = g.plates.slice(0, 1).flatMap((kg) => SIDES.flatMap((s) => Array.from({ length: 12 }, (_, i) => new THREE.Vector3(s * (inner + 0.03), PLATES[kg][0] * Math.cos(i * Math.PI / 6), PLATES[kg][0] * Math.sin(i * Math.PI / 6))).concat(new THREE.Vector3(s * (inner + 0.022 + sleeve), 0, 0))));
+  const edge = plates.slice(0, 1).flatMap((kg) => SIDES.flatMap((s) => Array.from({ length: 12 }, (_, i) => new THREE.Vector3(s * (inner + 0.03), PLATES[kg][0] * Math.cos(i * Math.PI / 6), PLATES[kg][0] * Math.sin(i * Math.PI / 6))).concat(new THREE.Vector3(s * (inner + 0.022 + sleeve), 0, 0))));
   k.reach.push(({ bar }) => (bar ? edge.map((p) => new THREE.Vector3(p.x, p.y + bar[0], p.z + bar[1])) : []));
   moving.userData.moving = true;
+}
+
+export function barbell(k: Kit, g: Barbell) {
+  const { rod, mat } = k, { r, inner, sleeve } = SHAFT, moving = new THREE.Group();
+  k.group.add(moving);
+  rod(moving, mat('steel'), r, inner * 2, 0);
+  // насечка: от середины ладони до колец, с гладким кольцом-меткой
+  for (const s of SIDES) {
+    rod(moving, mat('knurl'), r + 0.0004, 0.2, s * 0.24);
+    rod(moving, mat('knurl'), r + 0.0004, 0.2, s * 0.446);
+  }
+  loaded(k, moving, g.plates, inner, sleeve);
+}
+
+/** Волна EZ-грифа: [от середины, насколько отклонён], м. Кисти стоят на скосах: внутренних (0.108) и внешних (0.221). */
+export const EZ: [number, number][] = [[0, 0], [0.05, 0], [0.166, -0.052], [0.276, 0], [0.37, 0]];
+export function ezbar(k: Kit, g: EzBar) {
+  const { tube, mat } = k, { r } = SHAFT, moving = new THREE.Group(), f = g.flip ? -1 : 1;
+  k.group.add(moving);
+  const at = (s: number, x: number) => { // точка на волне
+    const i = Math.max(1, EZ.findIndex(([e]) => e >= x)), [x0, y0] = EZ[i - 1], [x1, y1] = EZ[i];
+    return [s * x, f * (y0 + ((y1 - y0) * (x - x0)) / (x1 - x0)), 0] as const;
+  };
+  tube(moving, mat('steel'), [...EZ.slice(1).reverse().map(([x, y]) => [-x, f * y, 0] as const), ...EZ.slice(1).map(([x, y]) => [x, f * y, 0] as const)], r, 0.022, 24);
+  for (const s of SIDES) for (const [a, b] of [[0.064, 0.152], [0.18, 0.262]]) k.bar(moving, mat('knurl'), at(s, a), at(s, b), r + 0.0004, 24);
+  loaded(k, moving, g.plates, 0.36, 0.17);
 }
 
 /** Гантели: шестигранные головы, рукоять с насечкой. Каждая держится за рукоять в своей руке. */
 export function dumbbells(k: Kit, g: Dumbbells) {
   const [r, len] = DUMBBELLS[g.kg], half = GRIP_LEN / 2;
   Object.assign(k.veil, { from: 0.88, to: 0.99, min: 0.42 }); // гантель меньше блина: сбоку остаётся видна
-  const hands = SIDES.map((side: Side) => {
+  const sides = SIDES.filter((s) => !g.only || (g.only === 'r') === (s < 0));
+  const hands = sides.map((side: Side) => {
     const hand = new THREE.Group(), o = new THREE.Group();
     k.group.add(hand);
     hand.add(o);
-    o.rotation.x = g.spin ?? 0;
+    o.rotation.x = (side > 0 ? g.spinL ?? g.spin : g.spin) ?? 0;
     hand.userData.moving = true;
     k.rod(o, k.mat('steel', side), g.r * 0.9, GRIP_LEN + 0.02, 0);
     k.rod(o, k.mat('knurl', side), g.r, GRIP_LEN - 0.024, 0);
@@ -153,11 +181,8 @@ export function dumbbells(k: Kit, g: Dumbbells) {
     }
     return hand;
   });
-  const place = (o: THREE.Object3D, side: Side, { p, q }: { p: THREE.Vector3; q: THREE.Quaternion }) => {
-    if (side < 0) { o.position.copy(p); o.quaternion.copy(q); } else { o.position.set(-p.x, p.y, p.z); o.quaternion.set(q.x, -q.y, -q.z, q.w); }
-  };
-  k.poses.push(({ grip }) => { if (grip) SIDES.forEach((s, i) => place(hands[i], s, grip)); });
-  k.reach.push(({ grip }) => (grip ? hands.flatMap((o, i) => { place(o, SIDES[i], grip); return corners(o); }) : []));
+  k.poses.push((s) => hands.forEach((o, i) => place(o, sides[i], s)));
+  k.reach.push((s) => hands.flatMap((o, i) => { place(o, sides[i], s); return corners(o); }));
 }
 
 /** Брусья: с каждой стороны гнутая рама из трубы, снизу полозья и поперечины, на поручнях — резиновые накладки. */

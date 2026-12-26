@@ -3,7 +3,7 @@
 // Картинка в списке, окно «?», пауза, «Медленно», ракурсы, закрытие, 14 открытий подряд. webkit — движок Safari.
 // Проверки разных упражнений можно запускать одновременно.
 import { chromium, webkit } from 'playwright';
-import { mkdirSync, readFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, readdirSync } from 'node:fs';
 const [, , OUT, theme = 'night', engine = 'chrome', group = 'Грудь', name = 'Жим штанги лёжа', times = 14] = process.argv;
 mkdirSync(OUT, { recursive: true });
 const safari = engine === 'webkit';
@@ -14,8 +14,10 @@ p.on('pageerror', (e) => errors.push(e.message));
 p.on('console', (m) => ['error', 'warning'].includes(m.type()) && !m.text().includes('Service Worker') && errors.push(m.text().slice(0, 300)));
 // Safari на компьютере долго раскладывает весь каталог, поэтому ему — только упражнения этого раздела с картинками и пара без них.
 if (safari) {
-  const ids = [...readFileSync('src/body/moves/index.ts', 'utf8').matchAll(/^ {2}(\d+): \{/gm)].map((m) => +m[1]), all = JSON.parse(readFileSync('src/data/exercises.json', 'utf8'));
-  const some = [...all.filter((r) => ids.includes(r[0])), ...all.filter((r) => r[2][0] === 'chest' && !ids.includes(r[0])).slice(0, 2)];
+  const texts = readdirSync('src/body/moves').filter((f) => f.endsWith('.ts')).map((f) => readFileSync(`src/body/moves/${f}`, 'utf8')).join('\n');
+  const ids = [...texts.matchAll(/^ {2}(\d+): \{/gm)].map((m) => +m[1]), all = JSON.parse(readFileSync('src/data/exercises.json', 'utf8'));
+  const own = new RegExp(`id: '(\\w+)', name: '${group.replace(/[()]/g, '\\$&')}'`).exec(readFileSync('src/data/catalog.ts', 'utf8'))[1];
+  const some = [...all.filter((r) => ids.includes(r[0])), ...all.filter((r) => r[2][0] === own && !ids.includes(r[0])).slice(0, 2)];
   await p.route('**/assets/exercises-*.js', (r) => r.fulfill({ contentType: 'text/javascript', body: `var e=${JSON.stringify(some)};export{e as default};` }));
 }
 await p.addInitScript((t) => localStorage.setItem('fitnes.settings', JSON.stringify({ theme: t })), theme);
