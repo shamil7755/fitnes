@@ -25,6 +25,13 @@ import { stretch } from './stretch';
 import { stretch2 } from './stretch2';
 import { cardio } from './cardio';
 import { cardio2 } from './cardio2';
+import { curls } from './curls';
+import { thighs } from './thighs';
+import { jumps } from './jumps';
+import { flow } from './flow';
+import { ellipse } from './ellipse';
+import { kick } from './kick';
+import { bands } from './bands';
 import type { MoveInfo, Moves } from './types';
 
 export type { MoveInfo } from './types';
@@ -62,6 +69,13 @@ export const MOVES: Moves = {
   ...stretch2,
   ...cardio,
   ...cardio2,
+  ...curls,
+  ...thighs,
+  ...jumps,
+  ...flow,
+  ...ellipse,
+  ...kick,
+  ...bands,
 };
 
 export const moveOf = (e: Pick<Exercise, 'name' | 'catalogId'>): MoveInfo | undefined => MOVES[e.catalogId ?? e.name];

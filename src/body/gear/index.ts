@@ -26,6 +26,13 @@ import { STRETCH, type StretchGear } from './stretch';
 import { STRETCH2, type Stretch2Gear } from './stretch2';
 import { CARDIO, type CardioGear } from './cardio';
 import { CARDIO2, type Cardio2Gear } from './cardio2';
+import { CURLS, type CurlsGear } from './curls';
+import { THIGHS, type ThighsGear } from './thighs';
+import { JUMPS, type JumpsGear } from './jumps';
+import { FLOW, type FlowGear } from './flow';
+import { ELLIPSE, type EllipseGear } from './ellipse';
+import { KICK, type KickGear } from './kick';
+import { BANDS, type BandsGear } from './bands';
 
 export type { Sample } from './kit';
 
@@ -56,7 +63,14 @@ export type Gear =
   | StretchGear
   | Stretch2Gear
   | CardioGear
-  | Cardio2Gear;
+  | Cardio2Gear
+  | CurlsGear
+  | ThighsGear
+  | JumpsGear
+  | FlowGear
+  | EllipseGear
+  | KickGear
+  | BandsGear;
 
 const BUILD: { [K in Gear['kind']]: (k: Kit, g: Extract<Gear, { kind: K }>) => void } = {
   column,
@@ -85,6 +99,13 @@ const BUILD: { [K in Gear['kind']]: (k: Kit, g: Extract<Gear, { kind: K }>) => v
   ...STRETCH2,
   ...CARDIO,
   ...CARDIO2,
+  ...CURLS,
+  ...THIGHS,
+  ...JUMPS,
+  ...FLOW,
+  ...ELLIPSE,
+  ...KICK,
+  ...BANDS,
 };
 
 export interface GearSet {
