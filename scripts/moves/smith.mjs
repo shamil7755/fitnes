@@ -67,7 +67,7 @@ export const moves = {
     return row(b, log, {
       far: V(-half, 0.5, end.z), out: Y.clone().negate(), path: (v, far) => ({ p: far.clone().lerp(near, v), axis: OVER }), twist: -90, wrist: [0, 8],
       pole: [V(-0.8, 0, -0.6), V(-0.6, 1, -0.4)], rhythm: tempo(FROM_TOP),
-      levels: { latissimus_dorsi: 1, teres: 0.7, rhomboids: 0.6, trapezius_middle: 0.6, trapezius_lower: 0.5, deltoid_posterior: 0.5, biceps: 0.45, brachialis: 0.45, erector_spinae: 0.4 },
+      levels: { latissimus_dorsi: 1, teres: 0.7, rhomboids: 0.6, trapezius_middle: 0.6, trapezius_lower: 0.5, deltoid_posterior: 0.5, biceps: 0.45, brachialis: 0.45, lower_back: 0.4 },
       track: (_, v, p) => ({ bar: [round(p.y), round(end.z)] }), gear: (frames) => [smith(frames.map((f) => [b.hand('r', f.world).hold.y, end.z]), [20])],
       near: ({ frames, extra }) => { const P = b.surface(b.patch('front', /^(thigh|shin)/), frames[0].world); log(`гриф до ног: самое близкое ${cm(Math.min(...extra.bar.map(([y, z]) => toLine(P, V(-0.25, y, z), V(0.25, y, z)).gap - 0.014)))} см`); },
     });

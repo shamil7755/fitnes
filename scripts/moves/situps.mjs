@@ -143,7 +143,7 @@ export const moves = {
     trunk(0.5);
     const arms = alongside(b, 0, { out: 0.37, toe: 46, bend: 24, pole: V(-0.4, -0.3, -1) }, log), pose = (u) => { trunk(u); return arms(); }; // руки в стороны: сбоку видно поясницу
     for (const u of [0, 0.5, 1]) { const r = pose(u); log(`u ${u}: ${liftsText(b, F)}; таз ${b.hips().toArray().map(cm).join(':')}, кисть довёрнута на ${r.tilt.toFixed(0)}°`); }
-    return cycle(b, log, { rhythm: fromTop(0.8, 1.8, 0.5, 1.8), pose, levels: { rectus_abdominis: 1, transversus_abdominis: 0.7, gluteus_maximus: 0.35, erector_spinae: 0.4 }, gear: () => [matGear(-0.05, { length: 1.76 })] });
+    return cycle(b, log, { rhythm: fromTop(0.8, 1.8, 0.5, 1.8), pose, levels: { rectus_abdominis: 1, transversus_abdominis: 0.7, gluteus_maximus: 0.35, lower_back: 0.4 }, gear: () => [matGear(-0.05, { length: 1.76 })] });
   },
 
   // Прямые ноги и корпус поднимаются навстречу друг другу, руки тянутся к стопам; наверху — равновесие на ягодицах
@@ -226,7 +226,7 @@ export const moves = {
     const pose = (_, t) => { const s = at(t); trunk(s); const { L } = arms(s, 60); return { tracks: { plate: G.track(L) } }; };
     for (const t of [0.8, 0.6, 0.4, 0.2, 0]) { const s = at(t); trunk(s); const { r } = arms(s, 80), w = b.world(); log(`${t} с (${s.toFixed(2)}): плечи ${b.joint('upper_arm_r', w).toArray().map(cm).join(':')} и ${b.joint('upper_arm_l', w).toArray().map(cm).join(':')}, ошибка ${r.map((x) => x.error.toFixed(1)).join(' ')}, довёрнуты на ${r.map((x) => x.tilt.toFixed(0)).join(' ')}°, ${b.text('r')} | ${b.text('l')}`); }
     trunk(0); arms(0, 200);
-    return cycle(b, log, { rhythm, pose, levels: { external_oblique: 1, internal_oblique: 1, rectus_abdominis: 0.7, erector_spinae: 0.35, deltoid_anterior: 0.3, ...HIPS }, gear: () => [matGear(0.15, { length: 1.5, width: 1 }), { kind: 'handplate', kg: 10 }] });
+    return cycle(b, log, { rhythm, pose, levels: { external_oblique: 1, internal_oblique: 1, rectus_abdominis: 0.7, lower_back: 0.35, deltoid_anterior: 0.3, ...HIPS }, gear: () => [matGear(0.15, { length: 1.5, width: 1 }), { kind: 'handplate', kg: 10 }] });
   },
 
   // Ладони под поясницей, одна нога согнута: отрываются только голова и плечи, поясница не двигается

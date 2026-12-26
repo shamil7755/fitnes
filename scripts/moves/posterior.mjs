@@ -88,7 +88,7 @@ export const moves = {
     dress(b, H);
     const res = bridge(fig, log, b, {
       feet: { x: 0.12, z: 0.86, yaw: 6 }, spine: [[0, 0, 0, 0, 0], [0, 0, 0, 2, 3]], girdle: { protraction: -2, elevation: -4 }, hands,
-      rhythm: tempo(BRIDGE), levels: { gluteal: 1, hamstring: 0.55, erector_spinae: 0.3 }, gear: () => [{ kind: 'mat', ...MAT, z: 0.39 }],
+      rhythm: tempo(BRIDGE), levels: { gluteal: 1, hamstring: 0.55, lower_back: 0.3 }, gear: () => [{ kind: 'mat', ...MAT, z: 0.39 }],
     });
     log(`ладони сдвигаются не больше чем на ${hands.worst.toFixed(2)} мм, кисть довёрнута на ${hands.tilt.toFixed(0)}°`);
     return res;
@@ -99,7 +99,7 @@ export const moves = {
     const b = new Body(fig, { slant: 10 }), pad = { r: 0.047, length: 0.4 }, hands = barOnHips(b, { half: 0.3, pad, sink: 0.01, place: [-0.034, -0.002], pole: V(-1, -1.35, 0) });
     return bridge(fig, log, b, {
       feet: { x: 0.14, z: 0.86, yaw: 8 }, spine: [[0, 0, 0, 0, 0], [0, 0, 0, 2, 3]], girdle: { protraction: -2, elevation: -4 }, hands,
-      rhythm: tempo(BRIDGE), levels: { gluteal: 1, hamstring: 0.55, erector_spinae: 0.3 }, gear: () => [{ kind: 'barbell', plates: [20] }, { kind: 'barpad', ...pad }, { kind: 'mat', ...MAT, z: 0.39 }],
+      rhythm: tempo(BRIDGE), levels: { gluteal: 1, hamstring: 0.55, lower_back: 0.3 }, gear: () => [{ kind: 'barbell', plates: [20] }, { kind: 'barpad', ...pad }, { kind: 'mat', ...MAT, z: 0.39 }],
     });
   },
 

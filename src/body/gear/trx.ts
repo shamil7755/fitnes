@@ -33,6 +33,7 @@ const X = V(1, 0, 0);
 function ribbon(k: Kit, w: number, t: number, side?: Side) {
   const o = k.add(k.group, new THREE.BoxGeometry(w, 1, t), k.mat('cord', side)), x = V(0, 0, 0), y = V(0, 0, 0), z = V(0, 0, 0), m = new THREE.Matrix4();
   o.userData.live = true;
+  o.scale.setScalar(0); // как у троса: пока не натянута, в кадр не вписывается
   return (a: THREE.Vector3, b: THREE.Vector3, flat: THREE.Vector3) => {
     y.copy(b).sub(a);
     o.scale.set(1, y.length(), 1);

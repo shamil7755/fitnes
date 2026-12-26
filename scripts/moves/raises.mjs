@@ -46,7 +46,7 @@ export const moves = {
     const way = arc(V(-0.08, -1, 0.02), V(-1, 0, 0.04), 0.6);
     return raise(b, log, {
       arm: (u) => ({ ...way(u), bend: 17, axis: V(lerp(-0.04, 0.1, u), lerp(0.2, 0.06, u), -1).normalize(), wrist: 0 }),
-      protraction: [10, -6], begin: 60, rhythm: tempo(RAISE), levels: { ...REAR, erector_spinae: 0.3, hamstring: 0.2 }, gear: (frames) => dumbbells(8)(b, frames),
+      protraction: [10, -6], begin: 60, rhythm: tempo(RAISE), levels: { ...REAR, lower_back: 0.3, hamstring: 0.2 }, gear: (frames) => dumbbells(8)(b, frames),
     });
   },
 

@@ -12,7 +12,7 @@ import { bowl } from './lib/squat-goblet.mjs';
 const SQUAT = [{ id: 'touch', dur: 0.3 }, { id: 'up', dur: 1.4 }, { id: 'top', dur: 0.4 }, { id: 'down', dur: 2.1 }];
 const CALF = [{ id: 'top', dur: 0.9 }, { id: 'down', dur: 1.7 }, { id: 'touch', dur: 0.4 }, { id: 'up', dur: 1.2 }]; // начинается наверху, на носках
 const QUADS = { rectus_femoris: 1, vastus_lateralis: 1, vastus_medialis: 1, vastus_intermedius: 1 };
-const LEVELS = { ...QUADS, gluteus_maximus: 0.8, adductor_magnus: 0.4, erector_spinae: 0.35, hamstring: 0.3 };
+const LEVELS = { ...QUADS, gluteus_maximus: 0.8, adductor_magnus: 0.4, lower_back: 0.35, hamstring: 0.3 };
 
 export const moves = {
   // Гриф на верху трапеции, ходит отвесно над серединой стопы
@@ -83,7 +83,7 @@ export const moves = {
     for (const u of [1, 0.5, 0]) { body(u); tell(b, log, `u ${u}`, feet, [[0.8, bar()]]); log(`  гриф ${bar().toArray().map(cm).join(' ')}`); }
     const low = bar().y;
     return cycle(b, log, {
-      rhythm: tempo(SQUAT), levels: { ...LEVELS, erector_spinae: 0.25 }, gear: () => [{ kind: 'smith', z, half: 0.6, height: 2.1, plates: [20], stop: round(low - 0.14) }],
+      rhythm: tempo(SQUAT), levels: { ...LEVELS, lower_back: 0.25 }, gear: () => [{ kind: 'smith', z, half: 0.6, height: 2.1, plates: [20], stop: round(low - 0.14) }],
       pose: (u) => { body(u); const p = bar(); return { at: { r: V(-half, p.y, z) }, tracks: { bar: [round(p.y), round(p.z)] } }; },
     });
   },

@@ -72,7 +72,7 @@ export const moves = {
     for (const u of [1, 0.5, 0]) { const c = pose(u); tell(b, log, `u ${u}`, foot); log(`  мяч ${xyz(c)}, до кожи ${cm(near(c))} см, колени наружу ${turn[u].toFixed(1)}°`); }
     log(`мяч ${cm(r * 2)} см`);
     return cycle(b, log, {
-      rhythm: tempo(SQUAT), levels: { ...quads(0.9), abductors: 1, gluteus_maximus: 0.7, erector_spinae: 0.3 },
+      rhythm: tempo(SQUAT), levels: { ...quads(0.9), abductors: 1, gluteus_maximus: 0.7, lower_back: 0.3 },
       pose: (u) => ({ tracks: { ball: pose(u).toArray().map((v) => round(v)) } }), gear: () => [{ kind: 'smallball', r }],
     });
   },

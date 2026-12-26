@@ -112,6 +112,7 @@ export function glutedrive(k: Kit, g: GluteDrive) {
   const straps = SIDES.map((s) => {
     const m = box(group, mat('rubber', s), 0.045, 1, 0.005, 0, 0, 0, 0.002);
     m.userData.live = true;
+    m.scale.setScalar(0); // как у троса: пока не натянута, в кадр не вписывается
     const e = s < 0 ? rim[0] : rim[n - 1];
     return { m, s, from: V(e.x, g.belly, e.y) };
   });

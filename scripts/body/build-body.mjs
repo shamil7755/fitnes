@@ -824,13 +824,20 @@ if (skeleton) {
     }
   };
   for (let it = 0; it < 3; it++) smoothW(1);
+  // На средней линии пара «справа — слева» берётся или отбрасывается целиком: если из двух лопаток остаётся одна,
+  // половины тела расходятся и вдоль позвоночника видна щель (до 12 мм при поднятых руках).
+  const evenFour = (top, twin, w) => {
+    const mids = top.filter((j) => twin[j] === j), pair = top.find((j) => twin[j] !== j);
+    if (pair === undefined || top.slice(0, 4).every((j) => top.indexOf(twin[j]) < 4)) return top.slice(0, 4);
+    return mids.length < 3 || 2 * w(pair) >= w(mids[2]) ? [...mids.slice(0, 2), pair, twin[pair]] : mids.slice(0, 4);
+  };
   // четыре самых сильных сустава на вершину
   skinJ = new Uint8Array(nP * 4); skinW = new Float32Array(nP * 4);
   let lost = 0;
   for (let v = 0; v < nP; v++) {
     if (PP[v * 3] === 0) for (let j = 0; j < nJ; j++) if (twin[j] > j) { const m = (w[v * nJ + j] + w[v * nJ + twin[j]]) / 2; w[v * nJ + j] = w[v * nJ + twin[j]] = m; }
     const top = Array.from({ length: nJ }, (_, j) => j).filter((j) => w[v * nJ + j] > 1e-4).sort((x, y) => w[v * nJ + y] - w[v * nJ + x]);
-    const four = top.slice(0, 4), sum = four.reduce((x, j) => x + w[v * nJ + j], 0);
+    const four = PP[v * 3] === 0 ? evenFour(top, twin, (j) => w[v * nJ + j]) : top.slice(0, 4), sum = four.reduce((x, j) => x + w[v * nJ + j], 0);
     lost = Math.max(lost, 1 - sum);
     four.forEach((j, k) => { skinJ[v * 4 + k] = j; skinW[v * 4 + k] = w[v * nJ + j] / sum; });
   }

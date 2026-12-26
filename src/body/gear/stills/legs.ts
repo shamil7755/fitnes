@@ -26,7 +26,7 @@ function kettle(k: Kit, g: Kettle) {
 }
 
 /** Блин в руках: в tracks.disc — середина внутренней стороны и поворот, ось — x. */
-export interface Disc { kind: 'disc'; kg: number }
+export interface Disc { kind: 'stilldisc'; kg: number }
 function disc(k: Kit, g: Disc) {
   const o = placed(k, 'disc'), [r, w] = PLATES[g.kg];
   k.add(o, plateGeometry(r, w), k.mat('plate'));
@@ -35,7 +35,7 @@ function disc(k: Kit, g: Disc) {
 }
 
 /** Шестигранный гриф: рукояти на высоте y, от середины на x; втулки с блинами по бокам. */
-export interface TrapBar { kind: 'trapbar'; y: number; z: number; x: number; r: number; plates: number[] }
+export interface TrapBar { kind: 'stilltrapbar'; y: number; z: number; x: number; r: number; plates: number[] }
 function trapbar(k: Kit, g: TrapBar) {
   const o = new THREE.Group(), S = k.mat('steel'), side = g.x + 0.1, long = 0.38, t = 0.019;
   o.position.set(0, g.y, g.z);
@@ -178,7 +178,7 @@ function yokeframe(k: Kit, g: YokeFrame) {
 }
 
 /** Сгибание ног стоя: knee — ось рычага у колена правой ноги, roll — ось валика [высота, z], thigh и belly — где подушки касаются бёдер и живота [высота, z], hand — рукояти. */
-export interface StandCurl { kind: 'standcurl'; knee: P3; roll: [number, number]; rr: number; thigh: [number, number]; belly: [number, number]; hand: [number, number, number, number]; r: number }
+export interface StandCurl { kind: 'stillstandcurl'; knee: P3; roll: [number, number]; rr: number; thigh: [number, number]; belly: [number, number]; hand: [number, number, number, number]; r: number }
 function standcurl(k: Kit, g: StandCurl) {
   const { group, box, beam, bar, handle, feet, mat } = k, F = mat('frame'), S = mat('steel'), R = mat('rubber'), post = Math.max(g.thigh[1], g.belly[1]) + 0.17, zt = post + 0.33, high = 1.55, X = 0.2;
   // подушки для бёдер и живота на передней стойке
@@ -251,4 +251,4 @@ function sling(k: Kit, g: Sling) {
   k.add(k.group, creased(geo), k.mat('cord'));
 }
 
-export const GEAR = { sling, kettle, disc, trapbar, liesled, tyre, pushsled, yokeframe, standcurl, gliders };
+export const GEAR = { sling, kettle, stilldisc: disc, stilltrapbar: trapbar, liesled, tyre, pushsled, yokeframe, stillstandcurl: standcurl, gliders };

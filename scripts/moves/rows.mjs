@@ -13,7 +13,7 @@ import { Girdle, shrug } from './lib/traps-shrug.mjs';
 /** Цикл начинается наверху: это кадр для картинки. */
 const FROM_TOP = [{ id: 'top', dur: 0.4 }, { id: 'down', dur: 2.0 }, { id: 'touch', dur: 0.35 }, { id: 'up', dur: 1.3 }];
 const LATS = { latissimus_dorsi: 1, teres_major: 0.85, rhomboids: 0.5, trapezius_middle: 0.5, trapezius_lower: 0.5, deltoid_posterior: 0.4, biceps_brachii_long: 0.45, biceps_brachii_short: 0.45, brachialis: 0.45 };
-const BENT = { ...LATS, erector_spinae: 0.4 }; // корпус в наклоне держит поясница
+const BENT = { ...LATS, lower_back: 0.4 }; // корпус в наклоне держит поясница
 const DOWN = Y.clone().negate();
 
 /** Встать в наклон: груз висит под плечами, центр тяжести — над стопами. */
@@ -62,7 +62,7 @@ export const moves = {
     return row(b, log, {
       far: V(-half, floor, low), out: DOWN, further: () => {}, path: (v, far) => ({ p: curve(far ?? V(-half, floor, low), V(-half, lerp(floor, near.y, 0.5), low - 0.01), near, v), axis: OVER }), twist: -90, wrist: [0, 8],
       pole: [V(-0.8, 0, -0.6), V(-0.85, 1, -0.3)],
-      rhythm: tempo([{ id: 'top', dur: 0.3 }, { id: 'down', dur: 1.3 }, { id: 'touch', dur: 0.7 }, { id: 'up', dur: 0.9 }]), levels: { ...BENT, trapezius_middle: 0.65, rhomboids: 0.65, erector_spinae: 0.5 },
+      rhythm: tempo([{ id: 'top', dur: 0.3 }, { id: 'down', dur: 1.3 }, { id: 'touch', dur: 0.7 }, { id: 'up', dur: 0.9 }]), levels: { ...BENT, trapezius_middle: 0.65, rhomboids: 0.65, lower_back: 0.5 },
       track: (_, v, p) => ({ bar: [round(p.y), round(p.z)] }), gear: () => [{ kind: 'barbell', plates: [20] }], near: legsGap(b, log),
     });
   },

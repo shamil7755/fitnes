@@ -29,7 +29,7 @@ export const moves = {
     const res = bridge(fig, log, b, {
       hands, rhythm: tempo(BRIDGE), gear: () => [mat()],
       legs: () => { b.leg.l = { thigh: { flexion: 104, abduction: 3 }, shin: { flexion: 104 }, foot: { dorsiflexion: -12 }, toes: {} }; return b.step('r', { x: 0.075, z: 0.86, yaw: 5, y: T, pole: KNEE }); },
-      levels: { 'gluteal@r': 1, 'hamstring@r': 0.6, erector_spinae: 0.35, abs: 0.25, 'gluteus_medius@r': 0.7 },
+      levels: { 'gluteal@r': 1, 'hamstring@r': 0.6, lower_back: 0.35, abs: 0.25, 'gluteus_medius@r': 0.7 },
     });
     log(`ладони сдвигаются не больше чем на ${hands.worst.toFixed(2)} мм`);
     return res;
@@ -97,7 +97,7 @@ export const moves = {
     const legs = () => SIDES.map((s) => b.step(s, { x: 0.115, z: 0.8, yaw: 2, y: T, pole: s === 'r' ? KNEE : KNEE.clone().setX(-KNEE.x) }));
     const res = bridge(fig, log, b, {
       legs, hands, spine: [[0, 0, 0, 0, 0], [-1, -2, -2, -3, -3]], girdle: { protraction: -14, elevation: -2 }, bottom: 0.1, high: 27, steep: true, rhythm: tempo(HOLD),
-      levels: { gluteal: 1, hamstring: 0.6, erector_spinae: 0.6, quadriceps: 0.3, back_deltoids: 0.25 }, gear: () => [mat()],
+      levels: { gluteal: 1, hamstring: 0.6, lower_back: 0.6, quadriceps: 0.3, back_deltoids: 0.25 }, gear: () => [mat()],
     });
     const w = b.world();
     log(`замок: кисти над ковриком ${SIDES.map((s) => (b.gap(own[s], Y, T, w) * 1000).toFixed(1)).join(' и ')} мм, запястья довёрнуты или не на месте до ${worst.toFixed(1)}° / мм, под тазом ${cm(seatGap(b))} см`);
@@ -130,7 +130,7 @@ export const moves = {
         const up = V(0, d.z, -d.y), q = footAhead(fig, d, up, 28);
         return [r, b.legTo('l', { p: h.addScaledVector(d, long * 0.997), q, pole: up })];
       },
-      levels: { 'gluteal@r': 1, 'gluteus_medius@r': 0.7, 'hamstring@r': 0.6, 'quadriceps@r': 0.4, erector_spinae: 0.3, abs: 0.35, 'rectus_femoris@l': 0.35, 'iliacus@l': 0.3 }, gear: () => [across()],
+      levels: { 'gluteal@r': 1, 'gluteus_medius@r': 0.7, 'hamstring@r': 0.6, 'quadriceps@r': 0.4, lower_back: 0.3, abs: 0.35, 'rectus_femoris@l': 0.35, 'iliacus@l': 0.3 }, gear: () => [across()],
     });
   },
 

@@ -64,10 +64,15 @@ export function steps(fig, log, { dir, plates, rhythm: list, T, go: G, levels })
       return [id + side, stride(fig, { from: foot, to: { ...foot, z: dir * long }, tilt, air, ...(G.knee ? { hip, knee: G.knee } : { lift: G.lift }) })];
     }));
   };
+  // когда пятка поднята, кожа под подушечкой уходит в пол до 8 мм: стопа приподнимается ровно на лишнее
+  const tread = (s, step) => {
+    const l = put(b, s, step), deep = -0.002 - b.gap(b.patch('tread_' + s, new RegExp(`^(foot|toes)_${s}`)), Y, 0);
+    return deep > 0 ? put(b, s, { ...step, p: step.p.clone().add(V(0, deep, 0)) }) : l;
+  };
   const body = (t) => {
     const { id, W, S, k } = now(t), step = (swing[id + W] ?? ((q) => footAt(fig, { ...foot, z: q ? dir * long : 0 }, q ? tilt(1) : 0)))(k);
     trunk(t);
-    return [put(b, S, footAt(fig, foot, heel(k))), put(b, W, step)];
+    return [tread(S, footAt(fig, foot, heel(k))), tread(W, step)];
   };
   const down = rhythm.phases.find((p) => p.id === 'down');
   for (let lap = 0; lap < 4; lap++) {

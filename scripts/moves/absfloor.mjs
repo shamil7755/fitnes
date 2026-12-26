@@ -109,6 +109,6 @@ export const moves = {
     arms(0, 200);
     const pose = (_, t) => { const { s } = at(t), legs = trunk(s); return { r: arms(s, 60), legs }; };
     for (const t of [0.75, 0.35, 0, 0.35, 0.75, 1.1, 1.5]) { const { r, legs } = pose(0, t), w = b.world(), c = b.com([], w); log(`${t.toFixed(2)} с: колено ${legs[0].knee.toFixed(0)}°, плечи ${cm(b.joint('upper_arm_r', w).y)} и ${cm(b.joint('upper_arm_l', w).y)}, кисть ${b.joint('hand_r', w).toArray().map(cm).join(':')}, ошибка ${r.map((x) => x.error.toFixed(1)).join(' ')}, довёрнуты на ${r.map((x) => x.tilt.toFixed(0)).join(' ')}°, центр тяжести ${cm(c.x)}:${cm(c.z)}, ${b.text('r')} | ${b.text('l')}`); }
-    return cycle(b, log, { rhythm, pose, levels: { external_oblique: 1, internal_oblique: 1, rectus_abdominis: 0.7, erector_spinae: 0.35, iliacus: 0.3, psoas_major: 0.3 }, gear: () => [matGear(0.12, { length: 1.4 })] });
+    return cycle(b, log, { rhythm, pose, levels: { external_oblique: 1, internal_oblique: 1, rectus_abdominis: 0.7, lower_back: 0.35, iliacus: 0.3, psoas_major: 0.3 }, gear: () => [matGear(0.12, { length: 1.4 })] });
   },
 };

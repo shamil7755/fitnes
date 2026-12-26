@@ -11,7 +11,7 @@ const FINGERS = ['index', 'middle', 'ring', 'little'];
 /** Присед: пауза внизу (это кадр для картинки), подъём, пауза стоя, медленно вниз. */
 export const SQUAT = [{ id: 'touch', dur: 0.3 }, { id: 'up', dur: 1.4 }, { id: 'top', dur: 0.4 }, { id: 'down', dur: 2.1 }];
 export const QUADS = { rectus_femoris: 1, vastus_lateralis: 1, vastus_medialis: 1, vastus_intermedius: 1 };
-export const LEVELS = { ...QUADS, gluteus_maximus: 0.8, adductor_magnus: 0.4, erector_spinae: 0.35, hamstring: 0.3 };
+export const LEVELS = { ...QUADS, gluteus_maximus: 0.8, adductor_magnus: 0.4, lower_back: 0.35, hamstring: 0.3 };
 /** Нагрузка на мышцы: у квадрицепса своя доля. */
 export const quads = (k) => Object.fromEntries(Object.keys(QUADS).map((n) => [n, k]));
 /** Лёгкий прогиб верха спины — как у остальных приседаний. */

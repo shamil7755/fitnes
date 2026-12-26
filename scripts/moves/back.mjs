@@ -50,7 +50,7 @@ export const moves = {
     return row(b, log, {
       far: V(-half, 0.52, low), out: Y.clone().negate(), path: (v, far) => ({ p: curve(far, V(-half, lerp(far.y, near.y, 0.5), low - 0.02), near, v), axis: OVER }), twist: -90, wrist: [0, 8],
       pole: [V(-0.8, 0, -0.6), V(-0.75, 1, -0.35)],
-      rhythm: tempo(FROM_TOP), levels: { ...LATS, erector_spinae: 0.4 }, track: (_, v, p) => ({ bar: [round(p.y), round(p.z)] }), gear: () => [{ kind: 'barbell', plates: [20] }],
+      rhythm: tempo(FROM_TOP), levels: { ...LATS, lower_back: 0.4 }, track: (_, v, p) => ({ bar: [round(p.y), round(p.z)] }), gear: () => [{ kind: 'barbell', plates: [20] }],
       near: ({ frames, extra }) => { const P = b.surface(legsPart, frames[0].world), k = extra.bar.map(([y, z]) => toLine(P, V(-0.25, y, z), V(0.25, y, z)).gap - 0.014); log(`гриф до ног: самое близкое ${cm(Math.min(...k))} см`); },
     });
   },
@@ -131,7 +131,7 @@ export const moves = {
     log(`Т-гриф: наверху ${deg(a1).toFixed(1)}°`);
     return row(b, log, {
       further: (d) => { a0 -= d / G.hold; }, out: V(0, -1, 0.25).normalize(), path: (v) => { const a = angle(v), t = a * (1 - G.turn); return { p: on(a), axis: V(0, -Math.sin(t), -Math.cos(t)) }; }, twist: 0, wrist: [0, 0],
-      pole: [V(-0.3, 0, -1), V(-0.45, 1, -0.4)], rhythm: tempo(FROM_TOP), levels: { ...LATS, erector_spinae: 0.4 },
+      pole: [V(-0.3, 0, -1), V(-0.45, 1, -0.4)], rhythm: tempo(FROM_TOP), levels: { ...LATS, lower_back: 0.4 },
       track: (_, v) => ({ lever: round(angle(v), 1e5) }), gear: () => [G],
     });
   },

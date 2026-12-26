@@ -11,7 +11,7 @@ import { inElbows } from './lib/lunges3-zercher.mjs';
 /** Снизу вверх: короткая пауза, подъём, пауза, медленное опускание. */
 const RISE = [{ id: 'touch', dur: 0.3 }, { id: 'up', dur: 1.4 }, { id: 'top', dur: 0.4 }, { id: 'down', dur: 2.1 }];
 const QUADS = { rectus_femoris: 1, vastus_lateralis: 1, vastus_medialis: 1, vastus_intermedius: 1 };
-const SQUAT = { ...QUADS, gluteus_maximus: 0.8, adductor_magnus: 0.4, erector_spinae: 0.35, hamstring: 0.3 };
+const SQUAT = { ...QUADS, gluteus_maximus: 0.8, adductor_magnus: 0.4, lower_back: 0.35, hamstring: 0.3 };
 
 /** Присед со штангой, которая ходит отвесно: bar(b) кладёт гриф и возвращает его место; pose — то же, что у squatting; gear(b, bar) — ещё снаряды. */
 function squat(fig, log, { feet, plates, bar: hold, pose, hands, rhythm = RISE, levels = SQUAT, gear = () => [] }) {
@@ -147,7 +147,7 @@ export const moves = {
   'wide-stance-squat': (fig, log) => squat(fig, log, {
     feet: stance({ x: 0.33, yaw: 34, knee: 46 }), plates: [20], hands: 0.32, bar: (b) => barOnBack(b, { half: 0.32 }, log),
     pose: { lean: [34, 9], knee: [109, 8], neck: [-6, -2], over: [0.004, -0.01] },
-    levels: { ...QUADS, gluteus_maximus: 0.9, abductors: 0.8, erector_spinae: 0.35, hamstring: 0.4 },
+    levels: { ...QUADS, gluteus_maximus: 0.9, abductors: 0.8, lower_back: 0.35, hamstring: 0.4 },
   }),
 
   // Таз уходит далеко назад и мягко садится на ящик, голени почти отвесные
@@ -155,7 +155,7 @@ export const moves = {
     feet: stance({ x: 0.26, yaw: 26, knee: 33 }), plates: [20], hands: 0.32, bar: (b) => barOnBack(b, { half: 0.32 }, log),
     pose: { lean: [44, 10], knee: [101, 8], neck: [-9, -2], over: [-0.02, -0.012] },
     rhythm: [{ id: 'touch', dur: 0.8 }, { id: 'up', dur: 1.4 }, { id: 'top', dur: 0.4 }, { id: 'down', dur: 2.2 }],
-    levels: { ...QUADS, gluteus_maximus: 1, abductors: 0.5, erector_spinae: 0.4, hamstring: 0.6 },
+    levels: { ...QUADS, gluteus_maximus: 1, abductors: 0.5, lower_back: 0.4, hamstring: 0.6 },
     gear: (b) => { // тело сейчас внизу: ящик встаёт под таз
       const P = b.surface(b.patch('seat', /^(pelvis|thigh)/)), hip = b.hips();
       let low = Infinity, where = 0;

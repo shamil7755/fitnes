@@ -131,6 +131,7 @@ export function createKit(env: THREE.Texture | null) {
     const o = add(to, new THREE.CylinderGeometry(r, r, 1, 10), mat('cord', side)), up = new THREE.Vector3(0, 1, 0), d = new THREE.Vector3();
     o.castShadow = false;
     o.userData.live = true;
+    o.scale.setScalar(0); // пока трос не натянут, его нет: иначе метровая заготовка уходила на полметра под пол и кадр оставлял внизу пустую полосу
     return { mesh: o, set(a: THREE.Vector3, b: THREE.Vector3) { d.copy(b).sub(a); o.scale.set(1, d.length(), 1); o.position.copy(a).add(b).multiplyScalar(0.5); o.quaternion.setFromUnitVectors(up, d.normalize()); } };
   };
   const still = (to: THREE.Object3D, a: P3, b: P3, side?: Side) => { const c = cable(to, side); c.set(v3(a), v3(b)); c.mesh.userData.live = false; };

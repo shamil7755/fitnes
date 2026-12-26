@@ -67,22 +67,26 @@ export function incline(k: Kit, g: Incline) {
   beam(group, F, onBack(0.02, deep), onBack(g.back - 0.02, deep), 0.06, 0.06);
   beam(group, F, onSeat(-0.02, deep), onSeat(g.seat - 0.02, deep), 0.06, 0.06);
   // нижняя рама: балка вдоль, поперечины спереди и сзади
-  const front = g.z + g.seat * 0.62, rear = g.z - g.back * Math.cos(a) * 0.8, y = 0.045;
+  const hold = onBack(g.back * 0.62, deep + 0.03), foot = hold[2] - 0.16; // foot — где подпорка с регулировкой упирается в нижнюю раму
+  const front = g.z + g.seat * 0.62, rear = Math.min(g.z - g.back * Math.cos(a) * 0.8, g.adjust ? foot - 0.05 : Infinity), y = 0.045;
   box(group, F, 0.06, 0.05, front - rear, 0, y, (front + rear) / 2);
   for (const [z, w] of [[front, 0.44], [rear, 0.56]] as const) { box(group, F, w, 0.05, 0.06, 0, 0.032, z); feet(group, [[-w / 2 + 0.005, 0, z], [w / 2 - 0.005, 0, z]], 0.045, 0.07); }
   // стойка под сгибом и подпорка спинки
   const pivot = onBack(-0.02, deep + 0.02);
   beam(group, F, [0, y, pivot[2] + 0.02], [0, pivot[1], pivot[2] + 0.02], 0.06, 0.07);
   k.rod(group, mat('steel'), 0.016, 0.11, 0, pivot[1] - 0.005, pivot[2] + 0.02);
-  const hold = onBack(g.back * 0.62, deep + 0.03);
   if (g.adjust) {
     // подпорка-«лесенка»: вставлена в гнездо на нижней балке, наклон меняют штырём
-    const sit: [number, number, number] = [0, y + 0.03, hold[2] - 0.16];
+    const sit: [number, number, number] = [0, y + 0.03, foot];
     beam(group, F, sit, hold, 0.05, 0.03);
     for (let i = 1; i <= 5; i++) { const t = 0.12 + i * 0.11; k.rod(group, mat('rubber'), 0.008, 0.053, 0, sit[1] + (hold[1] - sit[1]) * t, sit[2] + (hold[2] - sit[2]) * t, 14); }
     box(group, F, 0.09, 0.07, 0.09, 0, y + 0.045, sit[2] + 0.01, 0.012);
     knob(group, [0.045, y + 0.05, sit[2] + 0.01], [0.085, y + 0.05, sit[2] + 0.01]);
     k.rod(group, mat('steel'), 0.013, 0.09, 0, hold[1], hold[2]);
+    // шарнир: балка сиденья доходит до стойки, спинку держат две щеки на той же оси
+    beam(group, F, onSeat(-0.02 - (g.z - pivot[2]) + 0.02, deep), onSeat(0.02, deep), 0.052, 0.05);
+    const [, ey, ez] = onBack(0.07, deep);
+    for (const s of SIDES) beam(group, F, [s * 0.036, pivot[1] - 0.01, pivot[2] + 0.02], [s * 0.036, ey, ez], 0.01, 0.05, 0.004);
     for (const s of SIDES) { k.rod(group, mat('rubber'), 0.045, 0.026, s * 0.31, 0.045, rear, 28); k.rod(group, mat('steel'), 0.02, 0.03, s * 0.31, 0.045, rear, 20); }
     // ручка для переноски под сиденьем
     k.tube(group, mat('steel'), [[-0.07, y, front + 0.02], [-0.07, y + 0.05, front + 0.075], [0.07, y + 0.05, front + 0.075], [0.07, y, front + 0.02]], 0.011, 0.03);

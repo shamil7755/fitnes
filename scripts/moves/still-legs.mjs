@@ -233,7 +233,7 @@ export const moves = {
     b.mirror('r', ['arm']);
     tell(b, log, 'внизу', feet, [[kg, c]]);
     log(`блин ${say(c)}, запястье ${say(b.joint('hand_r'))} цель ${say(p)}, довёрнута на ${e.tilt.toFixed(0)}, ${b.text()}`);
-    return hold(b, log, { tracks: { disc: [...c.clone().add(V(0, 0, -thick / 2)).toArray().map((v) => round(v)), ...spin(Y, -90).toArray().map((v) => round(v, 1e5))] }, levels: { ...SQUAT, deltoid_anterior: 0.45 }, gear: [{ kind: 'disc', kg: 10 }] });
+    return hold(b, log, { tracks: { disc: [...c.clone().add(V(0, 0, -thick / 2)).toArray().map((v) => round(v)), ...spin(Y, -90).toArray().map((v) => round(v, 1e5))] }, levels: { ...SQUAT, deltoid_anterior: 0.45 }, gear: [{ kind: 'stilldisc', kg: 10 }] });
   },
 
   // Шестигранный гриф: человек стоит внутри, рукояти по бокам
@@ -249,7 +249,7 @@ export const moves = {
     tell(b, log, 'внизу', feet, [[load, at2()]]);
     const h = b.hand('r').hold;
     log(`рукоять ${say(h)}, направление ${b.hand('r').dir.toArray().map((v) => v.toFixed(2)).join(' ')}`);
-    return hold(b, log, { at: { r: h }, levels: { quadriceps: 0.9, gluteus_maximus: 1, hamstring: 0.7, erector_spinae: 0.5, trapezius: 0.35, forearm: 0.35 }, gear: [{ kind: 'trapbar', y: round(h.y), z: round(h.z), x: round(-h.x), r: 0.0155, plates: [25] }] });
+    return hold(b, log, { at: { r: h }, levels: { quadriceps: 0.9, gluteus_maximus: 1, hamstring: 0.7, erector_spinae: 0.5, trapezius: 0.35, forearm: 0.35 }, gear: [{ kind: 'stilltrapbar', y: round(h.y), z: round(h.z), x: round(-h.x), r: 0.0155, plates: [25] }] });
   },
 
   // Сисси: от коленей до головы одна линия, пятки высоко, правая рука прижимает блин, левая держится за стойку
@@ -271,7 +271,7 @@ export const moves = {
     b.aimAt('l', p.clone().add(V(-0.05, 0, -0.06)), pl, 0);
     let f; for (let i = 0; i < 3; i++) f = b.reach('l', (h) => [at(h.hold, p), along(h.dir, Y.clone().negate()), elbowTo(h, pl, 30)], { iters: 150 });
     log(`колени ${l[0].knee.toFixed(0)}°, таз ${say(hip)}, колено ${say(b.joint('shin_r'))}, плечи ${say(s)}, блин ${say(face)}, правая ошибка ${e.error.toFixed(1)}, доворот ${e.tilt.toFixed(0)}, ${b.text()}; левая ${f.error.toFixed(1)} ${b.text('l')}, центр тяжести ${say(b.com())}`);
-    return hold(b, log, { at: { l: p }, tracks: { disc: [...face.toArray().map((k) => round(k)), ...Q.toArray().map((k) => round(k, 1e5))] }, levels: { ...QUADS, abs: 0.3, hip_flexors: 0, calves: 0.35 }, gear: [post, { kind: 'disc', kg: 10 }] });
+    return hold(b, log, { at: { l: p }, tracks: { disc: [...face.toArray().map((k) => round(k)), ...Q.toArray().map((k) => round(k, 1e5))] }, levels: { ...QUADS, abs: 0.3, hip_flexors: 0, calves: 0.35 }, gear: [post, { kind: 'stilldisc', kg: 10 }] });
   },
 
   // Петля лежит на шее, проходит между ногами к стойке сзади
@@ -373,7 +373,7 @@ export const moves = {
     const s = b.joint('upper_arm_r'), p = V(-0.22, s.y - 0.27, s.z + 0.35), pole = V(-0.6, -1, -0.3), lean = 55;
     holdOn(b, { p, axis: ray(lean).negate(), pole }, log);
     log(`левое колено ${l.knee.toFixed(0)}, правое ${say(k)}, валик ${say(roll.c)}, бедро спереди ${thigh.map(cm).join(' ')}, живот ${belly.map(cm).join(' ')}, рукоять ${say(p)}, стопа ${say(b.joint('foot_r'))}`);
-    return hold(b, log, { at: { r: p }, levels: { 'hamstring@r': 1, 'gastrocnemius_medial@r': 0.4, 'gastrocnemius_lateral@r': 0.4 }, gear: [{ kind: 'standcurl', knee: [round(k.x), round(k.y), round(k.z)], roll: [round(roll.c.y), round(roll.c.z)], rr: 0.05, thigh: thigh.map((v) => round(v)), belly: belly.map((v) => round(v)), hand: [-p.x, round(p.y), round(p.z), lean], r }] });
+    return hold(b, log, { at: { r: p }, levels: { 'hamstring@r': 1, 'gastrocnemius_medial@r': 0.4, 'gastrocnemius_lateral@r': 0.4 }, gear: [{ kind: 'stillstandcurl', knee: [round(k.x), round(k.y), round(k.z)], roll: [round(roll.c.y), round(roll.c.z)], rr: 0.05, thigh: thigh.map((v) => round(v)), belly: belly.map((v) => round(v)), hand: [-p.x, round(p.y), round(p.z), lean], r }] });
   },
 
   // Мостик, пятки на скользящих дисках уезжают от таза
