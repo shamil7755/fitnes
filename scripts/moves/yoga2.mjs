@@ -3,7 +3,11 @@ import { V } from './lib/kit.mjs';
 import { Body } from './lib/body.mjs';
 import { flow } from './lib/flow-keys.mjs';
 import { MAT, longHand, openHand, yogaMat } from './lib/asana-pose.mjs';
+<<<<<<< HEAD
 import { halfMoon, lowLunge, palm, sideAngle, warriorThree } from './lib/yoga2-hold.mjs';
+=======
+import { forwardBend, halfMoon, lowLunge, palm, sideAngle, warriorThree } from './lib/yoga2-hold.mjs';
+>>>>>>> worktree-agent-a7ce5bcf267f519bd
 
 const F = MAT.thick;
 /** Поза держится, потом из неё спокойно выходят и входят снова. */
@@ -42,6 +46,7 @@ export const moves = {
     });
   },
 
+<<<<<<< HEAD
   // Живот к бёдрам, голова свободно висит, ладони у стоп. Выход — подъём в стойку, кисти поднимаются вдоль ног
   'standing-forward-bend': (fig, log) => {
     const over = V(-0.22, 1.0, 0.35);
@@ -54,6 +59,9 @@ export const moves = {
       levels: { hamstring: 1, lower_back: 0.6, calves: 0.5, gluteal: 0.4 }, gear: () => [yogaMat(0.1)],
     });
   },
+=======
+  'standing-forward-bend': forwardBend,
+>>>>>>> worktree-agent-a7ce5bcf267f519bd
 
   // Глубокий присед: пятки на полу, локти изнутри раздвигают колени, ладони вместе. Выход — подъём, ладони у груди
   'garland-pose': (fig, log) => {

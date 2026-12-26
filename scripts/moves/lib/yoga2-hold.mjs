@@ -62,9 +62,40 @@ export const palm = (fig, log) => {
   return res;
 };
 
+<<<<<<< HEAD
 // Правое колено на коврике, таз опущен вперёд и вниз, руки вверх. Выход — таз над коленом, руки вниз; колено и стопы стоят на месте
 export const lowLunge = (fig, log) => {
   const b = new Body(fig), rhythm = tempo(holding({ out: 2.6, back: 2.6 })), state = leaving(rhythm), back = shinDown(fig, { x: 0.09, z: -0.3 }), front = { x: 0.1, z: 0.31, y: F, yaw: 3 };
+=======
+// Живот к бёдрам, голова свободно висит, ладони на полу у стоп. Выход — подъём в стойку, руки свободно висят и приходят к бёдрам
+export const forwardBend = (fig, log) => {
+  const b = new Body(fig), H = openHand(fig, { spread: 0 }, log), rhythm = tempo(holding({ out: 2.7, back: 2.7 })), state = leaving(rhythm), feet = { x: 0.085, z: 0, y: F, yaw: 4 };
+  const on = { p: V(-0.2, F + H.lift, 0.12), q: H.turn(Y, V(-0.07, 0, 1)), pole: V(-0.75, 0, -0.65) }, mix = (a, c, k) => a.map((v, i) => lerp(v, c[i], k));
+  let rest, legs, r;
+  const pose = (t) => {
+    const { out, breath } = state(t), k = part(out, 0, 1), arm = part(out, 0.02, 1);
+    b.pitch = lerp(110, 0, k);
+    b.spine = { flexion: mix([11, 12, 12, 10, 8], [0, 0, -0.5, -1, -1], k).map((v, i) => v - (i > 2 ? 0.4 * breath : 0)) };
+    b.neck = { flexion: mix([4, 3, 3], [0, 0, 0], part(out, 0.1, 1)) }; // голова поднимается последней
+    for (const s of SIDES) Object.assign(b.arm[s], { protraction: lerp(4, -3, k), elevation: lerp(0, -3, k) });
+    const leg = balance(b, 'r', feet, lerp(11, 3, k), { z: b.arch(feet) + lerp(0.03, 0, k) }, () => { b.step('l', feet); }, 10);
+    if (k > 0) { dress(b, longHand); raise(b, 4, { wide: 0.11, bend: 9 }); const to = armState(b, 'r'); between(b, 'r', rest, to, arm); b.arm.r.fixed = rest.fixed.clone().slerp(to.fixed, part(out, 0.12, 0.62)); } else { dress(b, H); r = armTo(b, 'r', on); }
+    b.mirror('r', ['arm']); b.fingers.l = b.fingers.r;
+    legs = leg;
+  };
+  b.pitch = 110; b.hipsAt(V(0, 0.88, -0.08));
+  for (let i = 0; i < 4; i++) pose(0);
+  rest = armState(b, 'r');
+  log(`локоть ${r.bend.toFixed(0)}°, предплечье ${r.supination.toFixed(0)}°, запястье ${wristOf(b, 'r').map((v) => v.toFixed(0)).join(' ')}°, не достаёт ${r.miss.toFixed(1)} мм`);
+  const res = cycle(b, log, { rhythm, pose: (_, t) => { pose(t); return {}; }, levels: { hamstring: 1, lower_back: 0.6, calves: 0.5, gluteal: 0.4 }, gear: () => [yogaMat(0.1)] });
+  for (const t of [0, 3.3, 3.5, 3.7, 3.9, 4.2, 4.8, 5.8]) { pose(t); log(`${t}: колено ${legs.knee.toFixed(0)}°, таз ${say(b.hips())}, центр тяжести ${say(b.com())} над ${cm(b.arch(feet))}, кисть ${say(b.hand('r').wrist)}, низ кисти над ковриком ${mm(b.gap(b.patch('кисть', /^(hand|index|middle|ring|little|thumb)\w*_r$/), Y, F))} мм`); }
+  return res;
+};
+
+// Правое колено на коврике, таз опущен вперёд и вниз, руки вверх. Выход — таз над коленом, руки вниз; колено и стопы стоят на месте
+export const lowLunge = (fig, log) => {
+  const b = new Body(fig), rhythm = tempo(holding({ out: 2.6, back: 2.6 })), state = leaving(rhythm), back = shinDown(fig, { x: 0.09, z: -0.3, knee: 0.0455 }), front = { x: 0.1, z: 0.31, y: F, yaw: 3 };
+>>>>>>> worktree-agent-a7ce5bcf267f519bd
   dress(b, longHand);
   const pose = (t) => {
     const { out, breath } = state(t), k = part(out, 0, 1), a = rad(lerp(29, 0, k));
@@ -86,7 +117,11 @@ export const lowLunge = (fig, log) => {
 export const warriorThree = (fig, log) => {
   const b = new Body(fig), rhythm = tempo(holding({ out: 2.3, rest: 0.4, back: 2.3 })), state = leaving(rhythm), foot = { x: 0.03, z: 0, y: F, yaw: 3 }, over = V(-foot.x - 0.004, 0, b.arch(foot));
   dress(b, longHand);
+<<<<<<< HEAD
   const T = { pitch: [89, 8], thigh: [-5, -14], shin: [3, 8], ankle: [4, 0], knee: [6, 5] };
+=======
+  const T = { pitch: [89, 8], thigh: [-5, -14], shin: [3, 8], ankle: [4, 0], knee: [6, 15] };
+>>>>>>> worktree-agent-a7ce5bcf267f519bd
   const free = b.patch('носок', /^(foot|toes)_l/);
   let leg;
   const lay = (k, breath) => {
@@ -94,13 +129,21 @@ export const warriorThree = (fig, log) => {
     b.pitch = m.pitch;
     b.spine = { flexion: [-1.5, -2, -2, -2, -2].map((v, i) => lerp(v, -1, k) - (i > 1 ? 0.35 * breath : 0)) };
     b.neck = { flexion: lerp(-4, -1, k) };
+<<<<<<< HEAD
     b.leg.l = { thigh: { flexion: m.thigh, abduction: -1, rotation: -2 }, shin: { flexion: m.shin }, foot: { dorsiflexion: m.ankle }, toes: { extension: lerp(4, 24, k) } };
+=======
+    b.leg.l = { thigh: { flexion: m.thigh, abduction: lerp(-1, 4, k), rotation: -2 }, shin: { flexion: m.shin + 32 * k * (1 - k) }, foot: { dorsiflexion: m.ankle }, toes: { extension: lerp(4, 24, k) } };
+>>>>>>> worktree-agent-a7ce5bcf267f519bd
     for (const s of SIDES) Object.assign(b.arm[s], { protraction: 0, elevation: 4 + 0.8 * breath });
     leg = balance(b, 'r', foot, m.knee, over, () => raise(b, 175, { wide: 0.03, bend: 5 }), 8);
   };
   b.hipsAt(V(-foot.x, 0.87, 0)); lay(0, 0); lay(0.5, 0);
   // у вставшего на носок бедро отведено назад ровно настолько, чтобы носок касался коврика
+<<<<<<< HEAD
   for (let i = 0, lo = -32, hi = -6; i < 14; i++) { T.thigh[1] = (lo + hi) / 2; lay(1, 0); if (b.gap(free, Y, F) > -0.0015) lo = T.thigh[1]; else hi = T.thigh[1]; }
+=======
+  for (let i = 0, lo = -32, hi = 2; i < 14; i++) { T.thigh[1] = (lo + hi) / 2; lay(1, 0); if (b.gap(free, Y, F) > -0.0015) lo = T.thigh[1]; else hi = T.thigh[1]; }
+>>>>>>> worktree-agent-a7ce5bcf267f519bd
   const pose = (t) => { const { out, breath } = state(t); lay(part(out, 0, 1), breath); };
   const res = cycle(b, log, { rhythm, pose: (_, t) => { pose(t); return {}; }, levels: { 'hamstring@r': 1, 'gluteal@r': 1, 'gluteus_maximus@l': 0.7, lower_back: 0.7, abs: 0.3, back_deltoids: 0.3, 'calves@r': 0.5, 'soleus@r': 0.5 }, gear: () => [yogaMat(0.02)] });
   for (const t of [0, 1.5, 4, 5.5]) { pose(t); const c = b.com(); log(`${t}: колено ${leg.knee.toFixed(0)}°, не достаёт ${leg.miss.toFixed(1)} мм, бедро ${T.thigh[1].toFixed(1)}, таз ${say(b.hips())}, плечи ${say(b.joint('upper_arm_r'))}, пятка ${say(b.joint('foot_l'))}, кисть ${say(b.hand('r').wrist)}, стопа над ковриком ${mm(b.gap(free, Y, F))} мм, равновесие ${mm(c.x - over.x)} и ${mm(c.z - over.z)} мм`); }
@@ -113,11 +156,19 @@ const hold = (b, on, pole = V(0.45, 0, -0.9)) => armTo(b, 'l', { ...on, pole });
 
 // Ноги как в воине II: левая впереди согнута, правая прямая. Корпус вытянут вбок над бедром, левая ладонь на блоке у стопы, правая рука над ухом продолжает линию ноги
 export const sideAngle = (fig, log) => {
+<<<<<<< HEAD
   const b = new Body(fig), H = openHand(fig, { spread: 1, curl: [4, 6, 6] }, log), rhythm = tempo(holding({ out: 2.2, back: 2.2 })), state = leaving(rhythm), bend = 84, SIZE = [0.1, 0.15, 0.23], top = F + SIZE[1];
   dress(b, longHand);
   let tilt = 48, long = 1.28, feet, stand, legs;
   const trunk = (k, breath) => {
     b.yaw = 0; b.roll = lerp(tilt, 0, k); b.pitch = lerp(13, 5, k); b.pelvis = { rotation: lerp(13, 10, k) };
+=======
+  const b = new Body(fig), H = openHand(fig, { spread: 1 }, log), rhythm = tempo(holding({ out: 2.2, back: 2.2 })), state = leaving(rhythm), bend = 84, SIZE = [0.1, 0.15, 0.23], top = F + SIZE[1];
+  dress(b, longHand);
+  let tilt = 48, long = 1.28, feet, stand, legs;
+  const trunk = (k, breath) => {
+    b.yaw = 0; b.roll = lerp(tilt, 0, k); b.pitch = lerp(17, 5, k); b.pelvis = { rotation: lerp(13, 10, k) };
+>>>>>>> worktree-agent-a7ce5bcf267f519bd
     b.spine = { side_bend: lerp(3, 0, k), rotation: [-2.5, -3.5, -4.5, -5, -5].map((v) => lerp(v, -2, k)), flexion: [0, 0, 1, 1, 1].map((v) => lerp(0, -0.8, k) - v * 0.35 * breath) };
     b.neck = { rotation: lerp(-8, 0, part(k, 0, 0.9)), side_bend: lerp(-2, 0, k) };
   };
@@ -128,7 +179,11 @@ export const sideAngle = (fig, log) => {
     feet = { l: { x: long / 2 - 0.04, z: 0.03, y: F, yaw: 90 }, r: { x: long / 2 + 0.04, z: -0.03, y: F, yaw: -8 } };
     trunk(0, 0); stand = stance(b, feet, X); place(bend); scapulas(0, 0);
   };
+<<<<<<< HEAD
   const high = (k) => { const C = chest(b); inLine(b, 'r', C.dir(arc(V(0.06, 1, 0.02), V(-1, 0, 0), k)), C.dir(arc(V(0, 0, 1), Z, k)), { bend: 5, twist: lerp(-35, 0, k) }); b.arm.r.deviation = lerp(20, 4, k); };
+=======
+  const high = (k) => { const C = chest(b); inLine(b, 'r', C.dir(arc(V(-0.2, 1, 0.06), V(-1, 0, 0), k)), C.dir(arc(V(0, 0, 1), Z, k)), { bend: 5, twist: lerp(-35, 0, k) }); b.arm.r.deviation = lerp(20, 4, k); };
+>>>>>>> worktree-agent-a7ce5bcf267f519bd
   // ширина стойки — колено над голеностопом; наклон корпуса — такой, чтобы почти прямая рука доставала до блока под плечом
   let on;
   for (let i = 0; i < 14; i++) {
@@ -136,7 +191,11 @@ export const sideAngle = (fig, log) => {
     long += reach();
     if (on) inLine(b, 'l', on.p.clone().sub(b.joint('upper_arm_l')), Z, { bend: 9, straight: 0 });
     const S = b.joint('upper_arm_l');
+<<<<<<< HEAD
     on = onBlock(H, { x: S.x - 0.03, z: Math.max(S.z, 0.145), top });
+=======
+    on = onBlock(H, { x: S.x - 0.03, z: Math.max(S.z, 0.18), top });
+>>>>>>> worktree-agent-a7ce5bcf267f519bd
     const L = armSpan(b, 9), d = on.p.distanceTo(S);
     tilt += (d - L) * 70;
   }
@@ -152,7 +211,11 @@ export const sideAngle = (fig, log) => {
   for (let i = 0; i < 4; i++) pose(0);
   rest = armState(b, 'l');
   const block = { kind: 'yogablock', at: [on.p.x, F, on.p.z + 0.07], size: SIZE };
+<<<<<<< HEAD
   const res = cycle(b, log, { rhythm, pose: (_, t) => { pose(t); return { at: {} }; }, levels: { ...thigh('l', 1), 'gluteus_maximus@l': 0.6, obliques: 0.8, abductors: 0.5, front_deltoids: 0.3 }, gear: () => [yogaMat(0.05, 'x'), block] });
+=======
+  const res = cycle(b, log, { rhythm, pose: (_, t) => { pose(t); return { at: {} }; }, levels: { ...thigh('l', 1), 'gluteus_maximus@l': 0.6, obliques: 0.8, abductors: 0.5, front_deltoids: 0.3 }, gear: () => [yogaMat(0.09, 'x'), block] });
+>>>>>>> worktree-agent-a7ce5bcf267f519bd
   for (const t of [0, 4, 5.3]) { pose(t); const C = chest(b); log(`${t}: колени ${legs[1].knee.toFixed(0)} и ${legs[0].knee.toFixed(0)}°, не достаёт ${legs[1].miss.toFixed(1)} и ${legs[0].miss.toFixed(1)} мм, таз ${say(b.hips())}, колено над голеностопом ${cm(reach())} см, центр тяжести ${say(b.com())}, грудь вдоль ${say(C.dir(Y))}, смотрит ${say(C.dir(Z))}, запястье мимо ${mm(b.hand('l').wrist.distanceTo(on.p))} мм`); }
   return res;
 };
