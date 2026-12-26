@@ -2,7 +2,7 @@
 import { V, deg, lerp, rad, round, tempo } from './lib/kit.mjs';
 import { Body, X, Y, Z, cm, facing, along, flipQ, spin, toLine } from './lib/body.mjs';
 import { gripFor } from './lib/grip.mjs';
-import { onBench, sit, square, stand } from './lib/base.mjs';
+import { kneeling, onBench, sit, square, stand } from './lib/base.mjs';
 import { barEnd, shortest, vEnd, wheelOf } from './lib/cable.mjs';
 import { cycle, edge } from './lib/cycle.mjs';
 import { KNURL, dumbbells, elbows, toThighs } from './lib/elbow.mjs';
@@ -20,9 +20,6 @@ const FROM_LOW = [PULL[3], PULL[0], PULL[1], PULL[2]];
 const LATS = { latissimus_dorsi: 1, teres_major: 0.85, rhomboids: 0.45, trapezius_middle: 0.45, trapezius_lower: 0.5, deltoid_posterior: 0.4, biceps_brachii_long: 0.45, biceps_brachii_short: 0.45, brachialis: 0.45 };
 /** Перекладина на стойке: высота оси, радиус. */
 const BAR = { height: 2.32, r: 0.0155 };
-
-/** Поворот стопы, когда голень лежит на опоре: носок смотрит назад и на drop ° вниз, подошва — вверх. */
-const kneeling = (fig, drop) => { const w = fig.pose({}).world, a = fig.joint(w, 'foot_r'), t = fig.joint(w, 'toes_r'); return spin(X, 180 - drop).multiply(spin(Y, deg(Math.atan2(a.x - t.x, t.z - a.z)))); };
 
 export const moves = {
   // Хват сверху чуть шире плеч, подбородок над перекладиной

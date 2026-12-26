@@ -3,10 +3,12 @@
 // Картинка в списке, окно «?», пауза, «Медленно», ракурсы, закрытие, 14 открытий подряд. webkit — движок Safari.
 // Проверки разных упражнений можно запускать одновременно.
 import { chromium, webkit } from 'playwright';
+import { turn } from './lib/queue.mjs';
 import { mkdirSync, readFileSync, readdirSync } from 'node:fs';
 const [, , OUT, theme = 'night', engine = 'chrome', group = 'Грудь', name = 'Жим штанги лёжа', times = 14] = process.argv;
 mkdirSync(OUT, { recursive: true });
 const safari = engine === 'webkit';
+await turn('draw');
 const b = safari ? await webkit.launch() : await chromium.launch({ channel: 'chrome', args: ['--use-angle=d3d11', '--enable-gpu', '--ignore-gpu-blocklist'] });
 const ctx = await b.newContext({ viewport: { width: 402, height: 874 }, deviceScaleFactor: 2, hasTouch: true, isMobile: true, serviceWorkers: 'block' });
 const p = await ctx.newPage(), errors = [];
@@ -21,7 +23,7 @@ if (safari) {
   await p.route('**/assets/exercises-*.js', (r) => r.fulfill({ contentType: 'text/javascript', body: `var e=${JSON.stringify(some)};export{e as default};` }));
 }
 await p.addInitScript((t) => localStorage.setItem('fitnes.settings', JSON.stringify({ theme: t })), theme);
-await p.goto('http://localhost:5181/');
+await p.goto(process.env.FITNES_URL ?? 'http://localhost:5181/');
 await p.waitForTimeout(900);
 const shot = (n) => p.screenshot({ path: `${OUT}/${theme}-${n}.png` });
 console.log(`— ${name}, тема ${theme}, ${engine}`);

@@ -4,10 +4,6 @@
 <title>Снимки упражнений</title>
 <link rel="icon" href="data:,">
 <link rel="stylesheet" href="/src/styles.css">
-<link rel="stylesheet" href="/node_modules/@fontsource/manrope/cyrillic-700.css">
-<link rel="stylesheet" href="/node_modules/@fontsource/manrope/latin-700.css">
-<link rel="stylesheet" href="/node_modules/@fontsource/unbounded/cyrillic-700.css">
-<link rel="stylesheet" href="/node_modules/@fontsource/unbounded/latin-700.css">
 <style>
   html, body { margin: 0; height: 100%; background: transparent; }
   #box { width: 100vw; height: 100vh; }
@@ -16,6 +12,10 @@
 <div id="box"></div>
 <script type="module">
   // Страница для scripts/moves/shoot.mjs: тот же показ, что в приложении, но кадр и ракурс задаются снаружи.
+  import '@fontsource/manrope/cyrillic-700.css';
+  import '@fontsource/manrope/latin-700.css';
+  import '@fontsource/unbounded/cyrillic-700.css';
+  import '@fontsource/unbounded/latin-700.css';
   import { createStage } from '/src/body/stage.ts';
   const q = new URLSearchParams(location.search), box = document.getElementById('box');
   if (q.get('theme')) document.documentElement.dataset.theme = q.get('theme');

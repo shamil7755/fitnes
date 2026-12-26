@@ -4,18 +4,65 @@ import { biceps } from './biceps';
 import { chest } from './chest';
 import { lats } from './lats';
 import { triceps } from './triceps';
+import { hinge } from './hinge';
+import { posterior } from './posterior';
+import { traps } from './traps';
+import { absfloor } from './absfloor';
+import { core } from './core';
+import { delts } from './delts';
+import { stations } from './stations';
+import { squat } from './squat';
+import { lunge } from './lunge';
+import { legs } from './legs';
+import { calves } from './calves';
+import { wrists } from './wrists';
+import { neck } from './neck';
+import { yoga } from './yoga';
+import { asana } from './asana';
+import { pilates } from './pilates';
+import { pilates2 } from './pilates2';
+import { stretch } from './stretch';
+import { stretch2 } from './stretch2';
+import { cardio } from './cardio';
+import { cardio2 } from './cardio2';
 import type { MoveInfo, Moves } from './types';
 
 export type { MoveInfo } from './types';
 
 // Упражнения, у которых есть показ в 3D и картинка для списка; тексты — в файле своей группы мышц.
-// Как добавить упражнение:
+// Как добавить упражнение (подробно — scripts/moves/GUIDE.md):
 //   1) scripts/moves/<группа>.mjs — техника числами, снаряды и тренажёры — src/body/gear/;
 //   2) node scripts/moves/bake.mjs <id> — рассчитать движение, снимки для проверки — scripts/moves/shoot.mjs,
 //      не проходит ли тело сквозь снаряды — scripts/moves/clash.mjs;
 //   3) запись в файле группы рядом (chest.ts, biceps.ts, …);
 //   4) node scripts/moves/pictures.mjs <id> — картинки для списка во всех темах.
-export const MOVES: Moves = { ...chest, ...biceps, ...triceps, ...lats };
+export const MOVES: Moves = {
+  ...chest,
+  ...biceps,
+  ...triceps,
+  ...lats,
+  ...hinge,
+  ...posterior,
+  ...traps,
+  ...absfloor,
+  ...core,
+  ...delts,
+  ...stations,
+  ...squat,
+  ...lunge,
+  ...legs,
+  ...calves,
+  ...wrists,
+  ...neck,
+  ...yoga,
+  ...asana,
+  ...pilates,
+  ...pilates2,
+  ...stretch,
+  ...stretch2,
+  ...cardio,
+  ...cardio2,
+};
 
 export const moveOf = (e: Pick<Exercise, 'name' | 'catalogId'>): MoveInfo | undefined => MOVES[e.catalogId ?? e.name];
 

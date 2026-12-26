@@ -54,7 +54,7 @@ export function pullup(k: Kit, g: PullUp) {
  * Башня со стопкой грузов: передняя стойка в z = z1, задняя дальше от человека, верх yt. Трос идёт над верхней балкой.
  * nose — докуда балка выступает к человеку; там висит ролик. Возвращает подъём груза: lift(h).
  */
-function tower(k: Kit, { z1, yt, nose, count, picked }: { z1: number; yt: number; nose: number; count: number; picked: number }) {
+export function tower(k: Kit, { z1, yt, nose, count, picked }: { z1: number; yt: number; nose: number; count: number; picked: number }) {
   const { group, box, beam, feet, mat } = k, F = mat('frame'), R = mat('rubber'), deep = 0.45, z2 = z1 + deep, zs = z1 + deep / 2;
   for (const z of [z1, z2]) box(group, F, POST, yt, POST, 0, yt / 2, z);
   const from = nose, to = z2 + POST / 2 + 0.01;
@@ -250,3 +250,7 @@ export function gravitron(k: Kit, g: Gravitron) {
   k.reach.push(({ at }) => { const y = at.pad?.[0] ?? 0.6; return SIDES.map((s) => V(s * 0.23, y - 0.08, zp - 0.16)); });
 }
 const LOW = 0.6, TRAVEL = 0.66; // нижнее положение подушки и её ход, м
+
+/** Всё, что собирает этот файл: вид снаряда → сборка. */
+export type PullGear = PullUp | LatPull | RowBench | TBar | Gravitron;
+export const PULL = { pullup, latpull, rowbench, tbar, gravitron };

@@ -1,6 +1,6 @@
 // Исходные положения тела (стоя, сидя), рука, у которой работает только локоть, и кисть, лежащая на своём бедре.
 import { V, deg, rad, round } from './kit.mjs';
-import { SIDES, X, Y, along, at, cm, elbowTo, flip, sign } from './body.mjs';
+import { SIDES, X, Y, along, at, cm, elbowTo, flip, sign, spin } from './body.mjs';
 import { gripFor } from './grip.mjs';
 
 const legsText = (legs) => `колени ${legs.map((l) => l.knee.toFixed(0)).join(' и ')}°${legs.some((l) => l.miss > 0.5) ? `, НОГА НЕ ДОСТАЁТ ${legs.map((l) => l.miss.toFixed(0))} мм` : ''}`;
@@ -115,4 +115,6 @@ export function onThigh(b, s, { k = 0.7, up = Y, pole, dir = 1, slant = 0, leg =
   log?.(`кисть на бедре: радиус ${cm(r)} см, ошибка ${e.error.toFixed(1)}, ${b.text(s)}`);
   return e;
 }
+/** Поворот правой стопы, когда голень лежит на опоре (для legTo): носок смотрит назад и на drop ° вниз, подошва — вверх. Для левой — flipQ. */
+export const kneeling = (fig, drop) => { const w = fig.pose({}).world, a = fig.joint(w, 'foot_r'), t = fig.joint(w, 'toes_r'); return spin(X, 180 - drop).multiply(spin(Y, deg(Math.atan2(a.x - t.x, t.z - a.z)))); };
 export { SIDES, flip };

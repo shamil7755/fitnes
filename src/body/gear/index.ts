@@ -1,24 +1,90 @@
 import * as THREE from 'three';
 import { corners, createKit, SIDES, weld, type Kit, type Sample } from './kit';
-import * as free from './free';
-import * as machines from './machines';
 import { column, type Column } from './cable';
 import { preacher, type Preacher } from './benches';
-import * as pull from './pull';
-import type { Barbell, Bench, DipBars, Dumbbell, Dumbbells, EzBar, Incline, Mat, Rack } from './free';
-import type { ChestPress, Crossover, PecDeck } from './machines';
-import type { Gravitron, LatPull, PullUp, RowBench, TBar } from './pull';
+import { FREE, type FreeGear } from './free';
+import { MACHINES, type MachineGear } from './machines';
+import { PULL, type PullGear } from './pull';
+import { HINGE, type HingeGear } from './hinge';
+import { POSTERIOR, type PosteriorGear } from './posterior';
+import { TRAPS, type TrapsGear } from './traps';
+import { ABSFLOOR, type AbsfloorGear } from './absfloor';
+import { CORE, type CoreGear } from './core';
+import { DELTS, type DeltsGear } from './delts';
+import { STATIONS, type StationsGear } from './stations';
+import { SQUAT, type SquatGear } from './squat';
+import { LUNGE, type LungeGear } from './lunge';
+import { LEGS, type LegsGear } from './legs';
+import { CALVES, type CalvesGear } from './calves';
+import { WRISTS, type WristsGear } from './wrists';
+import { NECK, type NeckGear } from './neck';
+import { YOGA, type YogaGear } from './yoga';
+import { ASANA, type AsanaGear } from './asana';
+import { PILATES, type PilatesGear } from './pilates';
+import { PILATES2, type Pilates2Gear } from './pilates2';
+import { STRETCH, type StretchGear } from './stretch';
+import { STRETCH2, type Stretch2Gear } from './stretch2';
+import { CARDIO, type CardioGear } from './cardio';
+import { CARDIO2, type Cardio2Gear } from './cardio2';
 
 export type { Sample } from './kit';
 
-/** Снаряды для показа упражнений: собираются из простых форм в настоящих размерах (метры), цвета — из темы. */
-export type Gear = Bench | Incline | Rack | Barbell | EzBar | Dumbbells | Dumbbell | DipBars | Mat | PecDeck | ChestPress | Crossover | Column | Preacher | PullUp | LatPull | RowBench | TBar | Gravitron;
+/** Снаряды для показа упражнений: собираются из простых форм в настоящих размерах (метры), цвета — из темы. Новый файл снарядов — три строки: импорт, вид, сборка. */
+export type Gear =
+  | Column
+  | Preacher
+  | FreeGear
+  | MachineGear
+  | PullGear
+  | HingeGear
+  | PosteriorGear
+  | TrapsGear
+  | AbsfloorGear
+  | CoreGear
+  | DeltsGear
+  | StationsGear
+  | SquatGear
+  | LungeGear
+  | LegsGear
+  | CalvesGear
+  | WristsGear
+  | NeckGear
+  | YogaGear
+  | AsanaGear
+  | PilatesGear
+  | Pilates2Gear
+  | StretchGear
+  | Stretch2Gear
+  | CardioGear
+  | Cardio2Gear;
 
 const BUILD: { [K in Gear['kind']]: (k: Kit, g: Extract<Gear, { kind: K }>) => void } = {
-  bench: free.bench, incline: free.incline, rack: free.rack, barbell: free.barbell, ezbar: free.ezbar, dumbbells: free.dumbbells, dumbbell: free.dumbbell, dipbars: free.dipbars, mat: free.floorMat,
-  pecdeck: machines.pecdeck, chestpress: machines.chestpress, crossover: machines.crossover,
-  column, preacher,
-  pullup: pull.pullup, latpull: pull.latpull, rowbench: pull.rowbench, tbar: pull.tbar, gravitron: pull.gravitron,
+  column,
+  preacher,
+  ...FREE,
+  ...MACHINES,
+  ...PULL,
+  ...HINGE,
+  ...POSTERIOR,
+  ...TRAPS,
+  ...ABSFLOOR,
+  ...CORE,
+  ...DELTS,
+  ...STATIONS,
+  ...SQUAT,
+  ...LUNGE,
+  ...LEGS,
+  ...CALVES,
+  ...WRISTS,
+  ...NECK,
+  ...YOGA,
+  ...ASANA,
+  ...PILATES,
+  ...PILATES2,
+  ...STRETCH,
+  ...STRETCH2,
+  ...CARDIO,
+  ...CARDIO2,
 };
 
 export interface GearSet {

@@ -6,8 +6,10 @@ import path from 'node:path';
 import * as THREE from 'three';
 import { createServer } from 'vite';
 import { loadFigure, ROOT } from './lib/figure.mjs';
+import { turn } from './lib/queue.mjs';
 
 const args = process.argv.slice(2), all = args.includes('--all'), names = args.filter((a) => !a.startsWith('--'));
+await turn('count');
 const server = await createServer({ configFile: path.resolve('vite.config.ts'), server: { middlewareMode: true, hmr: false, ws: false }, appType: 'custom', logLevel: 'error' });
 const { buildGear } = await server.ssrLoadModule('/src/body/gear/index.ts');
 const fig = await loadFigure(), rig = fig.rig;

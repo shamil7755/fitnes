@@ -20,7 +20,7 @@ const POST = 0.07;
  * Общее у тренажёров сидя: рама на полу, сиденье на выдвижной стойке, спинка и башня со стопкой грузов за ней.
  * beam — высота верхней балки: она идёт от задней стойки вперёд до z = nose и держит рычаги.
  */
-function station(k: Kit, seat: Seat, { beam: yb, nose, count, picked }: { beam: number; nose: number; count: number; picked: number }) {
+export function station(k: Kit, seat: Seat, { beam: yb, nose, count, picked }: { beam: number; nose: number; count: number; picked: number }) {
   const { group, box, beam, bar, knob, feet, mat } = k, F = mat('frame'), S = mat('steel'), R = mat('rubber');
   const a = seat.tilt * DEG, b = seat.rise * DEG;
   const onBack = (along: number, deep: number): P3 => [0, seat.top + along * Math.sin(a) - deep * Math.cos(a), seat.z - along * Math.cos(a) - deep * Math.sin(a)];
@@ -240,3 +240,7 @@ export function crossover(k: Kit, g: Crossover) {
     }
   });
 }
+
+/** Всё, что собирает этот файл: вид снаряда → сборка. */
+export type MachineGear = PecDeck | ChestPress | Crossover;
+export const MACHINES = { pecdeck, chestpress, crossover };

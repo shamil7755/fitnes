@@ -29,8 +29,8 @@ export interface DipBars { kind: 'dipbars'; height: number; width: number; lengt
 export interface Mat { kind: 'mat'; width: number; length: number; thick: number; z: number }
 
 /** Блины: вес → [радиус, толщина]. */
-const PLATES: Record<number, [number, number]> = { 25: [0.225, 0.052], 20: [0.225, 0.044], 15: [0.2, 0.038], 10: [0.1625, 0.03], 5: [0.115, 0.024], 2.5: [0.095, 0.018] };
-const SHAFT = { r: 0.014, inner: 0.655, sleeve: 0.235, sleeveR: 0.025 };
+export const PLATES: Record<number, [number, number]> = { 25: [0.225, 0.052], 20: [0.225, 0.044], 15: [0.2, 0.038], 10: [0.1625, 0.03], 5: [0.115, 0.024], 2.5: [0.095, 0.018] };
+export const SHAFT = { r: 0.014, inner: 0.655, sleeve: 0.235, sleeveR: 0.025 };
 /** Гантели: вес → [половина размера «под ключ», длина головы]; рукоять между головами — GRIP_LEN. */
 export const DUMBBELLS: Record<number, [number, number]> = { 8: [0.05, 0.062], 10: [0.054, 0.068], 12: [0.058, 0.074], 16: [0.065, 0.082], 20: [0.071, 0.09], 24: [0.076, 0.097] };
 export const GRIP_LEN = 0.128;
@@ -108,7 +108,7 @@ export function rack(k: Kit, g: Rack) {
 }
 
 /** Втулки с блинами и замками на обоих концах грифа; inner — от середины до бортика втулки. */
-function loaded(k: Kit, moving: THREE.Group, plates: number[], inner: number, sleeve: number) {
+export function loaded(k: Kit, moving: THREE.Group, plates: number[], inner: number, sleeve: number) {
   const { add, rod, mat } = k, { sleeveR } = SHAFT;
   for (const s of SIDES) {
     rod(moving, mat('steel', s), 0.037, 0.022, s * (inner + 0.011));
@@ -234,7 +234,7 @@ export function floorMat(k: Kit, g: Mat) {
 }
 
 /** Блин: ось — x, внутренняя сторона в нуле. Обод толще середины, у отверстия — ступица. */
-function plateGeometry(r: number, w: number) {
+export function plateGeometry(r: number, w: number) {
   const b = 0.006, d = w * 0.2; // скругление обода и глубина выемки
   const half: [number, number][] = [
     [SHAFT.sleeveR, 0], [r * 0.3, 0], [r * 0.34, d], [r * 0.82, d], [r * 0.86, 0], [r - b, 0], [r - b * 0.3, b * 0.3], [r, b],
@@ -283,3 +283,7 @@ function plateText(kg: number, solid = false) {
   t.anisotropy = 4;
   return t;
 }
+
+/** Всё, что собирает этот файл: вид снаряда → сборка. */
+export type FreeGear = Bench | Incline | Rack | Barbell | EzBar | Dumbbells | Dumbbell | DipBars | Mat;
+export const FREE = { bench, incline, rack, barbell, ezbar, dumbbells, dumbbell, dipbars, mat: floorMat };
