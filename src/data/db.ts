@@ -99,7 +99,12 @@ export async function ensureCatalog() {
   const rows = (await import('./exercises.json')).default as unknown as Row[];
   const toEx = ([catalogId, name, groups, equipment, howTo]: Row) => ({ name, groups, equipment, howTo, custom: false, catalogId }) as Exercise;
   if (count === 0) {
-    await db.exercises.bulkAdd(rows.map(toEx));
+    // Порциями и с передышкой: каждая запись заставляет экраны читать базу заново, и без паузы они ждали бы до конца загрузки.
+    // Прервётся на середине — остальное добавит следующий запуск (ветка ниже).
+    for (let i = 0; i < rows.length; i += 150) {
+      await db.exercises.bulkAdd(rows.slice(i, i + 150).map(toEx));
+      await new Promise((r) => setTimeout(r, 40));
+    }
   } else {
     const { EXTRA } = await import('./extra');
     const byId = new Map(rows.map((r) => [r[0], r]));

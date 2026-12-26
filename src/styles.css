@@ -309,6 +309,18 @@ button { cursor: pointer; }
 @keyframes pop { from { transform: scale(.94); opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .popup-back, .popup { animation: none; } }
 
+/* Тренировка по плану дня: кружки подходов, полоса готовых упражнений, что дальше */
+.set-dots { display: inline-flex; align-items: center; gap: 5px; margin-top: 4px; font-size: 13px; color: var(--accent); white-space: nowrap; }
+.set-dots i { width: 9px; height: 9px; border-radius: 50%; border: 1.5px solid var(--faint); }
+.set-dots i.on { background: var(--accent); border-color: var(--accent); }
+.set-dots span { margin-left: 3px; }
+.work-bar { height: 6px; border-radius: 3px; background: var(--dim); overflow: hidden; }
+.work-bar i { display: block; height: 100%; border-radius: 3px; background: var(--accent); transition: width .3s; }
+.work-strip { display: flex; flex-direction: column; gap: 8px; }
+.work-strip.ready { border-color: var(--accent); }
+.work-strip .set-dots { margin-top: 0; }
+.btn .cut { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
 /* Надпись о загрузке — только если ждать приходится дольше мига. */
 .soon { animation: fade .3s .4s backwards; }
 

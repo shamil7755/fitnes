@@ -34,7 +34,7 @@ function render(r: Route) {
     case 'home': return <Home />;
     case 'groups': return <Groups />;
     case 'group': return <GroupList id={r.id} />;
-    case 'exercise': return <ExerciseLog id={r.id} />;
+    case 'exercise': return <ExerciseLog id={r.id} dayId={r.dayId} itemId={r.itemId} />;
     case 'exerciseEdit': return <ExerciseEdit group={r.group} />;
     case 'programs': return <Programs />;
     case 'program': return <ProgramDays id={r.id} />;
@@ -72,6 +72,7 @@ const navOf = (tab: Tab, { key, again }: Entry, root: boolean, setStacks: Dispat
   canBack: !root,
   again,
   push: (r) => { leave(); const next = enter(r); setStacks((s) => ({ ...s, [tab]: [...s[tab], next] })); },
+  replace: (r) => { leave(); const next = enter(r); setStacks((s) => (s[tab].at(-1)?.key === key ? { ...s, [tab]: [...s[tab].slice(0, -1), next] } : s)); },
   back: () => { leave(); setStacks((s) => (s[tab].length > 1 && s[tab].at(-1)!.key === key ? { ...s, [tab]: s[tab].slice(0, -1) } : s)); },
 });
 

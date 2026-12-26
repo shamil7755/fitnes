@@ -4,6 +4,10 @@ import { db, type Day, type DayItem, type Program } from '../data/db';
 import { Bar, Icon, useAgain, useNav } from '../nav';
 import { TourButton } from '../tour/Tour';
 import { search, useExercises } from '../data/search';
+import { today } from '../data/dates';
+import { click } from '../sound';
+import { finishWorkout, minutesOf, nextTask, startWorkout, useMinute, useTasks, useWorkout, type Task } from '../data/workout';
+import { Dots } from '../components/WorkoutStrip';
 import { ExercisePicture, listClass, SearchField } from './Exercises';
 
 function AddRow({ placeholder, onAdd }: { placeholder: string; onAdd: (v: string) => void }) {
@@ -114,11 +118,12 @@ export function DayPlan({ id }: { id: number }) {
   const nav = useNav();
   const [edit, setEdit] = useState(false);
   const day = useLiveQuery(() => db.days.get(id), [id]);
-  const items = useLiveQuery(async () => {
-    const list = await db.dayItems.where('dayId').equals(id).sortBy('order');
-    const exs = await db.exercises.bulkGet(list.map((i) => i.exerciseId));
-    return list.map((it, i) => ({ it, ex: exs[i] }));
-  }, [id]);
+  const items = useTasks(id), w = useWorkout(), on = w?.dayId === id;
+  useMinute();
+  const ready = items?.filter((x) => x.done >= x.need).length ?? 0, next = items && nextTask(items, -1);
+  const open = (x: Task) => x.ex && nav.push({ s: 'exercise', id: x.ex.id, dayId: id, itemId: x.it.id });
+  const start = () => { click('tap'); startWorkout(id); if (next) open(next); };
+  const finish = async () => { if (await finishWorkout()) nav.push({ s: 'resultDay', date: today() }); };
   const move = async (idx: number, dir: -1 | 1) => {
     if (!items) return;
     const a = items[idx]?.it;
@@ -145,10 +150,24 @@ export function DayPlan({ id }: { id: number }) {
         ) : (
           day?.note && <div className="muted" style={{ fontSize: 14 }}>{day.note}</div>
         )}
+        {!edit && items && items.length > 0 && (on ? (
+          <section className="card live" aria-label="Тренировка идёт">
+            <div className="row-between">
+              <b>Тренировка идёт</b>
+              <span className="faint" style={{ fontSize: 13 }}>{minutesOf([], w)} мин</span>
+            </div>
+            <div className="work-bar" role="img" aria-label={`Готово упражнений: ${ready} из ${items.length}`}><i style={{ width: `${(ready / items.length) * 100}%` }} /></div>
+            <div className="muted" style={{ fontSize: 13 }}>{ready === items.length ? 'Всё по плану сделано' : `Готово упражнений: ${ready} из ${items.length}`}</div>
+            {next?.ex && <button className="btn" onClick={() => (click('tap'), open(next))}><span className="cut">Продолжить: {next.ex.name}</span></button>}
+            <button className={next ? 'link' : 'btn'} onClick={finish}>Завершить тренировку</button>
+          </section>
+        ) : (
+          <button className="btn" data-tour="dy-start" onClick={start}><Icon name="play" size={20} /> Начать тренировку</button>
+        ))}
         {!items && <div className="empty soon" role="status">Загружаем упражнения…</div>}
         {items && items.length > 0 && (
           <div className={edit ? 'card flush list' : listClass(items.flatMap((x) => x.ex ?? []))} data-tour="dy-items">
-            {items.map(({ it, ex }, idx) => (
+            {items.map(({ it, ex, need, done }, idx) => (
               <div className="item" key={it.id} style={{ padding: edit ? '8px 8px 8px 16px' : 0 }}>
                 {edit ? (
                   <>
@@ -163,11 +182,12 @@ export function DayPlan({ id }: { id: number }) {
                     <DelBtn label={`Убрать ${ex?.name}`} onClick={() => db.dayItems.delete(it.id)} />
                   </>
                 ) : (
-                  <button className="item" style={{ borderTop: 0 }} onClick={() => ex && nav.push({ s: 'exercise', id: ex.id })}>
+                  <button className="item" style={{ borderTop: 0 }} onClick={() => open(items[idx])}>
                     {ex && <ExercisePicture ex={ex} />}
                     <span className="grow">
                       {ex?.name ?? 'Упражнение удалено'}
                       <div className="sub">{it.plan}</div>
+                      {on && <Dots done={done} need={need} />}
                     </span>
                     <span className="chev"><Icon name="chev" size={18} /></span>
                   </button>

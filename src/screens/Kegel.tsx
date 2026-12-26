@@ -1,5 +1,5 @@
 // Упражнения Кегеля: не подходы с весом, а программы «сжатие — отдых» под таймер с анимацией и звуком.
-import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { db, type Exercise, type WorkSet } from '../data/db';
 import { Bar, Icon } from '../nav';
@@ -317,7 +317,7 @@ function Editor({ start, isNew, onSave, onDelete, onClose }: {
 }
 
 /** Экран упражнения Кегеля: программы (можно отметить несколько — пойдут подряд), запуск, история. */
-export function KegelLog({ ex }: { ex: Exercise }) {
+export function KegelLog({ ex, strip }: { ex: Exercise; strip?: ReactNode }) {
   const store = useSyncExternalStore((l) => (ls.add(l), () => ls.delete(l)), () => saved);
   const [run, setRun] = useState<{ phases: Phase[]; list: Program[] } | null>(null);
   const [help, setHelp] = useState(false);
@@ -396,6 +396,7 @@ export function KegelLog({ ex }: { ex: Exercise }) {
           {chosen.length ? summary(ph) : 'Отметьте хотя бы одну программу'}
         </div>
         <button className="btn" data-tour="kg-start" disabled={!chosen.length} onClick={() => (kegelSound(true), kegelCue('relax'), setRun({ phases: ph, list: chosen }))}>Начать подход</button>
+        {strip}
 
         {byDate.size > 0 && (
           <div className="card flush" data-tour="card-history">

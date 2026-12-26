@@ -1,0 +1,33 @@
+// Тренировка по плану от начала до конца: node scripts/workout-app.mjs <адрес> <папка> [chrome|webkit]
+import { chromium, webkit } from 'playwright';
+import fs from 'node:fs';
+const [url, out, engine = 'chrome'] = process.argv.slice(2), bad = [];
+fs.mkdirSync(out, { recursive: true });
+const b = engine === 'webkit' ? await webkit.launch() : await chromium.launch({ channel: 'chrome' });
+const c = await b.newContext({ viewport: { width: 402, height: 874 }, deviceScaleFactor: 1.5, hasTouch: true, isMobile: true, serviceWorkers: 'block' }), p = await c.newPage();
+p.setDefaultTimeout(30000);
+p.on('pageerror', (e) => bad.push(e.message)); p.on('console', (m) => m.type() === 'error' && bad.push(m.text()));
+await p.addInitScript(() => localStorage.setItem('fitnes.tour', '{"auto":false}'));
+const must = (ok, t) => { console.log(ok ? 'ДА ' : 'НЕТ', t); ok || bad.push(t); };
+const wait = (n = 450) => p.waitForTimeout(n), btn = (t) => p.locator('button:visible', { hasText: t }).first(), title = () => p.locator('h1:visible').first().innerText();
+let k = 0; const shot = (n) => p.screenshot({ path: `${out}/${engine}-${String(++k).padStart(2, '0')}-${n}.png` });
+const add = async (n) => { for (let i = 0; i < n; i++) { await p.locator('button[aria-label="Записать подход"]:visible').tap(); await wait(300); } };
+const strip = () => p.locator('.work-strip:visible').innerText();
+await p.goto(url); await p.getByText('Начать первую тренировку').tap(); await p.locator('[data-tour=dy-items]').waitFor({ timeout: 40000 }); await wait();
+// WebKit на Windows пишет в базу по 15 мс на строку: ждём каталог, иначе проверяется скорость движка, а не тренировка.
+await p.waitForFunction(() => localStorage.getItem('fitnes.catalog'), null, { timeout: 90000 }); await wait(); await shot('day');
+await btn('Начать тренировку').tap(); await wait(); must(await title() === 'Приседания со штангой на плечах', 'открылось первое упражнение');
+must(/1 из 3[\s\S]*0 из 3[\s\S]*Дальше: Жим штанги лёжа/.test(await strip()), 'полоса: ' + (await strip()).replace(/\n/g, ' | ')); await shot('first');
+await add(3); must(/готово/.test(await strip()), 'три подхода — готово'); must(await p.locator('.work-strip.ready:visible .btn:not(.ghost)').count() === 1, 'кнопка «Дальше» стала главной'); await shot('done');
+await btn('Дальше:').tap(); await wait(); must(await title() === 'Жим штанги лёжа', 'следующее — жим'); await add(1);
+await p.locator('button[aria-label="Назад"]:visible').tap(); await wait(); must(await title() === 'День А', '«Назад» ведёт в день, а не в прошлое упражнение');
+must(/Готово упражнений: 1 из 3/.test(await p.locator('.live:visible').innerText()), 'в дне: 1 из 3'); must(/1 из 3/.test(await p.locator('[data-tour=dy-items] .item').nth(2).innerText()) || (await p.locator('[data-tour=dy-items]:visible').innerText()).includes('1 из 3'), 'у жима 1 из 3'); await shot('day-on');
+await p.reload(); await p.locator('.live').waitFor(); await wait(1500); must(/Тренировка идёт: День А/.test(await p.locator('.live:visible').innerText()), 'после перезапуска тренировка идёт: ' + (await p.locator('.live:visible').innerText()).replace(/\n/g, ' | ')); await shot('home-on');
+await btn('Продолжить').tap(); await wait(700); await btn('Продолжить: Жим').tap(); await wait(); await add(2); await btn('Дальше: Подтягивания').tap(); await wait();
+must(await p.locator('.work-strip:visible .btn').count() === 0 && /последнее/.test(await strip()), 'последнее упражнение'); await add(3); await btn('Завершить тренировку').tap(); await wait(900);
+must(/^\d\d\.\d\d\.\d{4}$/.test(await title()) && /Тренировка завершена/.test(await p.locator('body').innerText()), 'итоги дня: ' + await title()); await shot('result');
+await p.locator('button[aria-label="Назад"]:visible').tap(); await wait(); must(await btn('Начать тренировку').count() === 1, 'день снова можно начать');
+await btn('Начать тренировку').tap(); await wait(); must(/0 из 3/.test(await strip()), 'вторая тренировка за день считается с нуля'); await p.locator('button[aria-label="Назад"]:visible').tap(); await wait();
+await btn('Завершить тренировку').tap(); await wait(); must(await btn('Начать тренировку').count() === 1 && await title() === 'День А', 'пустая тренировка закрывается без итога');
+await p.locator('[data-tour=dy-items] button.item:visible').first().tap(); await wait(); must(await p.locator('.work-strip:visible').count() === 0, 'без начатой тренировки полосы нет');
+console.log(bad.length ? `НЕ ТАК: ${bad.length}\n${bad.join('\n')}` : 'ВСЁ РАБОТАЕТ'); await b.close(); process.exit(bad.length ? 1 : 0);

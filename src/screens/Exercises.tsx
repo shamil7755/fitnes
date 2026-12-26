@@ -13,6 +13,7 @@ import { click, signal } from '../sound';
 import { toast } from '../toast';
 import { timer } from '../data/timer';
 import { alsoCalled, countIn, hints, search, useExercises } from '../data/search';
+import { WorkoutStrip } from '../components/WorkoutStrip';
 import { KegelLog } from './Kegel';
 import { TourButton, TourLink } from '../tour/Tour';
 import { useCardStart, useLook } from '../tour/look';
@@ -391,7 +392,7 @@ export function SetList({ sets, onTap, kegel }: { sets: WorkSet[]; onTap?: (s: W
   );
 }
 
-export function ExerciseLog({ id }: { id: number }) {
+export function ExerciseLog({ id, dayId, itemId }: { id: number; dayId?: number; itemId?: number }) {
   const s = useSettings();
   const ex = useLiveQuery(() => db.exercises.get(id), [id]);
   const sets = useLiveQuery(() => db.sets.where('exerciseId').equals(id).toArray(), [id]);
@@ -407,7 +408,7 @@ export function ExerciseLog({ id }: { id: number }) {
   const start = useCardStart('card', !!ex && ex.catalogId !== KEGEL_CATALOG_ID, ex && moveOf(ex)?.id, () => setShowHow(true));
 
   if (!ex) return <div className="screen"><Bar /></div>;
-  if (ex.catalogId === KEGEL_CATALOG_ID) return <KegelLog ex={ex} />;
+  if (ex.catalogId === KEGEL_CATALOG_ID) return <KegelLog ex={ex} strip={<WorkoutStrip dayId={dayId} itemId={itemId} />} />;
 
   const byDate = new Map<string, WorkSet[]>();
   [...(sets ?? [])].sort((a, b) => b.date.localeCompare(a.date) || a.createdAt - b.createdAt).forEach((x) => {
@@ -467,6 +468,8 @@ export function ExerciseLog({ id }: { id: number }) {
             </button>
           </div>
         </div>
+
+        <WorkoutStrip dayId={dayId} itemId={itemId} />
 
         {picked && <SetEditor set={picked} sets={byDate.get(picked.date)} onClose={closePicked} />}
 

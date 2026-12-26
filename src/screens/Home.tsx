@@ -1,7 +1,5 @@
 import { tipOfDay } from '../data/tips';
-import { click, signal } from '../sound';
-import { toast } from '../toast';
-import { timer } from '../data/timer';
+import { click } from '../sound';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { db } from '../data/db';
 import { BodyMap, PART_NAMES } from '../body/BodyMap';
@@ -9,13 +7,13 @@ import { exerciseCount, groupShare, muscleLevels, sinceDays, tonnage, weeklyTonn
 import { fmt, massLabel, toMass, useSettings } from '../data/settings';
 import { fullDate, today } from '../data/dates';
 import { useNav } from '../nav';
+import { current, finishWorkout, minutesOf, useMinute, useWorkout } from '../data/workout';
 import { groupById, musclesOf } from '../data/catalog';
 import { lazy, Suspense, useState } from 'react';
 import { TourButton } from '../tour/Tour';
 
 const SPANS = [['last', 'Последняя'], ['7', 'Неделя'], ['30', 'Месяц'], ['all', 'Всё время']] as const;
 type Span = (typeof SPANS)[number][0];
-const FIN = 'fitnes.finished';
 /** Голова, кисти, колени и стопы — не мышцы, подходов по ним не считаем. */
 const Body3D = lazy(() => import('../body/Body3D'));
 
@@ -38,8 +36,10 @@ export function Home() {
   const nav = useNav();
   const [span, setSpan] = useState<Span>('last');
   const [part, setPart] = useState<string | null>(null);
-  const [finished, setFinished] = useState(() => localStorage.getItem(FIN));
+  const work = useWorkout();
+  useMinute();
   const data = useLiveQuery(async () => ({ sets: await db.sets.toArray(), exercises: await db.exercises.toArray() }));
+  const workDay = useLiveQuery(async () => (work ? await db.days.get(work.dayId) : undefined), [work]);
   if (!data) return null;
   const { sets, exercises } = data;
   const byId = new Map(exercises.map((e) => [e.id, e]));
@@ -51,16 +51,8 @@ export function Home() {
   const unit = massLabel(s);
   const w = (v: number) => fmt(toMass(v, s), 0);
   const spanSets = span === 'last' ? lastSets : span === 'all' ? sets : sinceDays(sets, Number(span));
-  const todaySets = sets.filter((x) => x.date === today());
-  const minutes = todaySets.length ? Math.max(1, Math.round((Date.now() - Math.min(...todaySets.map((x) => x.createdAt))) / 60000)) : 0;
+  const todaySets = current(sets), minutes = minutesOf(todaySets, work);
   const tip = tipOfDay();
-  const finish = () => {
-    localStorage.setItem(FIN, today());
-    setFinished(today());
-    signal('workoutEnd');
-    timer.reset();
-    toast('Тренировка завершена', `${minutes} мин, упражнений: ${exerciseCount(todaySets)}, тоннаж ${w(tonnage(todaySets))} ${unit}. Восстанавливайтесь: белок и сон.`, 'win', 7000);
-  };
   /** Первый день первой программы; программ нет — их список. */
   const begin = async () => {
     click('tap');
@@ -90,16 +82,17 @@ export function Home() {
             <div className="muted" style={{ fontSize: 13 }}>Откройте программу и запишите первый подход.</div>
           </button>
         )}
-        {todaySets.length > 0 && finished !== today() && (
+        {(work || todaySets.length > 0) && (
           <section className="card live" data-tour="home-live" aria-label="Тренировка идёт">
             <div className="row-between">
-              <b>Тренировка идёт</b>
+              <b>Тренировка идёт{workDay ? `: ${workDay.name}` : ''}</b>
               <span className="faint" style={{ fontSize: 13 }}>{minutes} мин</span>
             </div>
             <div className="muted" style={{ fontSize: 13 }}>
               Упражнений: {exerciseCount(todaySets)}, подходов: {todaySets.length}, тоннаж {w(tonnage(todaySets))} {unit}
             </div>
-            <button className="btn" onClick={finish}>Завершить тренировку</button>
+            {workDay && <button className="btn" onClick={() => (click('tap'), nav.push({ s: 'day', id: workDay.id }))}>Продолжить</button>}
+            <button className={workDay ? 'link' : 'btn'} onClick={() => void finishWorkout()}>Завершить тренировку</button>
           </section>
         )}
         {last ? (

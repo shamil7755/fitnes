@@ -6,7 +6,7 @@ export type Route =
   | { s: 'home' }
   | { s: 'groups' }
   | { s: 'group'; id: string }
-  | { s: 'exercise'; id: number }
+  | { s: 'exercise'; id: number; /** Открыто из плана дня: какой день и какая строка в нём. */ dayId?: number; itemId?: number }
   | { s: 'exerciseEdit'; id?: number; group?: string }
   | { s: 'programs' }
   | { s: 'program'; id: number }
@@ -28,12 +28,14 @@ export type Route =
 export interface Nav {
   push: (r: Route) => void;
   back: () => void;
+  /** Открыть вместо этого экрана: «Назад» с нового ведёт туда же, куда вёл этот. */
+  replace: (r: Route) => void;
   canBack: boolean;
   /** Сколько раз нажали на вкладку уже открытого раздела: по этому нажатию раздел показывается с начала. */
   again: number;
 }
 
-export const NavContext = createContext<Nav>({ push: () => {}, back: () => {}, canBack: false, again: 0 });
+export const NavContext = createContext<Nav>({ push: () => {}, back: () => {}, replace: () => {}, canBack: false, again: 0 });
 export const useNav = () => useContext(NavContext);
 /** Нажали на вкладку уже открытого раздела — его первый экран начинается сначала: reset стирает запрос, выбранный месяц. */
 export function useAgain(reset: () => void) {
