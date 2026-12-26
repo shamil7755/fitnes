@@ -30,7 +30,7 @@ export const moves = {
     };
     const way = (v, high) => ({ p: V(-half, lerp(1.43, high, v), mid + lerp(lerp(0.037, 0.047, step(0, 0.16, v)), 0.006, step(0.3, 1, v))), axis: OVER, pole: V(-0.55, -1, 0.35).lerp(V(-1, 0, 0.6), step(0, 0.5, v)).lerp(V(-1, 0, 0.1), step(0.45, 1, v)), wrist: lerp(-14, -16, v) });
     return overhead(b, log, {
-      way, body, protraction: [4, 0], elevation: [-6, 8], begin: { wrist: V(0, -0.06, 0), twist: -90 },
+      way, body, protraction: [4, 10], elevation: [-6, 1], begin: { wrist: V(0, -0.06, 0), twist: -90 },
       rhythm: tempo(PRESS), track: (_, p) => ({ bar: [round(p.y), round(p.z)] }), gear: () => [{ kind: 'barbell', plates: [10] }],
       levels: { deltoid_anterior: 1, deltoid_lateral: 0.7, triceps: 0.6, trapezius_upper: 0.35, serratus_anterior: 0.35 },
       near: ({ frames, extra }) => { // гриф не задевает ни лицо, ни грудь
@@ -50,7 +50,7 @@ export const moves = {
       pole: V(-0.3, -1, 0.1).lerp(V(-1, 0, 0.15), step(0, 1, v)), wrist: lerp(-12, -10, v),
     });
     return overhead(b, log, {
-      way, body: () => {}, protraction: [2, 0], elevation: [-2, 8], begin: { wrist: V(0, -0.07, 0), twist: -60 }, grips: 'r', rhythm: tempo(PRESS),
+      way, body: () => {}, protraction: [2, 12], elevation: [-2, 2], begin: { wrist: V(0, -0.07, 0), twist: -60 }, grips: 'r', rhythm: tempo(PRESS),
       levels: { deltoid_anterior: 1, deltoid_lateral: 0.75, triceps: 0.6, trapezius_upper: 0.35, serratus_anterior: 0.35 },
       gear: (frames) => [...dumbbells(12)(b, frames), benchOf(b)],
     });
@@ -66,7 +66,7 @@ export const moves = {
       pole: V(-0.1, -1, 0.1).lerp(V(-0.5, -0.8, 0.1), step(0, 0.4, v)).lerp(V(-1, 0, 0.15), step(0.3, 1, v)), wrist: lerp(-2, -10, v),
     });
     return overhead(b, log, {
-      way, body: () => {}, protraction: [6, 0], elevation: [-2, 8], begin: { wrist: V(0, -0.07, 0), twist: 60 }, grips: 'r', rhythm: tempo([{ id: 'touch', dur: 0.4 }, { id: 'up', dur: 1.7 }, { id: 'top', dur: 0.4 }, { id: 'down', dur: 2.2 }]),
+      way, body: () => {}, protraction: [6, 12], elevation: [-2, 2], begin: { wrist: V(0, -0.07, 0), twist: 60 }, grips: 'r', rhythm: tempo([{ id: 'touch', dur: 0.4 }, { id: 'up', dur: 1.7 }, { id: 'top', dur: 0.4 }, { id: 'down', dur: 2.2 }]),
       levels: { deltoid_anterior: 1, deltoid_lateral: 0.75, triceps: 0.6, trapezius_upper: 0.35, serratus_anterior: 0.35 },
       gear: (frames) => [...dumbbells(12)(b, frames), benchOf(b)],
     });
