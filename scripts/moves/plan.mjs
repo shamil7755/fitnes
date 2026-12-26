@@ -3,7 +3,7 @@
 // --left — перечислить упражнения без анимации.
 import fs from 'node:fs';
 import path from 'node:path';
-import { createServer } from 'vite';
+import { reader } from './lib/vite.mjs';
 
 /** Ещё по 20 в каждый раздел, где популярные уже сделаны. Одно упражнение может стоять в двух разделах. */
 export const MORE = {
@@ -30,7 +30,7 @@ export const MORE = {
 
 if (process.argv[1] && path.resolve(process.argv[1]) === path.resolve(import.meta.filename)) {
   const args = process.argv.slice(2), only = args.filter((a) => !a.startsWith('--')), left = args.includes('--left');
-  const server = await createServer({ server: { middlewareMode: true, hmr: false, ws: false }, appType: 'custom', logLevel: 'error' });
+  const server = await reader();
   const [{ MOVES }, { SAME }, { POPULAR }, { GROUPS }, { EXTRA }] = await Promise.all(['body/moves/index', 'body/moves/same', 'data/popular', 'data/catalog', 'data/extra'].map((f) => server.ssrLoadModule(`/src/${f}.ts`)));
   await server.close();
   const names = new Map([...JSON.parse(fs.readFileSync('src/data/exercises.json', 'utf8')).map((r) => [String(r[0]), r[1]]), ...EXTRA.map((r, i) => [String(90000 + i), r[0]])]);

@@ -7,6 +7,13 @@ const views = (az: number, back = 135): MoveInfo['views'] => [
   { name: 'Сзади', view: { az: back, el: 16 } },
 ];
 
+/** Гудморнинги смотрят сзади: работают поясница и задняя сторона бёдер, а штанга лежит на спине. */
+const behind: MoveInfo['views'] = [
+  { name: 'Общий вид', view: { az: 140, el: 16 } },
+  { name: 'Сбоку', view: { az: 90, el: 5 } },
+  { name: 'Спереди', view: { az: 40, el: 13 } },
+];
+
 // Тяги и наклоны со штангой.
 export const hinge: Moves = {
   'Становая тяга': {
@@ -68,7 +75,7 @@ export const hinge: Moves = {
   798: {
     id: 'straight-leg-good-morning',
     alt: 'Человек наклонился почти до параллели с полом, штанга лежит на верху спины, ноги прямые',
-    views: views(40, 140),
+    views: behind,
     beats: LOWER,
     works: ['Поясница, бицепс бедра и ягодицы', 'Верх спины и пресс'],
     tips: [
@@ -82,7 +89,7 @@ export const hinge: Moves = {
   304: {
     id: 'good-morning',
     alt: 'Человек наклонился со штангой на задней части плеч, колени чуть согнуты, спина прямая',
-    views: views(40, 140),
+    views: behind,
     beats: LOWER,
     works: ['Поясница, бицепс бедра и ягодицы', 'Верх спины и пресс'],
     tips: [

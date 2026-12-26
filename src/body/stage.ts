@@ -220,15 +220,14 @@ export function createStage(el: HTMLElement, move: Move, { view, still = false, 
   let current = view, fly = 0;
   const look = (v: View, slow = true) => {
     current = v;
-    const to = fit(v);
-    controls.minDistance = to.d * 0.35;
-    controls.maxDistance = to.d * 1.25;
-    if (!slow) { camera.position.copy(to.position); controls.target.copy(to.target); controls.update(); draw(); return; }
+    cancelAnimationFrame(fly);
+    const to = fit(v), limit = (d = to.d) => { controls.minDistance = Math.min(d, to.d * 0.35); controls.maxDistance = Math.max(d, to.d * 1.25); };
+    if (!slow) { limit(); camera.position.copy(to.position); controls.target.copy(to.target); controls.update(); draw(); return; }
     const from = new THREE.Spherical().setFromVector3(camera.position.clone().sub(controls.target)), end = new THREE.Spherical().setFromVector3(to.position.clone().sub(to.target));
     while (end.theta - from.theta > Math.PI) end.theta -= 2 * Math.PI;
     while (from.theta - end.theta > Math.PI) end.theta += 2 * Math.PI;
     const t0 = performance.now(), at = controls.target.clone(), s = new THREE.Spherical(), v3 = new THREE.Vector3();
-    cancelAnimationFrame(fly);
+    limit(from.radius); // в полёте к крупному плану и обратно пределы приближения не должны дёргать камеру
     const step = () => {
       const k = Math.min(1, (performance.now() - t0) / 600), u = smooth(k);
       s.set(from.radius + (end.radius - from.radius) * u, from.phi + (end.phi - from.phi) * u, from.theta + (end.theta - from.theta) * u);
@@ -236,7 +235,7 @@ export function createStage(el: HTMLElement, move: Move, { view, still = false, 
       camera.position.copy(controls.target).add(v3.setFromSpherical(s));
       controls.update();
       draw();
-      if (k < 1) fly = requestAnimationFrame(step);
+      if (k < 1) fly = requestAnimationFrame(step); else limit();
     };
     step();
   };
