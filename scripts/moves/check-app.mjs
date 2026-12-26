@@ -32,7 +32,10 @@ await p.locator('nav.tabbar >> text=Упражнения').click();
 await p.locator(`button.item >> text=${group}`).first().click();
 // в строке списка под названием ещё снаряд, поэтому сравниваем только само название
 const row = p.locator(`xpath=//button[contains(@class,"item")][span[contains(@class,"grow")]/text()="${name}"]`).first();
-await row.locator('.ex-pic img').waitFor({ timeout: 20000 }).catch(() => {}); // каталог может раскладываться несколько секунд
+await p.locator('button.item .ex-pic').first().waitFor({ timeout: 20000 }).catch(() => {}); // каталог может раскладываться несколько секунд
+// сразу видны только первые 60 упражнений раздела, остальные — через поиск
+await row.waitFor({ timeout: 3000 }).catch(() => p.locator('input[type=search]').first().fill(name));
+await row.locator('.ex-pic img').waitFor({ timeout: 20000 }).catch(() => {});
 await p.waitForTimeout(900);
 await shot('1-list');
 ok('картинки в списке загрузились', await p.evaluate(() => { const all = [...document.querySelectorAll('.ex-pic img')]; return all.length > 0 && all.every((i) => i.complete && i.naturalWidth === 600); }));
