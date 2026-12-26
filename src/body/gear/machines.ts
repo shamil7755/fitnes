@@ -214,12 +214,13 @@ export function crossover(k: Kit, g: Crossover) {
   for (const s of SIDES) { bar(group, mat('rubber'), [s * 0.3, yt - 0.02, z0 + 0.17], [s * 0.48, yt - 0.02, z0 + 0.17], 0.0185, 28); beam(group, mat('frame'), [s * 0.14, yt + 0.02, z0 + 0.03], [s * 0.14, yt - 0.012, z0 + 0.165], 0.03, 0.012, 0.004); }
 
   const x = V(0, 0, 0), y = V(0, 0, 0), z = V(0, 0, 0), p = V(0, 0, 0), end = V(0, 0, 0), from = V(0, 0, 0), h = V(0, 0, 0), d = V(0, 0, 0), m = new THREE.Matrix4();
-  k.poses.push(({ grip }) => {
+  k.poses.push(({ grip, gripL }) => {
     if (!grip) return;
     for (const o of sides) {
       // рукоять стоит поперёк троса, скоба смотрит на ролик
-      p.set(-o.s * grip.p.x, grip.p.y, grip.p.z); // слева — отражение
-      x.set(1, 0, 0).applyQuaternion(grip.q);
+      const own = o.s > 0 ? gripL ?? grip : grip; // слева — отражение своей записи, а без неё — правой
+      p.set(-o.s * own.p.x, own.p.y, own.p.z);
+      x.set(1, 0, 0).applyQuaternion(own.q);
       if (o.s > 0) x.x = -x.x;
       from.set(o.s * px, py, z0);
       y.copy(from).sub(p);

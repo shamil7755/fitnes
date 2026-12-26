@@ -67,7 +67,7 @@ for (const name of names) {
     ...(travels ? { path: frames.map((f) => f.shift.toArray().map((v) => round(v, 1e4))) } : {}),
     ...(bar ? { bar } : {}), phases: res.tempo.phases, ...rest,
   };
-  const file = path.join(ROOT, 'src/body/moves', `${name}.json`);
+  const file = path.join(ROOT, opt.out ?? 'src/body/moves', `${name}.json`);
   fs.mkdirSync(path.dirname(file), { recursive: true });
   fs.writeFileSync(file, JSON.stringify(out));
   console.log(`${name}: суставов в движении ${moving.length}, неподвижных ${Object.keys(still).length}, файл ${(fs.statSync(file).size / 1024).toFixed(1)} КБ, ${Date.now() - t0} мс`);

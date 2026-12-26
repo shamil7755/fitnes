@@ -4,6 +4,7 @@ import { db, KEGEL_CATALOG_ID, type Exercise, type WorkSet } from '../data/db';
 import { GROUPS, groupById, iconGroup, musclesOf } from '../data/catalog';
 import { GroupPicture, MusclePair } from '../body/MusclePicture';
 import { moveOf, movePicture } from '../body/moves';
+import { stillOf, stillPicture } from '../body/stills';
 import { MoveView } from '../body/MoveView';
 import { Bar, Icon, useNav } from '../nav';
 import { Stopwatch } from '../components/Stopwatch';
@@ -117,18 +118,23 @@ export function Groups() {
 
 const PAGE = 60;
 
+/** Готовая картинка упражнения: у анимации — её первый кадр, у остальных — рисунок без движения. */
+const pictureOf = (ex: Exercise, theme: string) => {
+  const move = moveOf(ex), still = stillOf(ex);
+  return move ? movePicture(move, theme) : still && stillPicture(still, theme);
+};
 /** Картинка упражнения в списке; пока её нет — картинка главной группы мышц. */
 function ExercisePicture({ ex }: { ex: Exercise }) {
-  const { theme } = useSettings(), move = moveOf(ex);
+  const { theme } = useSettings(), src = pictureOf(ex, theme);
   const [broken, setBroken] = useState(false);
   return (
     <span className="ex-pic">
-      {move && !broken ? <img src={movePicture(move, theme)} alt="" onError={() => setBroken(true)} /> : <GroupPicture id={iconGroup(ex.groups)} />}
+      {src && !broken ? <img src={src} alt="" onError={() => setBroken(true)} /> : <GroupPicture id={iconGroup(ex.groups)} />}
     </span>
   );
 }
 /** Если в списке есть картинка, место под неё одинаковое у всех строк — названия стоят ровно. */
-const listClass = (list: Exercise[]) => 'card flush list' + (list.some((e) => moveOf(e)) ? ' pics' : '');
+const listClass = (list: Exercise[]) => 'card flush list' + (list.some((e) => moveOf(e) || stillOf(e)) ? ' pics' : '');
 
 export function GroupList({ id }: { id: string }) {
   const nav = useNav();
@@ -140,8 +146,8 @@ export function GroupList({ id }: { id: string }) {
   }, [id]);
   const words = q.toLowerCase().split(/\s+/).filter(Boolean);
   const matches = (all ?? []).filter((e) => words.every((w) => `${e.name} ${e.equipment}`.toLowerCase().includes(w)));
-  // свои и стартовые → классика из free-exercise-db (номера < 880) → вариации из wger
-  const rank = (e: Exercise) => (e.catalogId === undefined ? 0 : e.catalogId < 880 ? 1 : 2) + (id !== 'all' && e.groups[0] !== id ? 10 : 0);
+  // с картинкой → свои и стартовые → классика из free-exercise-db (номера < 880) → вариации из wger
+  const rank = (e: Exercise) => (e.catalogId === undefined ? 0 : e.catalogId < 880 ? 1 : 2) + (id !== 'all' && e.groups[0] !== id ? 10 : 0) - (moveOf(e) || stillOf(e) ? 5 : 0);
   // популярные — над чертой, в порядке списка POPULAR
   const pop = POPULAR[id] ?? [];
   const popIdx = (e: Exercise) => pop.indexOf(e.catalogId ?? e.name);
@@ -461,29 +467,32 @@ export function ExerciseEdit({ group }: { group?: string }) {
  * first — окно открылось само (первые упражнения нового человека): побудет и улетит в «?».
  */
 function HowPopup({ ex, record, first = false, onClose }: { ex: Exercise; record?: string; first?: boolean; onClose: () => void }) {
-  const move = moveOf(ex);
+  const { theme } = useSettings();
+  const move = moveOf(ex), still = move ? undefined : stillOf(ex), stays = !!(move || still);
   const look = useLook(first, move?.id, onClose);
   // Ссылка, чтобы перерисовка экрана не перезапускала 20 секунд.
   const close = useRef(look.leave);
   close.current = look.leave;
   useEffect(() => {
-    const t = move ? 0 : window.setTimeout(() => close.current(), 20000);
+    const t = stays ? 0 : window.setTimeout(() => close.current(), 20000);
     const esc = (e: KeyboardEvent) => e.key === 'Escape' && close.current();
     window.addEventListener('keydown', esc);
     return () => (clearTimeout(t), window.removeEventListener('keydown', esc));
-  }, [move]);
+  }, [stays]);
   const muscles = ex.groups.map((g) => groupById(g)?.name).filter(Boolean).join(', ');
   return (
     <div className="popup-back" onClick={look.leave}>
-      <div className={'popup' + (move ? ' popup-move' : '')} role="dialog" aria-modal="true" aria-label={`Техника: ${ex.name}`} onClick={move && ((e) => e.stopPropagation())}
+      <div className={'popup' + (stays ? ' popup-move' : '')} role="dialog" aria-modal="true" aria-label={`Техника: ${ex.name}`} onClick={stays ? (e) => e.stopPropagation() : undefined}
         ref={look.box} onPointerDownCapture={look.touch} onWheelCapture={look.touch}>
-        {!move && <div className="popup-timer" aria-hidden="true" />}
+        {!stays && <div className="popup-timer" aria-hidden="true" />}
         {look.counting && <div className="popup-timer" ref={look.line} style={{ animation: 'none' }} aria-hidden="true" />}
         <PopupClose onClose={look.leave} />
         <div style={{ fontWeight: 700, fontSize: 17, lineHeight: 1.25, paddingRight: 30 }}>{ex.name}</div>
         {first && <div className="look-note">{look.auto ? 'Окно само свернётся в кнопку «?» — анимация всегда будет там.' : 'Эта анимация всегда открывается кнопкой «?» вверху карточки.'}</div>}
         {move ? (
           <MoveView info={move} onPlay={look.play} onFail={look.fail} />
+        ) : still ? (
+          <div className="move-stage still"><img src={stillPicture(still, theme)} alt={still.alt} /></div>
         ) : (
           <div className="how-figure">
             <MusclePair muscles={musclesOf(ex.groups)} size={150} />
@@ -495,7 +504,7 @@ function HowPopup({ ex, record, first = false, onClose }: { ex: Exercise; record
           : <div className="muted" style={{ fontSize: 14, lineHeight: 1.5 }}>{ex.howTo || 'Описание техники пока не добавлено.'}</div>}
         {ex.equipment && <div className="faint" style={{ fontSize: 13 }}>Снаряд: {ex.equipment}</div>}
         {record && <div className="faint" style={{ fontSize: 13 }}>Рекорд: {record}</div>}
-        {!move && <div className="faint" style={{ fontSize: 12 }}>Закроется само через 20 секунд. Нажмите в любом месте или на крестик, чтобы закрыть сейчас.</div>}
+        {!stays && <div className="faint" style={{ fontSize: 12 }}>Закроется само через 20 секунд. Нажмите в любом месте или на крестик, чтобы закрыть сейчас.</div>}
       </div>
     </div>
   );

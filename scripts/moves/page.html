@@ -21,7 +21,7 @@
   if (q.get('theme')) document.documentElement.dataset.theme = q.get('theme');
   if (q.get('card') !== '0') box.className = 'card';
   await Promise.all(['700 40px Unbounded', '700 20px Manrope'].map((f) => document.fonts.load(f, '20 КГ')));
-  const move = (await import(`/src/body/moves/${q.get('id')}.json`)).default;
+  const move = (await import(/* @vite-ignore */ `/${q.get('dir') ?? 'src/body/moves'}/${q.get('id')}.json`)).default;
   const stage = createStage(box, move, { view: { az: 30, el: 25 }, still: true, pixelRatio: devicePixelRatio, margin: Number(q.get('margin') ?? 0.04) });
   window.move = move;
   window.shot = (az, el, t, at, dist) => { stage.look({ az, el, at, dist }, false); stage.seek(t); };

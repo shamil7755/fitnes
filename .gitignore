@@ -5,3 +5,4 @@ dist/
 .shots/
 Thumbs.db
 *.tsbuildinfo
+.stills/
