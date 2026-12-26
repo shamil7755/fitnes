@@ -3,11 +3,7 @@ import { V } from './lib/kit.mjs';
 import { Body } from './lib/body.mjs';
 import { flow } from './lib/flow-keys.mjs';
 import { MAT, longHand, openHand, yogaMat } from './lib/asana-pose.mjs';
-<<<<<<< HEAD
-import { halfMoon, lowLunge, palm, sideAngle, warriorThree } from './lib/yoga2-hold.mjs';
-=======
 import { forwardBend, halfMoon, lowLunge, palm, sideAngle, warriorThree } from './lib/yoga2-hold.mjs';
->>>>>>> worktree-agent-a7ce5bcf267f519bd
 
 const F = MAT.thick;
 /** Поза держится, потом из неё спокойно выходят и входят снова. */
@@ -46,22 +42,7 @@ export const moves = {
     });
   },
 
-<<<<<<< HEAD
-  // Живот к бёдрам, голова свободно висит, ладони у стоп. Выход — подъём в стойку, кисти поднимаются вдоль ног
-  'standing-forward-bend': (fig, log) => {
-    const over = V(-0.22, 1.0, 0.35);
-    return flow(new Body(fig), log, {
-      palm: openHand(fig, { spread: 0 }, log), floor: F, feet: { on: { x: 0.085, z: 0, yaw: 4 } }, hands: { mat: { x: 0.2, z: 0.09, yaw: 4, pole: V(-0.6, 0, -0.8) } },
-      keys: [
-        { ...IN, dur: 2.8, place: { knee: 11, com: 0.03, pitch: 110 }, spine: [11, 12, 12, 10, 8], neck: [4, 3, 3], girdle: [4, 0], feet: ['on', 0], hands: 'mat', reach: { line: true, turn: [0.45, 0.97], over } },
-        { ...OUT, dur: 2.8, ...TALL, hands: SIDE, reach: { line: true, turn: [0.03, 0.55], over } },
-      ],
-      levels: { hamstring: 1, lower_back: 0.6, calves: 0.5, gluteal: 0.4 }, gear: () => [yogaMat(0.1)],
-    });
-  },
-=======
   'standing-forward-bend': forwardBend,
->>>>>>> worktree-agent-a7ce5bcf267f519bd
 
   // Глубокий присед: пятки на полу, локти изнутри раздвигают колени, ладони вместе. Выход — подъём, ладони у груди
   'garland-pose': (fig, log) => {
