@@ -1,8 +1,8 @@
 import { useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { db, type Day, type DayItem, type Program } from '../data/db';
-import { iconMuscles } from '../data/catalog';
-import { BodyMap } from '../body/BodyMap';
+import { iconGroup } from '../data/catalog';
+import { GroupPicture } from '../body/MusclePicture';
 import { Bar, Icon, useNav } from '../nav';
 
 function AddRow({ placeholder, onAdd }: { placeholder: string; onAdd: (v: string) => void }) {
@@ -160,7 +160,7 @@ export function DayPlan({ id }: { id: number }) {
                   </>
                 ) : (
                   <button className="item" style={{ borderTop: 0 }} onClick={() => ex && nav.push({ s: 'exercise', id: ex.id })}>
-                    <BodyMap muscles={iconMuscles(ex?.groups ?? [])} size={48} side="auto" />
+                    <GroupPicture id={iconGroup(ex?.groups ?? [])} />
                     <span className="grow">
                       {ex?.name ?? 'Упражнение удалено'}
                       <div className="sub">{it.plan}</div>
@@ -200,7 +200,7 @@ export function PickExercise({ dayId }: { dayId: number }) {
         <div className="card flush list">
           {shown.map((e) => (
             <button className="item" key={e.id} onClick={() => pick(e.id)}>
-              <BodyMap muscles={iconMuscles(e.groups)} size={48} side="auto" />
+              <GroupPicture id={iconGroup(e.groups)} />
               <span className="grow">{e.name}</span>
               <Icon name="plus" size={20} />
             </button>

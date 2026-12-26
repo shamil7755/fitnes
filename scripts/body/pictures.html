@@ -1,0 +1,141 @@
+<!doctype html>
+<html lang="ru">
+<meta charset="utf-8">
+<title>Картинки групп мышц</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="/src/styles.css">
+<script type="module">
+  // Страница для scripts/body/group-pictures.mjs: фигура с главной — тот же файл, свет, материал и линии, — снятая с нужной стороны.
+  // Рисует вчетверо крупнее и уменьшает: края и тонкие линии остаются чистыми. Отдаёт точки RGBA строкой base64.
+  import * as THREE from 'three';
+  import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+  import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
+  import { cssColor, levelOf, lightFigure, makePalette, paintFigure, sculptMaterial } from '/src/body/sculpt.ts';
+
+  const OVER = 4, rad = THREE.MathUtils.degToRad;
+  const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true });
+  renderer.setPixelRatio(1);
+  renderer.setClearColor(0x000000, 0);
+  const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(28, 1, 0.05, 20);
+  lightFigure(renderer, scene, camera);
+
+  const palette = makePalette(), rim = { value: new THREE.Color() };
+  const line = { lineColor: { value: new THREE.Color() }, lineWidth: { value: 1.1 * OVER }, lineMix: { value: 1 } };
+  const skin = sculptMaterial(palette.texture, line, rim);
+  // Трафарет: видна только выделенная часть, остальное тело её заслоняет, но не рисуется.
+  const stencil = new THREE.DataTexture(new Uint8Array(palette.cells * 4), palette.cells, 1);
+  const cut = new THREE.ShaderMaterial({
+    side: THREE.DoubleSide, blending: THREE.NoBlending, uniforms: { map: { value: stencil } },
+    vertexShader: 'varying float u; void main() { u = uv.x; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+    fragmentShader: 'uniform sampler2D map; varying float u; void main() { gl_FragColor = vec4(texture2D(map, vec2(u, 0.5)).r); }',
+  });
+  let body;
+  const loader = new GLTFLoader();
+  loader.setMeshoptDecoder(MeshoptDecoder);
+  loader.load('/models/body.glb', (g) => { body = g.scene; scene.add(body); window.ready = true; }, undefined, (e) => { window.failed = String(e); });
+  const dress = (mat) => body.traverse((o) => { if (o.isMesh) o.material = mat; });
+
+  /** Снимок w × h точек: середина кадра — вправо от оси тела и по высоте, size — высота кадра в метрах, dist — откуда смотрим. */
+  function shoot({ az, el = 0, at: [side, y], size }, w, h, dist) {
+    const a = rad(az), e = rad(el), target = new THREE.Vector3(Math.cos(a) * side, y, 0.07 + Math.sin(a) * side);
+    camera.position.set(-Math.sin(a) * Math.cos(e), Math.sin(e), Math.cos(a) * Math.cos(e)).multiplyScalar(dist).add(target);
+    camera.fov = 2 * THREE.MathUtils.radToDeg(Math.atan(size / 2 / dist));
+    camera.aspect = w / h;
+    camera.updateProjectionMatrix();
+    camera.lookAt(target);
+    renderer.setSize(w * OVER, h * OVER, false);
+    renderer.render(scene, camera);
+    let from = renderer.domElement;
+    for (let k = OVER / 2; k >= 1; k /= 2) { // каждый раз ровно вдвое: четыре точки — в одну
+      const to = new OffscreenCanvas(w * k, h * k);
+      to.getContext('2d').drawImage(from, 0, 0, w * k, h * k);
+      from = to;
+    }
+    return from;
+  }
+  const dots = (c) => c.getContext('2d').getImageData(0, 0, c.width, c.height);
+  const ease = (x) => { const t = Math.min(1, Math.max(0, x)); return t * t * (3 - 2 * t); };
+
+  /** Край, по которому тело обрезано рамкой, не рубится, а растворяется. */
+  function soften({ data, width: w, height: h }, share = 0.1) {
+    const solid = (x, y) => data[(y * w + x) * 4 + 3] > 40, n = share * h;
+    const crossed = (len, at) => { let k = 0; for (let i = 0; i < len; i++) if (solid(...at(i))) k++; return k > len * 0.02; };
+    const [l, r, t, b] = [crossed(h, (i) => [0, i]), crossed(h, (i) => [w - 1, i]), crossed(w, (i) => [i, 0]), crossed(w, (i) => [i, h - 1])];
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++)
+      data[(y * w + x) * 4 + 3] *= (l ? ease((x + 0.5) / n) : 1) * (r ? ease((w - x - 0.5) / n) : 1) * (t ? ease((y + 0.5) / n) : 1) * (b ? ease((h - y - 0.5) / n) : 1);
+  }
+
+  /** Прозрачные точки у края получают цвет соседей: иначе при сжатии вокруг фигуры появляется тёмная кайма. */
+  function bleed({ data, width: w, height: h }, steps = 4) {
+    let known = Uint8Array.from({ length: w * h }, (_, i) => (data[i * 4 + 3] ? 1 : 0));
+    for (let s = 0; s < steps; s++) {
+      const next = known.slice();
+      for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+        const i = y * w + x, sum = [0, 0, 0];
+        let n = 0;
+        if (known[i]) continue;
+        for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+          const X = x + dx, Y = y + dy, j = Y * w + X;
+          if (X < 0 || Y < 0 || X >= w || Y >= h || !known[j]) continue;
+          n++;
+          for (let k = 0; k < 3; k++) sum[k] += data[j * 4 + k];
+        }
+        if (!n) continue;
+        for (let k = 0; k < 3; k++) data[i * 4 + k] = sum[k] / n;
+        next[i] = 1;
+      }
+      known = next;
+    }
+  }
+  function pack(img) {
+    bleed(img);
+    let s = '';
+    for (let i = 0; i < img.data.length; i += 0x8000) s += String.fromCharCode(...img.data.subarray(i, i + 0x8000));
+    return btoa(s);
+  }
+  const paint = (theme, muscles) => {
+    document.documentElement.dataset.theme = theme;
+    paintFigure({ palette, line, rim, icon: true }, Object.fromEntries(muscles.map((m) => [m, 1])));
+    dress(skin);
+  };
+
+  /** Картинка группы: квадрат px × px. Крупный план снят ближе — рельеф заметнее, как на главной при приближении. */
+  window.group = (theme, shot, px) => {
+    paint(theme, shot.muscles);
+    const c = shoot(shot, px, px, shot.size > 1 ? 4 : 2.2);
+    if (shot.inside !== undefined) { // мышцы не видно снаружи — светится то место, где она внутри
+      const x = c.getContext('2d'), m = px / shot.size, X = px / 2 - shot.at[0] * m, Y = px / 2 + (shot.at[1] - shot.inside) * m;
+      const g = x.createRadialGradient(0, 0, 0, 0, 0, 0.085 * m), [r, gr, b] = cssColor('--accent');
+      for (const [k, o] of [[0, 1], [0.35, 0.85], [0.7, 0.35], [1, 0]]) g.addColorStop(k, `rgba(${r},${gr},${b},${o})`);
+      x.globalCompositeOperation = 'source-atop';
+      x.translate(X, Y);
+      x.scale(1.25, 0.8);
+      x.fillStyle = g;
+      x.fillRect(-px, -px, 2 * px, 2 * px);
+      x.resetTransform();
+    }
+    const img = dots(c);
+    soften(img);
+    return pack(img);
+  };
+
+  /** Фигура спереди и сзади, w × h. Без части — вся неподсвеченная, с частью — только она, на прозрачном: такие картинки кладутся стопкой. */
+  window.pair = (theme, part, w, h) => {
+    const both = () => {
+      const c = new OffscreenCanvas(w, h), x = c.getContext('2d');
+      for (const [i, az] of [0, 180].entries()) x.drawImage(shoot({ az, at: [0, 0.775], size: 1.8 }, w / 2, h, 4), (i * w) / 2, 0);
+      return dots(c);
+    };
+    paint(theme, part ? [part] : []);
+    const img = both();
+    if (part) {
+      for (let c = 0; c < palette.cells; c++) stencil.image.data[c * 4] = levelOf({ [part]: 1 }, c) ? 255 : 0;
+      stencil.needsUpdate = true;
+      dress(cut);
+      const mask = both().data;
+      for (let i = 3; i < img.data.length; i += 4) img.data[i] = mask[i];
+    }
+    return pack(img);
+  };
+</script>
+</html>

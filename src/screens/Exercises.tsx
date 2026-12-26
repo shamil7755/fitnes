@@ -1,8 +1,8 @@
 import { Fragment, useCallback, useEffect, useRef, useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { db, KEGEL_CATALOG_ID, type Exercise, type WorkSet } from '../data/db';
-import { GROUPS, groupById, iconMuscles, musclesOf } from '../data/catalog';
-import { BodyMap } from '../body/BodyMap';
+import { GROUPS, groupById, iconGroup, musclesOf } from '../data/catalog';
+import { GroupPicture, MusclePair } from '../body/MusclePicture';
 import { moveOf, movePicture } from '../body/moves';
 import { MoveView } from '../body/MoveView';
 import { Bar, Icon, useNav } from '../nav';
@@ -92,14 +92,14 @@ export function Groups() {
       <div className="body">
         <div className="card flush list">
           <button className="item" onClick={() => nav.push({ s: 'group', id: 'all' })}>
-            <BodyMap muscles={[]} size={48} side="front" />
+            <GroupPicture id="all" category />
             <span className="grow">Все упражнения</span>
             <span className="faint">{counts?.total || ''}</span>
             <span className="chev"><Icon name="chev" size={18} /></span>
           </button>
           {GROUPS.map((g) => (
             <button className="item" key={g.id} onClick={() => nav.push({ s: 'group', id: g.id })}>
-              <BodyMap muscles={g.muscles} size={48} side="auto" />
+              <GroupPicture id={g.id} category />
               <span className="grow">{g.name}</span>
               <span className="faint">{counts?.by.get(g.id) || ''}</span>
               <span className="chev"><Icon name="chev" size={18} /></span>
@@ -113,13 +113,13 @@ export function Groups() {
 
 const PAGE = 60;
 
-/** Картинка упражнения в списке; пока её нет — фигура с работающими мышцами. */
+/** Картинка упражнения в списке; пока её нет — картинка главной группы мышц. */
 function ExercisePicture({ ex }: { ex: Exercise }) {
   const { theme } = useSettings(), move = moveOf(ex);
   const [broken, setBroken] = useState(false);
   return (
     <span className="ex-pic">
-      {move && !broken ? <img src={movePicture(move, theme)} alt="" onError={() => setBroken(true)} /> : <BodyMap muscles={iconMuscles(ex.groups)} size={48} side="auto" />}
+      {move && !broken ? <img src={movePicture(move, theme)} alt="" onError={() => setBroken(true)} /> : <GroupPicture id={iconGroup(ex.groups)} />}
     </span>
   );
 }
@@ -442,7 +442,7 @@ export function ExerciseEdit({ group }: { group?: string }) {
             ))}
           </div>
         </div>
-        <BodyMap muscles={musclesOf(groups)} size={180} />
+        <MusclePair muscles={musclesOf(groups)} size={180} />
         <button className="btn" onClick={save} disabled={!name.trim() || groups.length === 0}>Сохранить упражнение</button>
       </div>
     </div>
@@ -475,7 +475,7 @@ function HowPopup({ ex, record, onClose }: { ex: Exercise; record?: string; onCl
           <MoveView info={move} />
         ) : (
           <div className="how-figure">
-            <BodyMap muscles={musclesOf(ex.groups)} size={150} />
+            <MusclePair muscles={musclesOf(ex.groups)} size={150} />
           </div>
         )}
         {muscles && !move && <div className="muted" style={{ fontSize: 14 }}>Работают: {muscles}</div>}

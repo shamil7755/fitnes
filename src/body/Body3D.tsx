@@ -5,7 +5,7 @@ import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.j
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { MeshBVH, acceleratedRaycast } from 'three-mesh-bvh';
 import { CELL_MUSCLE, MUSCLES_3D } from './muscles3d';
-import { makePalette, paintFigure, sculptMaterial, type LineUniforms } from './sculpt';
+import { lightFigure, makePalette, paintFigure, sculptMaterial, type LineUniforms } from './sculpt';
 import { click } from '../sound';
 
 // Модель: human-muscle-rig © Robin Neubauer, CC BY 4.0, по BodyParts3D © DBCLS, CC BY 4.0.
@@ -40,21 +40,12 @@ export default function Body3D({ levels, info, size = 360, onPick }: {
     renderer.setSize(w, h);
     renderer.setClearColor(0x000000, 0);
     renderer.outputColorSpace = THREE.SRGBColorSpace;
-    renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = 1.15;
     el.appendChild(renderer.domElement);
 
     const scene = new THREE.Scene();
     const camera = new THREE.PerspectiveCamera(28, w / h, 0.05, 20);
     camera.position.set(0, 0.84, 4);
-    scene.add(camera);
-    scene.add(new THREE.HemisphereLight(0xdfe8ff, 0x20242c, 1.3));
-    // Свет едет вместе с камерой — с любой стороны одинаково светло.
-    for (const [c, i, p] of [[0xffffff, 2.2, [1.4, 1.8, 1]], [0x9fc4ff, 1.6, [-1.6, 1.2, -2.5]], [0xffffff, 0.6, [-1.5, -0.4, 1]]] as const) {
-      const l = new THREE.DirectionalLight(c, i);
-      l.position.set(p[0], p[1], p[2]);
-      camera.add(l);
-    }
+    lightFigure(renderer, scene, camera);
 
     const controls = new OrbitControls(camera, renderer.domElement);
     controls.target.set(0, 0.8, 0.08);

@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { CELL_MUSCLE, CELL_OTHER, MUSCLES_3D, PALETTE } from './muscles3d';
 
 // Общая отрисовка фигуры: материал с линиями мышц и палитра «клетка на мышцу».
-// Ею пользуются фигура на главной (Body3D) и показ упражнений (stage).
+// Ею пользуются фигура на главной (Body3D), картинки групп мышц (scripts/body/group-pictures.mjs) и показ упражнений (stage).
 
 /** Толще этого (в долях от 12 мм) линия не становится, как бы далеко ни была фигура: иначе мелкие мышцы зальёт. */
 const LINE_MAX = 0.19;
@@ -17,6 +17,8 @@ export function cssColor(name: string): RGB {
 export const mix = (a: RGB, b: RGB, t: number): RGB => [0, 1, 2].map((i) => Math.round(a[i] + (b[i] - a[i]) * t)) as RGB;
 /** Яркость цвета, 0…1. */
 export const lum = ([r, g, b]: RGB) => (0.299 * r + 0.587 * g + 0.114 * b) / 255;
+/** Тот же цвет, но в k раз насыщеннее. */
+const vivid = (c: RGB, k: number) => c.map((v) => Math.min(255, Math.max(0, lum(c) * 255 * (1 - k) + v * k))) as RGB;
 export const toColor = ([r, g, b]: RGB) => new THREE.Color().setRGB(r / 255, g / 255, b / 255, THREE.SRGBColorSpace);
 
 export interface LineUniforms { lineColor: { value: THREE.Color }; lineWidth: { value: number }; lineMix: { value: number } }
@@ -85,6 +87,18 @@ export function makePalette() {
   return { texture, cells, fill };
 }
 
+/** Свет и тон фигуры на главной. Свет едет вместе с камерой — с любой стороны одинаково светло. */
+export function lightFigure(renderer: THREE.WebGLRenderer, scene: THREE.Scene, camera: THREE.Camera) {
+  renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  renderer.toneMappingExposure = 1.15;
+  scene.add(camera, new THREE.HemisphereLight(0xdfe8ff, 0x20242c, 1.3));
+  for (const [c, i, p] of [[0xffffff, 2.2, [1.4, 1.8, 1]], [0x9fc4ff, 1.6, [-1.6, 1.2, -2.5]], [0xffffff, 0.6, [-1.5, -0.4, 1]]] as const) {
+    const l = new THREE.DirectionalLight(c, i);
+    l.position.set(p[0], p[1], p[2]);
+    camera.add(l);
+  }
+}
+
 export interface FigureLook {
   palette: ReturnType<typeof makePalette>; line: LineUniforms; rim: { value: THREE.Color };
   /**
@@ -92,6 +106,8 @@ export interface FigureLook {
    * цвет в кадре должен сразу показывать, что работает. На главной фигура остаётся спокойной.
    */
   inAction?: boolean;
+  /** Картинка группы мышц: фигура как на главной, а выделенное — чистым цветом темы, чтобы бросалось в глаза и в мелком значке. */
+  icon?: boolean;
 }
 
 /**
@@ -99,13 +115,14 @@ export interface FigureLook {
  * levels — нагрузка 0…1 по мышцам или частям фигуры, см. levelOf.
  * Мышцы — светлый стальной оттенок темы, сухожилия и голова темнее; у соседних мышц чуть разный тон.
  */
-export function paintFigure({ palette, line, rim, inAction = false }: FigureLook, levels: Record<string, number> = {}, picked: string | null = null) {
+export function paintFigure({ palette, line, rim, inAction = false, icon = false }: FigureLook, levels: Record<string, number> = {}, picked: string | null = null) {
   const bg = cssColor('--bg'), dim = cssColor('--dim'), head = cssColor('--head'), on = cssColor('--accent'), sel = cssColor('--pick');
-  const light = lum(bg) > 0.5;
+  const light = lum(bg) > 0.5, clear = inAction || icon;
   let base = mix(mix(dim, head, 0.7), [196, 204, 218], 0.3);
-  if (inAction && light) base = mix(base, [92, 112, 142], 0.3); // на белой карточке бледная фигура теряется
-  const skin = mix(mix(dim, head, 0.35), base, inAction ? 0.72 : 0);
-  const hot = inAction ? (light ? mix(on, [0, 40, 90], 0.08) : on) : mix(on, [0, 30, 70], 0.42);
+  if (clear && light) base = mix(base, [92, 112, 142], 0.3); // на белой карточке бледная фигура теряется
+  else if (icon) base = mix(base, [0, 0, 0], 0.08); // а на тёмной тело чуть темнее, выделенное насыщеннее: в фиолетовой теме они сливались
+  const skin = mix(mix(dim, head, 0.35), base, inAction || (icon && light) ? 0.72 : 0);
+  const hot = icon ? mix(vivid(on, light ? 1 : 1.35), [0, 0, 0], light ? 0.22 : 0.08) : inAction ? (light ? mix(on, [0, 40, 90], 0.08) : on) : mix(on, [0, 30, 70], 0.42);
   line.lineColor.value.copy(toColor(mix(bg, [0, 0, 0], 0.4)));
   line.lineMix.value = 0.85;
   rim.value.copy(toColor(mix(on, [255, 255, 255], 0.3))).multiplyScalar(0.55);
@@ -116,7 +133,7 @@ export function paintFigure({ palette, line, rim, inAction = false }: FigureLook
     const level = levelOf(levels, c);
     const tone = mix(base, [0, 0, 0], ((c * 37) % 7) * 0.012);
     if (m === picked) palette.fill(c, sel, 0.25);
-    else if (level !== undefined) palette.fill(c, mix(mix(tone, [0, 0, 0], 0.15), hot, inAction ? 0.3 + 0.62 * level : 0.55 + 0.45 * level), inAction ? 0.03 + 0.09 * level : 0.06 + 0.2 * level);
+    else if (level !== undefined) palette.fill(c, mix(mix(tone, [0, 0, 0], 0.15), hot, clear ? 0.3 + 0.62 * level : 0.55 + 0.45 * level), icon ? 0.2 * level : inAction ? 0.03 + 0.09 * level : 0.06 + 0.2 * level);
     else palette.fill(c, tone);
   }
   palette.texture.needsUpdate = true;

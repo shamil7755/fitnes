@@ -317,6 +317,12 @@ button { cursor: pointer; }
 .pics .ex-pic { width: 96px; }
 .pics .item { padding: 4px 16px 4px 8px; }
 .ex-pic img { display: block; width: 96px; height: 96px; }
+/* Фигура с группой мышц: 56 точек на месте прежнего значка в 48, строка и текст не сдвигаются; рядом с картинками упражнений — как они */
+.group-pic, .ex-pic .group-pic { flex: none; display: block; width: 56px; height: 56px; margin: -4px; }
+.pics .ex-pic .group-pic { width: 96px; height: 96px; margin: 0; }
+/* Фигура спереди и сзади: картинки частей тела лежат стопкой */
+.muscle-pair { position: relative; margin: 0 auto; }
+.muscle-pair img { position: absolute; inset: 0; width: 100%; height: 100%; }
 
 /* Показ упражнения в 3D: во всю ширину окна с техникой */
 .popup-move { max-height: 88vh; max-height: 88dvh; }

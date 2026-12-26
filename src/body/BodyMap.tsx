@@ -62,9 +62,9 @@ function Figure({ polys, parts, hot, w, h, viewBox, label, stroke = 3, levels, p
 const area = (polys: Poly[], hot: Set<string>) => polys.reduce((a, [m, , b]) => a + (hot.has(m) ? (b[2] - b[0]) * (b[3] - b[1]) : 0), 0);
 
 /** Квадратная рамка вокруг подсвеченных мышц (для маленьких значков). */
-function cropBox(polys: Poly[], hot: Set<string>, back: boolean): string {
+function cropBox(polys: Poly[], hot: Set<string>): string {
   const boxes = polys.filter(([m]) => hot.has(m)).map(([, , b]) => b);
-  if (!boxes.length) return back ? '724 60 724 1310' : '0 60 724 1310';
+  if (!boxes.length) return '0 60 724 1310';
   const x1 = Math.min(...boxes.map((b) => b[0])), y1 = Math.min(...boxes.map((b) => b[1]));
   const x2 = Math.max(...boxes.map((b) => b[2])), y2 = Math.max(...boxes.map((b) => b[3]));
   const side = Math.max(x2 - x1, y2 - y1, 320) * 1.15;
@@ -72,20 +72,21 @@ function cropBox(polys: Poly[], hot: Set<string>, back: boolean): string {
 }
 
 /**
- * Фигура спереди и сзади; подсвечены переданные мышцы. side — значок одной стороны, приближенный к нужным мышцам.
+ * Рисованная фигура спереди и сзади; подсвечены переданные мышцы. Стоит, пока загружается 3D-фигура на главной,
+ * а в остальных местах — вместо картинки, которая не загрузилась (MusclePicture.tsx).
+ * icon — значок: та сторона, где нужные мышцы видно лучше, приближенная к ним.
  * interactive — касание мышцы подсвечивает её и подписывает; при ведении пальцем подсветка идёт за пальцем.
  * info — дополнительная строка к подписи (например, сколько было подходов на эту мышцу).
  */
-export function BodyMap({ muscles, size = 160, side, levels, interactive, info }: {
-  muscles: string[]; size?: number; side?: 'front' | 'back' | 'auto'; levels?: Record<string, number>; interactive?: boolean; info?: (part: string) => string | undefined;
+export function BodyMap({ muscles, size = 160, icon, levels, interactive, info }: {
+  muscles: string[]; size?: number; icon?: boolean; levels?: Record<string, number>; interactive?: boolean; info?: (part: string) => string | undefined;
 }) {
   const [pick, setPick] = useState<string | null>(null);
   const current = useRef<string | null>(null);
   const hot = new Set(muscles.length ? muscles : Object.keys(levels ?? {}));
-  if (side) {
-    const front = side === 'front' || (side === 'auto' && area(FRONT, hot) >= area(BACK, hot));
-    const polys = front ? FRONT : BACK;
-    return <Figure polys={polys} hot={hot} w={size} h={size} viewBox={cropBox(polys, hot, !front)} stroke={5} label={front ? 'Вид спереди' : 'Вид сзади'} />;
+  if (icon) {
+    const front = area(FRONT, hot) >= area(BACK, hot), polys = front ? FRONT : BACK;
+    return <Figure polys={polys} hot={hot} w={size} h={size} viewBox={cropBox(polys, hot)} stroke={5} label={front ? 'Вид спереди' : 'Вид сзади'} />;
   }
 
   const choose = (p: string | null) => {

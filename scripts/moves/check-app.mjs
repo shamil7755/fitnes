@@ -31,15 +31,16 @@ const ok = (name, v) => console.log(v ? 'ДА ' : 'НЕТ', name);
 await p.locator('nav.tabbar >> text=Упражнения').click();
 await p.locator(`button.item >> text=${group}`).first().click();
 // в строке списка под названием ещё снаряд, поэтому сравниваем только само название
+const PIC = '.ex-pic img:not(.group-pic)'; // у остальных — фигура с группой мышц
 const row = p.locator(`xpath=//button[contains(@class,"item")][span[contains(@class,"grow")]/text()="${name}"]`).first();
 await p.locator('button.item .ex-pic').first().waitFor({ timeout: 20000 }).catch(() => {}); // каталог может раскладываться несколько секунд
 // сразу видны только первые 60 упражнений раздела, остальные — через поиск
 await row.waitFor({ timeout: 3000 }).catch(() => p.locator('input[type=search]').first().fill(name));
-await row.locator('.ex-pic img').waitFor({ timeout: 20000 }).catch(() => {});
+await row.locator(PIC).waitFor({ timeout: 20000 }).catch(() => {});
 await p.waitForTimeout(900);
 await shot('1-list');
-ok('картинки в списке загрузились', await p.evaluate(() => { const all = [...document.querySelectorAll('.ex-pic img')]; return all.length > 0 && all.every((i) => i.complete && i.naturalWidth === 600); }));
-ok('у этого упражнения есть картинка', await row.locator('.ex-pic img').count() === 1);
+ok('картинки в списке загрузились', await p.evaluate(() => { const all = [...document.querySelectorAll('.ex-pic img')]; return all.length > 0 && all.every((i) => i.complete && i.naturalWidth === (i.className ? 288 : 600)); }));
+ok('у этого упражнения есть картинка', await row.locator(PIC).count() === 1);
 await row.click();
 await p.waitForTimeout(300);
 const t0 = Date.now();
@@ -89,7 +90,7 @@ ok(`${times} открытий подряд`, await p.locator('.popup').count() =
 // обычное окно без анимации работает как раньше
 await p.locator('.bar button').first().click();
 await p.waitForTimeout(400);
-await p.locator('button.item:has(.ex-pic svg)').first().click({ timeout: 4000 }).then(async () => {
+await p.locator('button.item:has(.ex-pic .group-pic)').first().click({ timeout: 4000 }).then(async () => {
   await p.locator('[aria-label="Как выполнять"]').click();
   await p.waitForTimeout(400);
   await shot('8-other');

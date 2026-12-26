@@ -31,11 +31,11 @@ export const groupById = (id: string) => GROUPS.find((g) => g.id === id);
 
 export const musclesOf = (groupIds: string[]) => groupIds.flatMap((g) => groupById(g)?.muscles ?? []);
 
-/** Мышцы для значка упражнения: главная группа, а у йоги, пилатеса, кардио — первая мышечная. */
-export function iconMuscles(groups: string[]) {
+/** Группа, чьей картинкой обозначено упражнение: главная, а у йоги, пилатеса, кардио — первая мышечная. */
+export function iconGroup(groups: string[]) {
   const style = new Set(['yoga', 'pilates', 'women', 'stretch', 'cardio', 'plyo', 'mat', 'dance', 'mobility', 'calisthenics', 'martial', 'athletics', 'games', 'endurance']);
-  const g = groups.find((x) => !style.has(x)) ?? groups[0];
-  return musclesOf(g ? [g] : []);
+  const g = groups.find((x) => !style.has(x)) ?? groups[0] ?? 'all';
+  return g === 'obliques' ? 'abs' : g === 'abductors' ? 'adductors' : g; // в extra.ts есть и такие, отдельных групп для них нет
 }
 
 export interface SeedExercise {

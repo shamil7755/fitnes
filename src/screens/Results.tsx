@@ -1,8 +1,8 @@
 import { useCallback, useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { db, KEGEL_CATALOG_ID, type WorkSet } from '../data/db';
-import { groupById, iconMuscles } from '../data/catalog';
-import { BodyMap } from '../body/BodyMap';
+import { groupById, iconGroup } from '../data/catalog';
+import { GroupPicture, MusclePair } from '../body/MusclePicture';
 import { Bar, Icon, useNav } from '../nav';
 import { addDays, fullDate, iso, parseIso, today } from '../data/dates';
 import { groupShare, musclesFor, tonnage } from '../data/stats';
@@ -130,7 +130,7 @@ export function ResultDay({ date, muscle }: { date: string; muscle?: string }) {
             return (
               <div key={exId} className={muscle ? (usesMuscle(exId) ? 'ex-hit' : 'ex-dim') : undefined}>
                 <button className="item" style={{ background: 'var(--line)' }} onClick={() => nav.push({ s: 'exercise', id: exId })}>
-                  <BodyMap muscles={iconMuscles(ex?.groups ?? [])} size={44} side="auto" />
+                  <GroupPicture id={iconGroup(ex?.groups ?? [])} />
                   <span className="grow">
                     <span style={{ fontWeight: 600 }}>{ex?.name ?? 'Упражнение удалено'}</span>
                     <div className="sub">{kegel ? `Подходов ${list.length} · сжатий ${list.reduce((a, x) => a + x.reps, 0)}` : `Подходов ${list.length} · лучший вес ${kg(best)} ${unit}`}</div>
@@ -146,7 +146,7 @@ export function ResultDay({ date, muscle }: { date: string; muscle?: string }) {
         <div className="faint" style={{ fontSize: 12, textAlign: 'center', marginTop: -4 }}>Справа — тоннаж упражнения. Нажмите на подход, чтобы изменить или удалить его.</div>
         {picked && <SetEditor set={picked} onClose={closePicked} kegel={byId.get(picked.exerciseId)?.catalogId === KEGEL_CATALOG_ID} />}
         <div className="card">
-          <BodyMap muscles={muscle ? [muscle] : musclesFor(data.sets, byId)} size={220} />
+          <MusclePair muscles={muscle ? [muscle] : musclesFor(data.sets, byId)} size={220} />
         </div>
         <div className="card" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
           <div style={{ fontWeight: 700 }}>Распределение нагрузки</div>
