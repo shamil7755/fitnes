@@ -1,5 +1,5 @@
-// Рассчитать движение упражнения: node scripts/moves/bake.mjs bench-press [--model=файл.glb]
-// Результат — src/body/moves/<имя>.json: повороты суставов по кадрам, путь снаряда, лавка и штанга.
+// Рассчитать движение упражнения: node scripts/moves/bake.mjs bench-press [ещё имена] [--model=файл.glb]
+// Результат — src/body/moves/<имя>.json: повороты суставов по кадрам, путь снаряда, скамья или тренажёр.
 // Хранится только правая сторона (левая — отражение) и только суставы, которые двигаются.
 import fs from 'node:fs';
 import path from 'node:path';
@@ -13,16 +13,26 @@ const fig = await loadFigure(opt.model);
 const round = (v, k = 1e5) => Math.round(v * k) / k;
 
 for (const name of names) {
+  if (names.length > 1) console.log(`\n— ${name}`);
   const def = await import(`./${name}.mjs`);
-  const res = def.solveMove(fig);
-  const rig = fig.rig, poses = res.frames.map((f) => fig.pose(res.body(f.arm), res.shift).q);
-  const keep = rig.joints.filter((j) => !j.ease && !j.name.endsWith('_l'));
+  const res = def.solveMove(fig), { frames } = res;
+  const rig = fig.rig, poses = frames.map((f) => f.q);
+  const one = new THREE.Quaternion(), mirror = (q) => new THREE.Quaternion(q.x, -q.y, -q.z, q.w);
   const moving = [], still = {};
-  for (const j of keep) {
+  for (const j of rig.joints) {
+    if (j.ease || j.name.endsWith('_l')) continue;
     let far = 0;
     for (const q of poses) far = Math.max(far, q[j.i].angleTo(poses[0][j.i]));
     if (far > 4e-4) moving.push(j);
-    else if (poses[0][j.i].angleTo(new THREE.Quaternion()) > 1e-5) still[j.name] = poses[0][j.i].toArray().map((v) => round(v));
+    else if (poses[0][j.i].angleTo(one) > 1e-5) still[j.name] = poses[0][j.i].toArray().map((v) => round(v));
+  }
+  // Левая сторона — отражение правой; отдельно пишутся только суставы, стоящие по-своему (ноги в шаге).
+  for (const j of rig.joints) {
+    if (j.ease || !j.name.endsWith('_l')) continue;
+    const r = rig.index.get(j.name.replace(/_l$/, '_r'));
+    if (Math.max(...poses.map((q) => q[j.i].angleTo(mirror(q[r])))) < 4e-4) continue;
+    if (moving.some((m) => m.i === r)) throw new Error(`${j.name}: слева своё движение — такое пока не хранится`);
+    still[j.name] = poses[0][j.i].toArray().map((v) => round(v));
   }
   const keys = new Int16Array(poses.length * moving.length * 4);
   moving.forEach((j, k) => {
@@ -37,16 +47,19 @@ for (const name of names) {
   // Крайние точки тела за всё движение (в 26 направлениях): по ним приложение вписывает фигуру в кадр.
   const dirs = [-1, 0, 1].flatMap((x) => [-1, 0, 1].flatMap((y) => [-1, 0, 1].map((z) => [x, y, z]))).filter((d) => d.some(Boolean));
   const best = dirs.map(() => ({ d: -Infinity }));
-  for (let i = 0; i < res.frames.length; i += Math.ceil(res.frames.length / 8)) {
-    const { P } = fig.surface(fig.rig.world(poses[i], res.shift));
+  for (let i = 0; i < frames.length; i += Math.ceil(frames.length / 8)) {
+    const { P } = fig.surface(rig.world(poses[i], frames[i].shift));
     for (let v = 0; v < P.length; v += 3) dirs.forEach(([x, y, z], k) => { const d = P[v] * x + P[v + 1] * y + P[v + 2] * z; if (d > best[k].d) best[k] = { d, p: [P[v], P[v + 1], P[v + 2]] }; });
   }
   const hull = [...new Set(best.map((b) => b.p.map((v) => round(v, 1e3)).join()))].map((s) => s.split(',').map(Number));
+  const shift = frames[0].shift, travels = frames.some((f) => f.shift.distanceTo(shift) > 1e-5);
+  const { bar, ...rest } = res.extra;
   const out = {
-    id: name, fps: res.fps, count: poses.length, duration: res.total,
-    root: res.shift.toArray().map((v) => round(v)), hull, still, joints: moving.map((j) => j.name),
+    id: name, fps: 15, count: poses.length, duration: res.tempo.total,
+    root: shift.toArray().map((v) => round(v)), hull, still, joints: moving.map((j) => j.name),
     keys: Buffer.from(keys.buffer).toString('base64'),
-    ...res.extra,
+    ...(travels ? { path: frames.map((f) => f.shift.toArray().map((v) => round(v, 1e4))) } : {}),
+    ...(bar ? { bar } : {}), phases: res.tempo.phases, ...rest,
   };
   const file = path.join(ROOT, 'src/body/moves', `${name}.json`);
   fs.mkdirSync(path.dirname(file), { recursive: true });

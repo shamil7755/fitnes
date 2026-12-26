@@ -1,0 +1,46 @@
+import * as THREE from 'three';
+import { corners, createKit, SIDES, weld, type Kit, type Sample } from './kit';
+import * as free from './free';
+import * as machines from './machines';
+import type { Barbell, Bench, DipBars, Dumbbells, Incline, Mat, Rack } from './free';
+import type { ChestPress, Crossover, PecDeck } from './machines';
+
+export type { Sample } from './kit';
+
+/** Снаряды для показа упражнений: собираются из простых форм в настоящих размерах (метры), цвета — из темы. */
+export type Gear = Bench | Incline | Rack | Barbell | Dumbbells | DipBars | Mat | PecDeck | ChestPress | Crossover;
+
+const BUILD: { [K in Gear['kind']]: (k: Kit, g: Extract<Gear, { kind: K }>) => void } = {
+  bench: free.bench, incline: free.incline, rack: free.rack, barbell: free.barbell, dumbbells: free.dumbbells, dipbars: free.dipbars, mat: free.floorMat,
+  pecdeck: machines.pecdeck, chestpress: machines.chestpress, crossover: machines.crossover,
+};
+
+export interface GearSet {
+  group: THREE.Group;
+  /** Поставить подвижные части по кадру движения. */
+  pose: (s: Sample) => void;
+  /** Крайние точки: неподвижные и подвижные в этих кадрах — чтобы вписать всё в кадр. */
+  extent: (samples: Sample[]) => THREE.Vector3[];
+  /** Склеить детали большого тренажёра, чтобы его было легче рисовать; после этого extent уже не вызывают. */
+  weld: () => void;
+  /** Сделать прозрачнее то, что закрывает человека: view — направление от сцены к камере. */
+  veil: (view: THREE.Vector3) => void;
+  paint: () => void;
+  dispose: () => void;
+}
+
+export function buildGear(list: Gear[], env: THREE.Texture | null): GearSet {
+  const k = createKit(env);
+  for (const g of list) (BUILD[g.kind] as (k: Kit, g: Gear) => void)(k, g);
+  const still = corners(k.group, (o) => o.userData.moving);
+  return {
+    group: k.group, paint: k.paint, dispose: k.dispose,
+    weld: () => { let n = 0; k.group.traverse(() => { n++; }); if (n > 80) weld(k.group); },
+    veil: ({ x }) => {
+      const { from, to, min } = k.veil;
+      for (const s of SIDES) { const t = Math.min(1, Math.max(0, (s * x - from) / (to - from))); k.fade(s, 1 - (1 - min) * t * t * (3 - 2 * t)); }
+    },
+    pose: (s) => k.poses.forEach((f) => f(s)),
+    extent: (samples) => [...still, ...samples.flatMap((s) => k.reach.flatMap((f) => f(s)))],
+  };
+}

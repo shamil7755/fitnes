@@ -4,7 +4,7 @@ import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.j
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { CELL_MUSCLE, MUSCLES_3D } from './muscles3d';
-import { buildGear, type Gear } from './gear';
+import { buildGear, type Gear, type Sample } from './gear';
 import { cssColor, lum, makePalette, paintFigure, sculptMaterial, type FlexUniforms, type LineUniforms } from './sculpt';
 
 // Показ упражнения: фигура со скелетом (та же, что на главной), снаряды и движение по кадрам.
@@ -20,8 +20,14 @@ export interface Move {
   hull: number[][];
   /** Суставы в движении и их повороты по кадрам (Int16, base64). Только правая сторона: левая — отражение. */
   joints: string[]; keys: string;
+  /** Путь всего тела по кадрам, если оно двигается (отжимания): вместо root. */
+  path?: number[][];
   /** Путь грифа по кадрам: [высота, вдоль скамьи]. */
-  bar: [number, number][];
+  bar?: [number, number][];
+  /** Рукоять в правой руке по кадрам: точка и поворот (x, y, z, w); слева — отражение. */
+  grip?: number[][];
+  /** Угол рычага тренажёра по кадрам, радианы. */
+  lever?: number[];
   phases: { id: string; from: number; to: number }[];
   /** Какие мышцы работают: 0…1. */
   levels: Record<string, number>;
@@ -82,7 +88,8 @@ export function createStage(el: HTMLElement, move: Move, { view, still = false, 
   key.target.position.set(0, 0.5, 0.2);
   key.castShadow = true;
   key.shadow.mapSize.set(2048, 2048);
-  Object.assign(key.shadow.camera, { left: -1.5, right: 1.5, top: 1.5, bottom: -1.5, near: 0.5, far: 7 });
+  const cast = (r: number) => Object.assign(key.shadow.camera, { left: -r, right: r, top: r, bottom: -r, near: 0.5, far: 7 });
+  cast(1.5);
   key.shadow.radius = 3.5;
   key.shadow.normalBias = 0.012;
   key.shadow.bias = -0.0003;
@@ -121,20 +128,39 @@ export function createStage(el: HTMLElement, move: Move, { view, still = false, 
     bones!.get(name)?.quaternion.copy(q);
     if (name.endsWith('_r')) bones!.get(name.slice(0, -1) + 'l')?.quaternion.set(q.x, -q.y, -q.z, q.w);
   };
+  /** Где снаряды между кадрами i и j. */
+  const sample = (i: number, j = i, f = 0): Sample => {
+    const mid = (a: number, b: number) => a + (b - a) * f, s: Sample = {};
+    if (move.bar) s.bar = [mid(move.bar[i][0], move.bar[j][0]), mid(move.bar[i][1], move.bar[j][1])];
+    if (move.lever) s.lever = mid(move.lever[i], move.lever[j]);
+    if (move.grip) {
+      const a = move.grip[i], b = move.grip[j];
+      s.grip = { p: new THREE.Vector3(mid(a[0], b[0]), mid(a[1], b[1]), mid(a[2], b[2])), q: new THREE.Quaternion(a[3], a[4], a[5], a[6]).slerp(new THREE.Quaternion(b[3], b[4], b[5], b[6]), f) };
+    }
+    return s;
+  };
   let time = 0;
   const pose = (t: number) => {
     time = ((t % move.duration) + move.duration) % move.duration;
     const x = time * move.fps, i = Math.min(move.count - 1, Math.floor(x)), j = (i + 1) % move.count, f = Math.min(1, x - i);
-    const [y0, z0] = move.bar[i], [y1, z1] = move.bar[j];
-    gear.moving.position.set(0, y0 + (y1 - y0) * f, z0 + (z1 - z0) * f);
+    gear.pose(sample(i, j, f));
     if (!bones) return;
+    if (move.path) bones.get('root')!.position.fromArray(move.path[i].map((v, k) => v + (move.path![j][k] - v) * f));
     move.joints.forEach((name, k) => put(name, readKey(i, k, qa).slerp(readKey(j, k, qb), f)));
     for (const [b, of, share] of eases) b.quaternion.slerpQuaternions(one, of.quaternion, share);
-    // Мышцы напрягаются на жиме и чуть отпускают наверху.
-    const lo = move.phases.find((p) => p.id === 'up')!, k = time < lo.from ? smooth(Math.min(1, time / lo.from)) : time < lo.to ? 1 - 0.35 * smooth((time - lo.from) / (lo.to - lo.from)) : 0.65 * (1 - smooth((time - lo.to) / (move.duration - lo.to)));
+    const k = effort(time);
     flex.flexAmount.value = (0.0015 + 0.0035 * k) / unit;
     flex.glowPulse.value = 0.7 + 0.9 * k;
   };
+
+  // Мышцы напрягаются, пока растягиваются, работают на усилии и отпускают в конце. Повтор может начинаться с любого места.
+  const long = (id: string) => move.phases.filter((p) => p.id === id).reduce((s, p) => s + p.to - p.from, 0);
+  const up = move.phases.find((p) => p.id === 'up')!, work = long('up'), rest = long('top'), load = long('down') + long('touch');
+  function effort(t: number) {
+    const x = (t - up.from + move.duration) % move.duration;
+    if (x < work) return 1 - 0.35 * smooth(x / work);
+    return x < work + rest ? 0.65 * (1 - smooth((x - work) / rest)) : smooth(Math.min(1, (x - work - rest) / load));
+  }
 
   // ---------- камера ----------
   const controls = new OrbitControls(camera, renderer.domElement);
@@ -142,12 +168,15 @@ export function createStage(el: HTMLElement, move: Move, { view, still = false, 
   controls.rotateSpeed = 0.8;
   controls.minPolarAngle = 0.15;
   controls.maxPolarAngle = Math.PI / 2 - 0.03;
-  // Что должно поместиться в кадр: тело, скамья со стойками, штанга внизу и наверху.
-  const top = move.bar.reduce((a, b) => (b[0] > a[0] ? b : a)), bottom = move.bar.reduce((a, b) => (b[0] < a[0] ? b : a));
+  // Что должно поместиться в кадр: тело, скамья или тренажёр целиком, снаряды внизу, наверху и на полпути.
+  const spots = [0, 0.25, 0.5, 0.75, 1].map((k) => Math.round((up.from + work * k) * move.fps) % move.count);
   const points = [
-    ...move.hull.flatMap(([x, y, z]) => [new THREE.Vector3(x, y, z), new THREE.Vector3(-x, y, z)]), ...gear.extent.still,
-    ...[top, bottom].flatMap(([y, z]) => gear.extent.moving.map((p) => new THREE.Vector3(p.x, p.y + y, p.z + z))),
+    ...move.hull.flatMap(([x, y, z]) => [new THREE.Vector3(x, y, z), new THREE.Vector3(-x, y, z)]),
+    ...gear.extent(spots.map((i) => sample(i))),
   ];
+  gear.weld();
+  // Широкий тренажёр не помещается в обычную область теней: для него она больше, а карта теней подробнее.
+  if (points.some((p) => Math.abs(p.x) > 1.4)) { cast(2.35); key.shadow.camera.updateProjectionMatrix(); key.shadow.mapSize.set(3072, 3072); }
   /** Точка и расстояние, при которых всё нужное вписано в кадр с этой стороны. */
   const fit = ({ az, el: up, at, dist }: View) => {
     const a = THREE.MathUtils.degToRad(az), e = THREE.MathUtils.degToRad(up);
@@ -196,8 +225,7 @@ export function createStage(el: HTMLElement, move: Move, { view, still = false, 
   let playing = false, rate = 1, frame = 0, last = 0, dead = false;
   const render = () => {
     // Сбоку блины закрывают грудь и руки: ближняя сторона тает, когда смотрят почти вдоль грифа.
-    const v = camera.position.clone().sub(controls.target).normalize();
-    for (const s of [-1, 1] as const) gear.fade(s, 1 - 0.86 * smooth(Math.min(1, Math.max(0, (s * v.x - 0.72) / 0.18))));
+    gear.veil(camera.position.clone().sub(controls.target).normalize());
     renderer.render(scene, camera);
   };
   const loop = (now: number) => {

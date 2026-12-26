@@ -328,9 +328,10 @@ button { cursor: pointer; }
 .move-3d canvas { display: block; touch-action: none; }
 .move.ok .move-3d { opacity: 1; }
 .move.ok .move-stage > img { opacity: 0; }
-.move-load { position: absolute; left: 18px; bottom: 12px; font-size: 13px; color: var(--muted); }
-.move-keys { position: absolute; left: 14px; bottom: 8px; display: flex; gap: 8px; }
-.move-keys button { min-width: 44px; height: 44px; padding: 0; border: 0; border-radius: 99px; display: grid; place-items: center; background: color-mix(in srgb, var(--dim) 82%, transparent); color: var(--text); font-size: 14px; font-weight: 600; }
+.move-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; min-height: 52px; }
+.move-load { flex: none; width: 154px; font-size: 13px; color: var(--muted); }
+.move-keys { flex: none; display: flex; gap: 8px; }
+.move-keys button { min-width: 44px; height: 44px; padding: 0; border: 0; border-radius: 99px; display: grid; place-items: center; background: var(--dim); color: var(--text); font-size: 14px; font-weight: 600; }
 .move-keys .wide { padding: 0 16px; }
 .move-keys button[aria-pressed='true'] { background: var(--accent); color: var(--accent-ink); }
 .move-beats { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
@@ -338,9 +339,9 @@ button { cursor: pointer; }
 .move-beats div::before { content: ''; position: absolute; inset: 0; z-index: -1; background: color-mix(in srgb, var(--accent) 30%, transparent); transform: scaleX(var(--k, 0)); transform-origin: left; }
 .move-beats .on { color: var(--text); }
 .move .seg button:disabled { opacity: .5; }
-.move-works { display: flex; flex-wrap: wrap; gap: 4px 16px; font-size: 14px; color: var(--muted); }
-.move-works span { display: inline-flex; align-items: center; gap: 7px; }
-.move-works span::before { content: ''; width: 11px; height: 11px; border-radius: 99px; background: color-mix(in srgb, var(--accent) 48%, var(--head)); }
+.move-works { flex: 1 1 120px; display: grid; gap: 3px; font-size: 13.5px; line-height: 1.25; color: var(--muted); }
+.move-works span { display: flex; align-items: flex-start; gap: 7px; }
+.move-works span::before { content: ''; flex: none; width: 11px; height: 11px; margin-top: 3px; border-radius: 99px; background: color-mix(in srgb, var(--accent) 48%, var(--head)); }
 .move-works .main { color: var(--text); font-weight: 600; }
 .move-works .main::before { background: var(--accent); }
 .move-tips { margin: 0; padding-left: 20px; display: flex; flex-direction: column; gap: 6px; font-size: 14px; line-height: 1.45; color: var(--muted); }

@@ -8,7 +8,7 @@ import { execFileSync } from 'node:child_process';
 import { createServer } from 'vite';
 import { chromium } from 'playwright';
 
-const only = process.argv.slice(2), OUT = path.resolve('public/moves'), TMP = path.join(OUT, '_.png');
+const only = process.argv.slice(2), OUT = path.resolve('public/moves'), TMP = path.join(OUT, `_${process.pid}.png`); // своё имя: картинки разных упражнений можно делать одновременно
 fs.mkdirSync(OUT, { recursive: true });
 const server = await createServer({ configFile: path.resolve('vite.config.ts'), server: { port: 0, host: '127.0.0.1' }, logLevel: 'error' });
 await server.listen();

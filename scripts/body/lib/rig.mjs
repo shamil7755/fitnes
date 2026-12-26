@@ -66,9 +66,10 @@ export class Rig {
     })));
   }
 
-  /** Поворот сустава из названных углов: оси перемножаются, внешняя первой. */
+  /** Поворот сустава из названных углов: оси перемножаются, внешняя первой. quat — готовый поворот, углы добавляются к нему. */
   compose(i, angles) {
     const q = new THREE.Quaternion(), s = new THREE.Quaternion();
+    if (angles?.quat) q.copy(angles.quat);
     for (const [n, axis] of this.joints[i].dof) if (angles?.[n]) q.multiply(s.setFromAxisAngle(axis, rad(angles[n])));
     return q;
   }
@@ -76,12 +77,12 @@ export class Rig {
   /** Углы пары можно задать одним именем (upper_arm), цепочки — spine и neck (число или список снизу вверх). */
   expand(angles) {
     const out = {};
-    const add = (n, a) => { if (!this.index.has(n)) throw new Error('нет сустава ' + n); out[n] = { ...(out[n] ?? {}) }; for (const [k, v] of Object.entries(a)) out[n][k] = (out[n][k] ?? 0) + v; };
+    const add = (n, a) => { if (!this.index.has(n)) throw new Error('нет сустава ' + n); out[n] = { ...(out[n] ?? {}) }; for (const [k, v] of Object.entries(a)) out[n][k] = k === 'quat' ? v : (out[n][k] ?? 0) + v; };
     const CHAINS = { spine: ['spine_01', 'spine_02', 'spine_03', 'spine_04', 'spine_05'], neck: ['neck_01', 'neck_02', 'head'] };
     for (const [n, a] of Object.entries(angles)) {
       if (CHAINS[n]) CHAINS[n].forEach((j, k) => add(j, Object.fromEntries(Object.entries(a).map(([d, v]) => [d, Array.isArray(v) ? v[k] ?? 0 : v]))));
       else if (this.index.has(n)) add(n, a);
-      else { add(n + '_r', a); add(n + '_l', a); }
+      else { add(n + '_r', a); add(n + '_l', a.quat ? { ...a, quat: new THREE.Quaternion(a.quat.x, -a.quat.y, -a.quat.z, a.quat.w) } : a); }
     }
     return out;
   }

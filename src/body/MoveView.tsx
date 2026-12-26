@@ -47,6 +47,9 @@ export function MoveView({ info }: { info: MoveInfo }) {
       <div className="move-stage">
         <img src={movePicture(info, theme)} alt={info.alt} />
         <div className="move-3d" ref={box} />
+      </div>
+      {/* Кнопки под кадром, а не поверх: иначе они закрывают низ тренажёра. */}
+      <div className="move-bar">
         {state === 'load' && <div className="move-load" role="status">Загружаю анимацию…</div>}
         {state === 'ok' && (
           <div className="move-keys">
@@ -54,6 +57,10 @@ export function MoveView({ info }: { info: MoveInfo }) {
             <button className="wide" aria-pressed={slow} onClick={pace}>Медленно</button>
           </div>
         )}
+        <div className="move-works">
+          <span className="main">{info.works[0]}</span>
+          <span>{info.works[1]}</span>
+        </div>
       </div>
       {state === 'fail' ? (
         <div className="muted" style={{ fontSize: 14 }}>Анимация не загрузилась. Проверьте интернет и откройте окно ещё раз.</div>
@@ -67,10 +74,6 @@ export function MoveView({ info }: { info: MoveInfo }) {
           </div>
         </>
       )}
-      <div className="move-works">
-        <span className="main">{info.works[0]}</span>
-        <span>{info.works[1]}</span>
-      </div>
     </div>
   );
 }

@@ -1,9 +1,10 @@
 // Проверка показа упражнения в собранном приложении (npx vite build && npx vite preview --port 5181):
-//   node scripts/moves/check-app.mjs <папка снимков> [тема] [webkit] [раздел] [упражнение]
+//   node scripts/moves/check-app.mjs <папка снимков> [тема] [webkit|chrome] [раздел] [упражнение] [сколько раз открыть подряд]
 // Картинка в списке, окно «?», пауза, «Медленно», ракурсы, закрытие, 14 открытий подряд. webkit — движок Safari.
+// Проверки разных упражнений можно запускать одновременно.
 import { chromium, webkit } from 'playwright';
-import { mkdirSync } from 'node:fs';
-const [, , OUT, theme = 'night', engine = 'chrome', group = 'Грудь', name = 'Жим штанги лёжа'] = process.argv;
+import { mkdirSync, readFileSync } from 'node:fs';
+const [, , OUT, theme = 'night', engine = 'chrome', group = 'Грудь', name = 'Жим штанги лёжа', times = 14] = process.argv;
 mkdirSync(OUT, { recursive: true });
 const safari = engine === 'webkit';
 const b = safari ? await webkit.launch() : await chromium.launch({ channel: 'chrome', args: ['--use-angle=d3d11', '--enable-gpu', '--ignore-gpu-blocklist'] });
@@ -11,18 +12,28 @@ const ctx = await b.newContext({ viewport: { width: 402, height: 874 }, deviceSc
 const p = await ctx.newPage(), errors = [];
 p.on('pageerror', (e) => errors.push(e.message));
 p.on('console', (m) => ['error', 'warning'].includes(m.type()) && !m.text().includes('Service Worker') && errors.push(m.text().slice(0, 300)));
-if (safari) await p.route('**/assets/exercises-*.js', (r) => r.fulfill({ contentType: 'text/javascript', body: 'var e=[];export{e as default};' }));
+// Safari на компьютере долго раскладывает весь каталог, поэтому ему — только упражнения этого раздела с картинками и пара без них.
+if (safari) {
+  const ids = [...readFileSync('src/body/moves/index.ts', 'utf8').matchAll(/^ {2}(\d+): \{/gm)].map((m) => +m[1]), all = JSON.parse(readFileSync('src/data/exercises.json', 'utf8'));
+  const some = [...all.filter((r) => ids.includes(r[0])), ...all.filter((r) => r[2][0] === 'chest' && !ids.includes(r[0])).slice(0, 2)];
+  await p.route('**/assets/exercises-*.js', (r) => r.fulfill({ contentType: 'text/javascript', body: `var e=${JSON.stringify(some)};export{e as default};` }));
+}
 await p.addInitScript((t) => localStorage.setItem('fitnes.settings', JSON.stringify({ theme: t })), theme);
 await p.goto('http://localhost:5181/');
 await p.waitForTimeout(900);
 const shot = (n) => p.screenshot({ path: `${OUT}/${theme}-${n}.png` });
+console.log(`— ${name}, тема ${theme}, ${engine}`);
 const ok = (name, v) => console.log(v ? 'ДА ' : 'НЕТ', name);
 await p.locator('nav.tabbar >> text=Упражнения').click();
 await p.locator(`button.item >> text=${group}`).first().click();
-await p.waitForTimeout(700);
+// в строке списка под названием ещё снаряд, поэтому сравниваем только само название
+const row = p.locator(`xpath=//button[contains(@class,"item")][span[contains(@class,"grow")]/text()="${name}"]`).first();
+await row.locator('.ex-pic img').waitFor({ timeout: 20000 }).catch(() => {}); // каталог может раскладываться несколько секунд
+await p.waitForTimeout(900);
 await shot('1-list');
-ok('картинка в списке загрузилась', await p.evaluate(() => { const i = document.querySelector('.ex-pic img'); return !!i && i.complete && i.naturalWidth === 600; }));
-await p.locator(`button.item >> text="${name}"`).first().click();
+ok('картинки в списке загрузились', await p.evaluate(() => { const all = [...document.querySelectorAll('.ex-pic img')]; return all.length > 0 && all.every((i) => i.complete && i.naturalWidth === 600); }));
+ok('у этого упражнения есть картинка', await row.locator('.ex-pic img').count() === 1);
+await row.click();
 await p.waitForTimeout(300);
 const t0 = Date.now();
 await p.locator('[aria-label="Как выполнять"]').click();
@@ -52,7 +63,7 @@ ok('пауза останавливает движение', k1 === k2);
 await p.locator('.move-keys button').first().click();
 await p.waitForTimeout(500);
 ok('после паузы снова идёт', k2 !== await p.evaluate(() => [...document.querySelectorAll('.move-beats div')].map((e) => e.style.getPropertyValue('--k')).join()));
-await p.locator('text=Медленно').click();
+await p.locator('.move-keys button.wide').click();
 ok('кнопка «Медленно» включилась', await p.locator('.move-keys button[aria-pressed=true]').count() === 1);
 await p.locator('.popup').evaluate((e) => e.scrollTo(0, 9999));
 await p.waitForTimeout(200);
@@ -66,12 +77,12 @@ await p.locator('.popup-x').click();
 await p.waitForTimeout(150);
 ok('крестик закрывает', await p.locator('.popup').count() === 0);
 // много раз открыть и закрыть
-for (let i = 0; i < 14; i++) { await p.locator('[aria-label="Как выполнять"]').click(); await p.waitForSelector('.move.ok'); if (i === 13) { await p.waitForTimeout(300); await shot('7-again'); } await p.locator('.popup-x').click(); }
-ok('14 открытий подряд', await p.locator('.popup').count() === 0);
+for (let i = 0; i < times; i++) { await p.locator('[aria-label="Как выполнять"]').click(); await p.waitForSelector('.move.ok'); if (i === times - 1) { await p.waitForTimeout(300); await shot('7-again'); } await p.locator('.popup-x').click(); }
+ok(`${times} открытий подряд`, await p.locator('.popup').count() === 0);
 // обычное окно без анимации работает как раньше
 await p.locator('.bar button').first().click();
 await p.waitForTimeout(400);
-await p.locator('button.item >> text="Жим гантелей лёжа"').first().click({ timeout: 4000 }).then(async () => {
+await p.locator('button.item:has(.ex-pic svg)').first().click({ timeout: 4000 }).then(async () => {
   await p.locator('[aria-label="Как выполнять"]').click();
   await p.waitForTimeout(400);
   await shot('8-other');
