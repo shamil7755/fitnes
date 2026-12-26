@@ -1,49 +1,19 @@
 // Упражнения на бицепс. Плечо стоит на месте, работает только локоть: углы задаются числами, остальное подбирает расчёт.
 import { V, lerp, rad, round, s5, tempo } from './lib/kit.mjs';
-import { Body, X, Z, cm, taking, toLine } from './lib/body.mjs';
+import { Body, X, Z, cm, taking } from './lib/body.mjs';
 import { gripFor } from './lib/grip.mjs';
-import { elbowOnly, ezAxis, ezBar, inclineGear, onBench, onThigh, sit, square, stand } from './lib/base.mjs';
+import { ezAxis, ezBar, inclineGear, onBench, onThigh, sit, square, stand } from './lib/base.mjs';
 import { barEnd, shortest } from './lib/cable.mjs';
+import { KNURL, dumbbells, elbows, toThighs } from './lib/elbow.mjs';
 
 /** Стойка: стопы на ширине таза, колени мягкие, корпус прямой. */
 export const STANCE = { feet: { x: 0.125, z: 0, yaw: 10 }, hip: 0.872, lean: 1, spine: [0, 0, 0, 0, 0], neck: 0 };
 const CURL = [{ id: 'top', dur: 0.45 }, { id: 'down', dur: 2.0 }, { id: 'touch', dur: 0.25 }, { id: 'up', dur: 1.3 }];
 const LEVELS = { biceps_brachii_long: 1, biceps_brachii_short: 1, brachialis: 0.7, brachioradialis: 0.4 };
-const KNURL = 0.0165; // рукоять гантели, м
 /** Плечо: насколько отведено в сторону и подано вперёд. */
 const hang = (side, fore) => V(-side, -1, fore).normalize();
 
-/**
- * Сгибания: arm(u) — положение правой руки (u = 1 — наверху), левая — отражение; в поочерёдных повторяет то же со сдвигом на полцикла.
- * only — работает одна правая рука, левая остаётся как стоит. track(рука, u) — числа для снаряда.
- */
-function curls(fig, log, { b, arm, rhythm = tempo(CURL), turns = false, only = false, track, gear, levels = LEVELS, grips = '', near }) {
-  const n = Math.round(rhythm.total * 15), poses = [], start = arm(rhythm.u(0, 'r'));
-  // сначала рука как есть, потом кисть плавно подводится к своему месту на грифе: иначе подбор может заломить запястье
-  b.aim('r', start);
-  elbowOnly(b, 'r', { ...start, half: null });
-  if (start.half) { const free = -b.hand('r').hold.x; for (let k = 1; k <= 8; k++) elbowOnly(b, 'r', { ...start, half: lerp(free, start.half, k / 8) }); }
-  // первый круг — разгон: повтор должен кончаться той же позой, с которой начался
-  let worst = 0;
-  for (let i = -n; i < n; i++) { const { error } = elbowOnly(b, 'r', arm(rhythm.u((i + n) / 15, 'r'))); if (i >= 0) { worst = Math.max(worst, error); poses.push(b.arm.r); } }
-  const { frames, tracks } = b.repeat(rhythm, (t, i) => {
-    if (!only) { b.arm.r = poses[turns ? (i + n / 2) % n : i]; b.mirror('r', ['arm']); }
-    b.arm.r = poses[i];
-    return { tracks: track?.(b.hand('r'), rhythm.u(t, 'r')) };
-  }, { log, grips });
-  const at = (k) => frames.reduce((p, f) => ((k ? rhythm.u(f.t, 'r') > rhythm.u(p.t, 'r') : rhythm.u(f.t, 'r') < rhythm.u(p.t, 'r')) ? f : p));
-  for (const [k, name] of [[0, 'внизу'], [1, 'наверху']]) { const h = b.hand('r', at(k).world); log(`${name}: рукоять ${h.hold.toArray().map(cm).join(' ')}, локоть ${h.elbow.toArray().map(cm).join(' ')}`); }
-  log(`самая большая ошибка подбора ${worst.toFixed(1)}`);
-  near?.(at);
-  return { frames, tempo: rhythm, extra: { ...tracks, levels, gear: gear(b, frames, tracks) } };
-}
-
-/** Насколько гриф внизу не достаёт до бёдер. */
-const toThighs = (b, log, half = 0.1) => (at) => {
-  const { world } = at(0), h = b.hand('r', world), P = b.surface(b.patch('front', /^(thigh|pelvis|spine)/), world);
-  log(`гриф внизу до бёдер: ${cm(toLine(P, V(-half, h.hold.y, h.hold.z), V(half, h.hold.y, h.hold.z)).gap - 0.014)} см`);
-};
-const dumbbells = (kg, more = {}) => (b, frames) => [{ kind: 'dumbbells', kg, r: KNURL, spin: b.upright('r', frames[0].world), ...more }];
+const curls = (fig, log, set) => elbows(fig, log, { rhythm: tempo(CURL), levels: LEVELS, ...set });
 
 export const moves = {
   'barbell-curl': (fig, log) => {

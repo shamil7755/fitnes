@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { corners, creased, place, SIDES, type Kit, type Side } from './kit';
+import { corners, creased, place, SIDES, type Kit, type Sample, type Side } from './kit';
 
 // Скамьи, стойки, штанга, гантели, брусья, коврик.
 
@@ -21,6 +21,8 @@ export interface EzBar { kind: 'ezbar'; plates: number[]; flip?: boolean }
  * (spinL — у левой, если она держится иначе). only — гантель только в одной руке.
  */
 export interface Dumbbells { kind: 'dumbbells'; kg: number; r: number; spin?: number; spinL?: number; only?: 'r' | 'l' }
+/** Одна гантель в обеих руках: где она и как повёрнута — в tracks.bell (ось рукояти — x), r — радиус рукояти. */
+export interface Dumbbell { kind: 'dumbbell'; kg: number; r: number }
 /** Параллельные брусья: height — верх поручня, width — между их осями, length — длина, z — середина, r — радиус трубы. */
 export interface DipBars { kind: 'dipbars'; height: number; width: number; length: number; z: number; r: number }
 /** Коврик на полу: z — середина. */
@@ -158,9 +160,23 @@ export function ezbar(k: Kit, g: EzBar) {
   loaded(k, moving, g.plates, 0.36, 0.17);
 }
 
-/** Гантели: шестигранные головы, рукоять с насечкой. Каждая держится за рукоять в своей руке. */
+/** Гантель: шестигранные головы, рукоять с насечкой. Ось рукояти — x, середина — в нуле. */
+function oneDumbbell(k: Kit, o: THREE.Object3D, kg: number, gr: number, side?: Side) {
+  const [r, len] = DUMBBELLS[kg], half = GRIP_LEN / 2;
+  k.rod(o, k.mat('steel', side), gr * 0.9, GRIP_LEN + 0.02, 0);
+  k.rod(o, k.mat('knurl', side), gr, GRIP_LEN - 0.024, 0);
+  for (const s of SIDES) {
+    k.rod(o, k.mat('steel', side), gr * 1.35, 0.008, s * (half - 0.003));
+    const head = k.add(o, hexHead(r, len), k.mat('plate', side), s * half, 0, 0);
+    if (s < 0) head.rotation.y = Math.PI;
+    const face = k.badge(o, new THREE.CircleGeometry(r * 0.8, 40), () => plateText(kg, true), side);
+    face.position.set(s * (half + len + 0.0006), 0, 0);
+    face.rotation.y = s * Math.PI / 2;
+  }
+}
+
+/** Пара гантелей: каждая держится за рукоять в своей руке. */
 export function dumbbells(k: Kit, g: Dumbbells) {
-  const [r, len] = DUMBBELLS[g.kg], half = GRIP_LEN / 2;
   Object.assign(k.veil, { from: 0.88, to: 0.99, min: 0.42 }); // гантель меньше блина: сбоку остаётся видна
   const sides = SIDES.filter((s) => !g.only || (g.only === 'r') === (s < 0));
   const hands = sides.map((side: Side) => {
@@ -169,20 +185,21 @@ export function dumbbells(k: Kit, g: Dumbbells) {
     hand.add(o);
     o.rotation.x = (side > 0 ? g.spinL ?? g.spin : g.spin) ?? 0;
     hand.userData.moving = true;
-    k.rod(o, k.mat('steel', side), g.r * 0.9, GRIP_LEN + 0.02, 0);
-    k.rod(o, k.mat('knurl', side), g.r, GRIP_LEN - 0.024, 0);
-    for (const s of SIDES) {
-      k.rod(o, k.mat('steel', side), g.r * 1.35, 0.008, s * (half - 0.003));
-      const head = k.add(o, hexHead(r, len), k.mat('plate', side), s * half, 0, 0);
-      if (s < 0) head.rotation.y = Math.PI;
-      const face = k.badge(o, new THREE.CircleGeometry(r * 0.8, 40), () => plateText(g.kg, true), side);
-      face.position.set(s * (half + len + 0.0006), 0, 0);
-      face.rotation.y = s * Math.PI / 2;
-    }
+    oneDumbbell(k, o, g.kg, g.r, side);
     return hand;
   });
   k.poses.push((s) => hands.forEach((o, i) => place(o, sides[i], s)));
   k.reach.push((s) => hands.flatMap((o, i) => { place(o, sides[i], s); return corners(o); }));
+}
+
+/** Гантель, которую держат двумя руками. */
+export function dumbbell(k: Kit, g: Dumbbell) {
+  const o = new THREE.Group(), put = ({ at }: Sample) => { const b = at.bell; o.position.set(b[0], b[1], b[2]); o.quaternion.set(b[3], b[4], b[5], b[6]); };
+  o.userData.moving = true;
+  k.group.add(o);
+  oneDumbbell(k, o, g.kg, g.r);
+  k.poses.push(put);
+  k.reach.push((s) => { put(s); return corners(o); });
 }
 
 /** Брусья: с каждой стороны гнутая рама из трубы, снизу полозья и поперечины, на поручнях — резиновые накладки. */

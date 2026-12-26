@@ -2,6 +2,7 @@ import type { Exercise } from '../../data/db';
 import type { Move } from '../stage';
 import { biceps } from './biceps';
 import { chest } from './chest';
+import { triceps } from './triceps';
 import type { MoveInfo, Moves } from './types';
 
 export type { MoveInfo } from './types';
@@ -13,7 +14,7 @@ export type { MoveInfo } from './types';
 //      не проходит ли тело сквозь снаряды — scripts/moves/clash.mjs;
 //   3) запись в файле группы рядом (chest.ts, biceps.ts, …);
 //   4) node scripts/moves/pictures.mjs <id> — картинки для списка во всех темах.
-export const MOVES: Moves = { ...chest, ...biceps };
+export const MOVES: Moves = { ...chest, ...biceps, ...triceps };
 
 export const moveOf = (e: Pick<Exercise, 'name' | 'catalogId'>): MoveInfo | undefined => MOVES[e.catalogId ?? e.name];
 

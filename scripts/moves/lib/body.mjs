@@ -163,6 +163,18 @@ export class Body {
     p.y += y; p.z += z;
     return this.legTo(s, { p: side(p), q: sideQ(foot), pole: pole ?? side(dir), toes: heel ? sideQ(flat) : null });
   }
+  /**
+   * Стопа опирается на пятку, носок поднят: up — наклон стопы к полу, °. x — от середины наружу, z — где пятка касается пола.
+   * Возвращает, где при этом голеностоп: нога считается отдельно (legTo).
+   */
+  heelOn(s, { x, z, y = 0, yaw = 0, up, sink = 0.002 }) {
+    const { fig } = this, sole = soleOf(fig), dir = V(-Math.sin(rad(yaw)), 0, Math.cos(rad(yaw)));
+    const q = new THREE.Quaternion().setFromAxisAngle(Y.clone().cross(dir).normalize(), rad(-up)).multiply(spin(Y, sole.yaw - yaw));
+    const part = this.patch('foot', /^(foot|toes)_r/), a = fig.joint(fig.pose({}).world, 'foot_r'), v = V(0, 0, 0), low = V(0, Infinity, 0);
+    for (const i of part.ids) { v.fromArray(fig.rest.P, i * 3).sub(a).applyQuaternion(q); if (v.y < low.y) low.copy(v); }
+    const p = V(-x, y - sink - low.y, z - low.z);
+    return s === 'r' ? { p, q } : { p: flip(p), q: flipQ(q) };
+  }
   /** Обе стопы: одинаково или { r, l } — каждая по-своему. */
   steps(f) { return SIDES.map((s) => this.step(s, f[s] ?? f)); }
   /** Середина стопы (под сводом) в этом же описании — над ней держится центр тяжести. */

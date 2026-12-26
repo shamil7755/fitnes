@@ -1,5 +1,5 @@
 // Упражнения лёжа: жим штанги, жим и разводка гантелей — на прямой и на наклонной скамье.
-import { GRIP, Man, V, deg, lerp, rad, round } from './kit.mjs';
+import { GRIP, Man, V, deg, elbowTo, lerp, rad, round } from './kit.mjs';
 import { gripFor } from './grip.mjs';
 
 const START = { flexion: 78, abduction: 16, rotation: -30, elbow: 12, supination: -140, deviation: 0 };
@@ -46,13 +46,13 @@ export function barbellPress(fig, log, { bench, tech, rhythm, plates, rack, leve
     for (let i = 0; i < P.length; i += 3) { const dz = P[i + 2] - z; if (Math.abs(dz) < R) { const h = P[i + 1] + Math.sqrt(R ** 2 - dz * dz); if (h > m) { m = h; at = [P[i], P[i + 1], P[i + 2]]; } } }
     return { y: m, at };
   };
-  // локоть под грифом: предплечье отвесно, если смотреть сбоку
-  const goal = (at, soft = 1, prev) => ({ at, prev, wrist: tech.wrist, rest: ({ elbow, wrist }) => (elbow.z - wrist.z) * 60 * soft });
+  // локоть под грифом: предплечье отвесно, если смотреть сбоку (tech.pole — ещё и куда он отведён, если хват узкий)
+  const goal = (at, soft = 1, prev) => ({ at, prev, wrist: tech.wrist, rest: (r) => [(r.elbow.z - r.wrist.z) * 60 * soft, ...(tech.pole ? elbowTo(r, tech.pole, 60) : [])] });
 
-  // низ: гриф на груди; ширина хвата такая, чтобы предплечья стояли отвесно
+  // низ: гриф на груди; ширина хвата такая, чтобы предплечья стояли отвесно (или задана: tech.half — от середины)
   let low = { ...START, hand: tech.wrist, flexion: 5, abduction: 60, rotation: -10, elbow: 90, protraction: tech.retract[0], ...tech.start }, half = 0.38, barLow = bench.top + (tech.rise ?? 0.3);
   for (let it = 0; it < 4; it++) {
-    const s = man.reach(low, (a, [h]) => ({ ...goal(V(-h, barLow, tech.touch)), more: (r) => [(r.elbow.x - r.wrist.x) * 300] }), { extra: [[half, 0.25, 0.5]] });
+    const s = man.reach(low, (a, [h]) => ({ ...goal(V(-h, barLow, tech.touch)), more: (r) => (tech.half ? [] : [(r.elbow.x - r.wrist.x) * 300]) }), { extra: [tech.half ? [tech.half, tech.half, tech.half] : [half, 0.25, 0.5]] });
     low = s.arm; half = s.extra[0];
     const c = chestY(low, tech.touch);
     if (it === 3) {
@@ -69,7 +69,8 @@ export function barbellPress(fig, log, { bench, tech, rhythm, plates, rack, leve
   let prev = top;
   const bar = [];
   const frames = man.repeat(rhythm, (time, u) => {
-    const back = rhythm.rising(time) ? 1 - (1 - u) ** 1.35 : u; // вверх гриф сначала уходит к плечам
+    // вверх гриф сначала уходит к плечам; при узком хвате (tech.curve) — почти отвесно вверх, а к плечам уже на прямых руках: локти остаются у корпуса
+    const back = tech.curve ? u ** tech.curve : rhythm.rising(time) ? 1 - (1 - u) ** 1.35 : u;
     const at = V(-half, lerp(barLow, barTop, u), lerp(tech.touch, tech.over, back));
     const start = { ...prev, protraction: lerp(tech.retract[0], tech.retract[1], u) }, was = prev;
     prev = man.reach(start, () => goal(at, 0.3 + 0.7 * (1 - u), was), { iters: 40 }).arm;
