@@ -5,9 +5,16 @@ import { SIDES, type Kit, type P3, type Sample, type Side } from './kit';
 
 /**
  * Блочная стойка: z — передняя труба, по которой ездит каретка; pulley — высота ролика; face — куда смотрит ролик: −1 — к −z (человек стоит перед стойкой лицом к ней).
- * hold — что на тросе: bar — прямая рукоять, rope — канат, v — две параллельные ручки (half — от середины до каждой); r — радиус рукояти; rope — самая короткая длина троса (груз стоит на месте).
+ * hold — что на тросе: bar — прямая рукоять, rope — канат, v — две параллельные ручки (half — от середины до каждой), cuff — манжета на голеностопе; r — радиус рукояти (у манжеты — толщина кольца);
+ * rope — самая короткая длина троса (груз стоит на месте).
  */
-export interface Column { kind: 'column'; z: number; pulley: number; face?: 1 | -1; hold: 'bar' | 'rope' | 'v'; r: number; rope: number; width?: number; half?: number }
+export interface Column { kind: 'column'; z: number; pulley: number; face?: 1 | -1; hold: 'bar' | 'rope' | 'v' | 'cuff'; r: number; rope: number; width?: number; half?: number; cuff?: Cuff }
+/**
+ * Манжета на голеностопе: side — нога, ring — где кольцо: 0 — спереди, 90 — снаружи, 180 — сзади, −90 — изнутри, °; high — ширина ленты, м;
+ * skin — радиусы ноги под ней: строки снизу вверх, в строке — по кругу от переда к наружной стороне. Где манжета — в tracks.cuff: середина и поворот (y — вверх по голени, z — вперёд).
+ * Все эти числа считает scripts/moves/lib/kick-cuff.mjs.
+ */
+export interface Cuff { side: 'r' | 'l'; ring: number; high: number; skin: number[][] }
 
 const V = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
 const POST = 0.07, WHEEL = 0.045, LINE = 0.062; // LINE — на сколько трос идёт впереди передней трубы
@@ -46,7 +53,7 @@ export function column(k: Kit, g: Column) {
     feet(o, [[-0.375, 0, z], [0.375, 0, z]], 0.05, 0.082);
     for (const s of SIDES) beam(o, F, [s * 0.2, 0.055, z], [s * 0.022, 0.3, z], 0.032, 0.032);
   }
-  const pack = k.stack(o, { x: 0, z: zs, base: 0.13, width: 0.3, depth: 0.12, count: 15, picked: g.hold === 'rope' ? 5 : 6, height: yt - 0.04, turn: true });
+  const pack = k.stack(o, { x: 0, z: zs, base: 0.13, width: 0.3, depth: 0.12, count: 15, picked: g.hold === 'rope' ? 5 : g.hold === 'cuff' ? 3 : 6, height: yt - 0.04, turn: true });
   // отверстия, по которым переставляют каретку
   for (let y = 0.3; y < yt - 0.12; y += 0.1) if (Math.abs(y - g.pulley) > 0.09) bar(o, R, [0, y, POST / 2 - 0.001], [0, y, POST / 2 + 0.0008], 0.0075, 14);
   // два ролика над балкой: трос поднимается от груза и спускается к каретке
@@ -60,7 +67,8 @@ export function column(k: Kit, g: Column) {
   const drop = k.cable(o);
   // каретка с фиксатором и роликом
   box(o, mat('plate'), 0.094, 0.15, 0.094, 0, g.pulley, 0, 0.01);
-  knob(o, [0.047, g.pulley + 0.03, 0], [0.085, g.pulley + 0.03, 0], 0.024);
+  const [yk, xk] = g.hold === 'cuff' && g.pulley < 0.3 ? [g.pulley - 0.05, 0.06] : [g.pulley + 0.03, 0.085]; // у самого пола фиксатор ниже и короче: рядом косынка
+  knob(o, [0.047, yk, 0], [xk, yk, 0], 0.024);
   for (const s of SIDES) box(o, F, 0.005, 0.06, 0.1, s * 0.0165, g.pulley, 0.047 + 0.045, 0.002);
   k.pulley(o, [0, g.pulley, LINE + WHEEL], 'x', WHEEL, undefined, false);
   bar(o, S, [-0.024, g.pulley, LINE + WHEEL], [0.024, g.pulley, LINE + WHEEL], 0.008, 16);
@@ -116,6 +124,9 @@ export function column(k: Kit, g: Column) {
       pull(end.copy(h.position).addScaledVector(y, 0.2));
     });
     k.reach.push((s) => hands(s).map(({ p }) => p.clone()));
+  } else if (g.hold === 'cuff') {
+    pull(V(0, g.pulley, wheel.z + face * 0.4)); // трос сразу на месте: по нему считается кадр
+    cuff(k, g.cuff!, g.r, wheel, pull);
   } else rope(k, g.r, () => wheel, pull);
 }
 
@@ -162,5 +173,68 @@ export function rope(k: Kit, r: number, from: () => THREE.Vector3, pull: (to: TH
     pull(at.clone().addScaledVector(d, 0.09));
   });
   k.reach.push((s) => hands(s).flatMap(({ p, d: a }) => [p.clone().addScaledVector(a, 0.1), p.clone().addScaledVector(a, -0.1)]));
+}
+
+/** Лента вокруг ноги: skin(доля высоты, угол) — радиус кожи, lay — [над кожей, толщина], span — [от, до] по высоте; arc — кусок круга [от, до], радианы, без него лента замкнута. side — куда растёт угол: 1 — к +x. */
+function band(skin: (v: number, a: number) => number, high: number, side: number, [gap, t]: [number, number], span: [number, number], arc?: [number, number]) {
+  const y0 = (span[0] - 0.5) * high, y1 = (span[1] - 0.5) * high, c = Math.min(t * 0.48, 0.0042), edge: [number, number][] = [];
+  // сечение: скруглённый прямоугольник [от кожи, высота]
+  for (const [o, y, from] of [[t - c, y1 - c, 0], [c, y1 - c, 1], [c, y0 + c, 2], [t - c, y0 + c, 3]]) for (let i = 0; i <= 4; i++) { const f = (from + i / 4) * Math.PI / 2; edge.push([o + c * Math.cos(f), y + c * Math.sin(f)]); }
+  const n = edge.length, m = arc ? 28 : 72, pos: number[] = [], idx: number[] = [], put = (a: number, k: number) => {
+    for (const [o, y] of edge) { const oo = t / 2 + (o - t / 2) * k, yy = (y0 + y1) / 2 + (y - (y0 + y1) / 2) * k, r = skin(yy / high + 0.5, a) + gap + oo; pos.push(side * r * Math.sin(a), yy, r * Math.cos(a)); }
+  };
+  if (arc) { put(arc[0], 0); for (let i = 0; i <= m; i++) put(arc[0] + ((arc[1] - arc[0]) * i) / m, 1); put(arc[1], 0); } else for (let i = 0; i < m; i++) put((i / m) * Math.PI * 2, 1);
+  const rings = pos.length / 3 / n;
+  for (let i = 0; i < (arc ? rings - 1 : rings); i++) for (let e = 0; e < n; e++) {
+    const a = i * n + e, a1 = i * n + ((e + 1) % n), b = ((i + 1) % rings) * n + e, b1 = ((i + 1) % rings) * n + ((e + 1) % n);
+    idx.push(...(side > 0 ? [a, b1, a1, a, b, b1] : [a, a1, b1, a, b1, b]));
+  }
+  const g = new THREE.BufferGeometry().setIndex(idx);
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.computeVertexNormals();
+  return g;
+}
+
+/** Манжета: мягкая лента, ремень поверх неё, кольцо в петле. Кольцо откидывается туда, куда тянет трос; from — ролик, pull(точка) — подвести трос к карабину. */
+export function cuff(k: Kit, g: Cuff, wire: number, from: THREE.Vector3, pull: (to: THREE.Vector3) => void) {
+  const PAD = 0.009, LOOP = 0.007, RING = 0.034, HOOK = 0.056, S = k.mat('steel'), R = k.mat('rubber'), out = g.side === 'r' ? -1 : 1, turn = g.ring * Math.PI / 180;
+  const ringAt = (row: number[], a: number) => { // плавно между измеренными углами
+    const n = row.length, x = (((a / (2 * Math.PI)) % 1) + 1) % 1 * n, i = Math.floor(x), f = x - i, [p, q, r, s] = [-1, 0, 1, 2].map((e) => row[(i + e + n) % n]);
+    return q + 0.5 * f * (r - p + f * (2 * p - 5 * q + 4 * r - s + f * (3 * (q - r) + s - p)));
+  };
+  const skin = (v: number, a: number) => { const x = Math.min(1, Math.max(0, v)) * (g.skin.length - 1), i = Math.min(Math.floor(x), g.skin.length - 2), f = x - i; return ringAt(g.skin[i], a) * (1 - f) + ringAt(g.skin[i + 1], a) * f; };
+  const o = new THREE.Group(), ring = new THREE.Group(), hook = new THREE.Group();
+  for (const p of [o, ring, hook]) p.userData.moving = true;
+  k.group.add(o, hook);
+  o.add(ring);
+  k.add(o, band(skin, g.high, out, [-0.001, PAD], [0, 1]), k.mat('pad'));
+  k.add(o, band(skin, g.high, out, [PAD - 0.002, 0.0032], [0.24, 0.76]), R);
+  k.add(o, band(skin, g.high, out, [PAD + 0.0008, 0.0026], [0.27, 0.73], [turn + 1.2, turn + 2.5]), R); // хвост ремня на липучке
+  const nu = V(out * Math.sin(turn), 0, Math.cos(turn)), tau = V(out * Math.cos(turn), 0, -Math.sin(turn)), rho = skin(0.5, turn) + PAD + LOOP, w = 0.019;
+  const loop = k.box(o, R, 0.026, 0.021, LOOP + 0.004, 0, 0, 0, 0.003);
+  loop.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(nu.clone().cross(V(0, -1, 0)), V(0, 1, 0), nu));
+  loop.position.copy(nu).multiplyScalar(rho - 0.0015);
+  ring.position.copy(nu).multiplyScalar(rho);
+  k.tube(ring, S, [[0, 0, 0], [w, 0, 0], [w, RING * 0.5, 0], [w * 0.5, RING, 0], [-w * 0.5, RING, 0], [-w, RING * 0.5, 0], [-w, 0, 0], [0, 0, 0]], wire, 0.009, 12);
+  clip(k, hook, -0.0075);
+  const h = V(0, 0, 0), d = V(0, 0, 0), x = V(0, 0, 0), y = V(0, 0, 0), z = V(0, 0, 0), end = V(0, 0, 0), q = new THREE.Quaternion(), m = new THREE.Matrix4();
+  k.poses.push(({ at }) => {
+    const c = at.cuff;
+    if (!c) return;
+    o.position.set(c[0], c[1], c[2]);
+    o.quaternion.set(c[3], c[4], c[5], c[6]);
+    h.copy(ring.position).applyQuaternion(o.quaternion).add(o.position);
+    d.copy(from).sub(h).applyQuaternion(q.copy(o.quaternion).invert());
+    const b = Math.atan2(d.y, Math.max(1e-6, d.dot(nu)));
+    y.copy(nu).multiplyScalar(Math.cos(b)).setY(Math.sin(b));
+    ring.quaternion.setFromRotationMatrix(m.makeBasis(tau, y, z.crossVectors(tau, y)));
+    hook.position.copy(y).multiplyScalar(RING).applyQuaternion(o.quaternion).add(h);
+    y.copy(from).sub(hook.position).normalize();
+    x.copy(tau).applyQuaternion(o.quaternion);
+    x.addScaledVector(y, -x.dot(y)).normalize();
+    hook.quaternion.setFromRotationMatrix(m.makeBasis(x, y, z.crossVectors(x, y)));
+    pull(end.copy(hook.position).addScaledVector(y, HOOK));
+  });
+  k.reach.push(({ at }) => (at.cuff ? [V(at.cuff[0], at.cuff[1], at.cuff[2])] : []));
 }
 export type { P3, Side };
