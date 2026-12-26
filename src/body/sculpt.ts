@@ -28,7 +28,8 @@ export interface FlexUniforms { flexMap: { value: THREE.Texture }; flexAmount: {
 export function levelOf(levels: Record<string, number>, cell: number): number | undefined {
   const m = CELL_MUSCLE[cell];
   if (!m) return undefined;
-  const side = cell % 2 ? '@l' : '@r', part = MUSCLES_3D[m][1]; // у каждой мышцы две клетки: чётная — правая
+  const at = cell > 384 && cell < 393 ? cell + 1 : cell; // широкие сухожилия идут после одной непарной клетки (белая линия живота): у них правая — нечётная
+  const side = at % 2 ? '@l' : '@r', part = MUSCLES_3D[m][1]; // у каждой мышцы две клетки: чётная — правая
   return levels[m + side] ?? levels[m] ?? levels[part + side] ?? levels[part];
 }
 
