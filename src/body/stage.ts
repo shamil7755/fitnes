@@ -172,6 +172,9 @@ export function createStage(el: HTMLElement, move: Move, { view, still = false, 
     if (!p) return list.length && list.length === move.phases.length ? 1 : 0; // другая сторона отдыхает
     const x = (t - p.from) / (p.to - p.from);
     if (p.id === 'hold') return 0.9;
+    if (list.some((q) => q.id === 'hold')) { // поза: выход из неё ослабляет подсветку плавно, вход так же возвращает
+      return p.id === 'down' ? 0.9 - 0.55 * smooth(x) : p.id === 'up' ? 0.35 + 0.55 * smooth(x) : p.id === 'touch' ? 0.35 : 0.9;
+    }
     if (p.id === 'up') return 1 - 0.35 * smooth(x);
     if (p.id === 'top') return 0.65 * (1 - smooth(x));
     // опускание и пауза внизу — одно нарастание

@@ -47,12 +47,12 @@ async function place(kind) {
 /** Дождаться своей очереди. Место освобождается само, когда программа закончится. */
 export async function turn(kind) {
   try { os.setPriority(os.constants.priority.PRIORITY_BELOW_NORMAL); } catch { /* не страшно */ } // чтобы компьютер не тормозил у хозяина
+  if (process.env.FITNES_NOW) return; // перепроверка перед выпуском идёт без очереди: сколько программ сразу, решает тот, кто её запустил
   const told = setTimeout(() => console.log('жду очереди: компьютер занят другими расчётами'), 8000);
   let free = () => {}, gate = () => {};
   process.on('exit', () => { gate(); free(); });
   for (const s of ['SIGINT', 'SIGTERM']) process.on(s, () => process.exit(1));
   free = await place(kind);
-  if (process.env.FITNES_NOW) return clearTimeout(told); // перепроверка перед выпуском: не ждать, пока спадёт нагрузка
   gate = await place('gate');
   // Предыдущей программе — время разогнаться: сразу после запуска её нагрузку ещё не видно.
   // Дольше шести минут не ждать: процессор может быть занят чем-то совсем другим, а входят всё равно по одной.
