@@ -341,7 +341,7 @@ button { cursor: pointer; }
 .move-keys .wide { padding: 0 16px; }
 .move-keys button[aria-pressed='true'] { background: var(--accent); color: var(--accent-ink); }
 .move-beats { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
-.move-beats div:only-child { grid-column: 1 / -1; }
+.move-beats div:last-child:nth-child(odd) { grid-column: 1 / -1; }
 .move-beats div { position: relative; isolation: isolate; overflow: hidden; padding: 9px 8px; border-radius: 10px; background: var(--bg); color: var(--muted); font-size: 14px; font-weight: 600; text-align: center; }
 .move-beats div::before { content: ''; position: absolute; inset: 0; z-index: -1; background: color-mix(in srgb, var(--accent) 30%, transparent); transform: scaleX(var(--k, 0)); transform-origin: left; }
 .move-beats .on { color: var(--text); }
