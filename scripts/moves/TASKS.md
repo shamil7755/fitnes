@@ -223,3 +223,7 @@ Reuse the jump solver from `jumps`, `box` from `lunge.ts`.
 ## dance — aerobics, step, barre
 100561 step-touch · 100560 grapevine · 100565 box-step · 100548 step-v-step — step platform · 100554 step-knee-lift · 100567 salsa-basic · 100531 barre-demi-plie — barre rail · 100545 barre-chair-pulses.
 Soft natural arms, weight really shifts from foot to foot, feet do not slide.
+
+## sidesteps — side steps, cable adduction, assisted skills
+1353 lateral-squat-walk — half squat, small steps to the side, two one way and two back, no band · 90081 band-side-steps — the same with a loop band (`band`), see the text · 115 cable-hip-adduction — low pulley, cuff (kick.ts) on the ankle next to the column, the leg moves inward across the standing leg · 90077 — see the text: bodyweight or
+dumbbells; report which finished exercise it equals · 100695 assisted-pistol — the hand holds a post or strap · 100702 wall-handstand — chest to the wall, `wall` gear · 90073 is in `quadruped`.
