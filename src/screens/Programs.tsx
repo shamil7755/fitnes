@@ -189,7 +189,7 @@ export function PickExercise({ dayId }: { dayId: number }) {
   const nav = useNav();
   const [q, setQ] = useState('');
   const all = useExercises(), late = useDeferredValue(q);
-  const matched = useMemo(() => { const { top, rest } = search(all ?? [], 'all', late); return [...top, ...rest]; }, [all, late]);
+  const { matched, as, near } = useMemo(() => { const { top, rest, ...more } = search(all ?? [], 'all', late); return { matched: [...top, ...rest], ...more }; }, [all, late]);
   const shown = matched.slice(0, 60);
   const pick = async (exerciseId: number) => {
     await db.dayItems.add({ dayId, exerciseId, plan: '3 подхода по 10–12 повторений', order: Date.now() } as DayItem);
@@ -200,11 +200,16 @@ export function PickExercise({ dayId }: { dayId: number }) {
       <Bar title="Выберите упражнение" />
       <div className="body">
         <SearchField value={q} onChange={setQ} />
-        <div className="card flush list">
+        {near && matched.length > 0 && <div className="sect-label">Точного совпадения нет, вот похожие</div>}
+        {all && matched.length === 0 && <div className="card empty">Ничего не нашлось. Попробуйте другое слово.</div>}
+        <div className="card flush list" hidden={matched.length === 0}>
           {shown.map((e) => (
             <button className="item" key={e.id} onClick={() => pick(e.id)}>
               <GroupPicture id={iconGroup(e.groups)} />
-              <span className="grow">{e.name}</span>
+              <span className="grow">
+                {e.name}
+                {as.has(e.id) && <div className="sub">Также называют: {as.get(e.id)}</div>}
+              </span>
               <Icon name="plus" size={20} />
             </button>
           ))}

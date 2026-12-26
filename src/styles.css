@@ -311,6 +311,11 @@ button { cursor: pointer; }
 .search.top { position: sticky; top: calc(env(safe-area-inset-top) + 24px); z-index: 4; margin: 0 -16px -10px; padding: 0 16px 10px; background: var(--bg); }
 .search.top .search-x { right: 16px; }
 
+/* Подсказки между строкой поиска и списком: не больше трёх рядов */
+.hints { display: flex; flex-wrap: wrap; gap: 6px; max-height: 114px; overflow: hidden; }
+.hint { min-height: 34px; padding: 6px 11px; border: 1px solid var(--dim); border-radius: 99px; background: var(--card); color: var(--text); font-size: 13px; font-weight: 600; white-space: nowrap; }
+.hint:active { background: var(--accent); color: var(--accent-ink); }
+
 /* Популярные над чертой в списке категории */
 .sect-label { font-size: 13px; color: var(--muted, var(--faint)); margin: 4px 4px -4px; }
 .divider { display: flex; align-items: center; gap: 10px; margin: 6px 0; color: var(--muted, var(--faint)); font-size: 13px; }

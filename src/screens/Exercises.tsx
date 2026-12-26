@@ -12,7 +12,7 @@ import { SplitWheel, Wheel, range } from '../components/Wheel';
 import { click, signal } from '../sound';
 import { toast } from '../toast';
 import { timer } from '../data/timer';
-import { search, useExercises } from '../data/search';
+import { alsoCalled, countIn, hints, search, useExercises } from '../data/search';
 import { KegelLog } from './Kegel';
 import { TourButton, TourLink } from '../tour/Tour';
 import { useCardStart, useLook } from '../tour/look';
@@ -79,21 +79,45 @@ import { fmt, fromMass, massLabel, setSettings, toMass, useSettings } from '../d
 import { fullDate, today } from '../data/dates';
 import { DateInput, useDay } from '../components/DateInput';
 
-/** Поиск упражнений. Крестик стирает запрос; клавиатура при этом не прячется и не появляется. */
-export function SearchField({ value, onChange, label = 'Поиск упражнения', className = '', tour }: { value: string; onChange: (v: string) => void; label?: string; className?: string; tour?: string }) {
+/**
+ * Поиск упражнений и подсказки под ним. Крестик стирает запрос; клавиатура при этом не прячется и не появляется.
+ * id — в какой категории ищем ('all' — везде). Подсказки появляются, когда человек нажал на строку, и меняются с каждой буквой.
+ */
+export function SearchField({ id = 'all', value, onChange, label = 'Поиск упражнения', className = '', tour }: { id?: string; value: string; onChange: (v: string) => void; label?: string; className?: string; tour?: string }) {
+  const all = useExercises(), late = useDeferredValue(value);
+  const [open, setOpen] = useState(false);
+  const shown = open || !!value;
+  const list = useMemo(() => (shown && all ? hints(all, id, late) : []), [shown, all, id, late]);
+  const input = useRef<HTMLInputElement>(null);
   return (
-    <div className={'search ' + className}>
-      <input className="input" type="search" enterKeyHint="search" autoCorrect="off" spellCheck={false} placeholder="Поиск: название или снаряд" aria-label={label} data-tour={tour} value={value}
-        onChange={(e) => onChange(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && e.currentTarget.blur()} />
-      {value && <button className="search-x" aria-label="Стереть запрос" onMouseDown={(e) => e.preventDefault()} onClick={() => onChange('')}>×</button>}
-    </div>
+    <>
+      <div className={'search ' + className}>
+        <input ref={input} className="input" type="search" enterKeyHint="search" autoCorrect="off" spellCheck={false} placeholder="Мышца, снаряд или название" aria-label={label} data-tour={tour} value={value}
+          onFocus={() => setOpen(true)} onBlur={() => setOpen(false)}
+          onChange={(e) => onChange(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && e.currentTarget.blur()} />
+        {value && <button className="search-x" aria-label="Стереть запрос" onMouseDown={(e) => e.preventDefault()} onClick={() => onChange('')}>×</button>}
+      </div>
+      {list.length > 0 && (
+        <div className="hints" role="group" aria-label="Подсказки к поиску">
+          {/* Нажатие не забирает курсор из строки: клавиатура остаётся, можно дописывать. */}
+          {list.map((h) => (
+            <button className="hint" key={h.label} onMouseDown={(e) => e.preventDefault()} onClick={() => {
+              click('tick');
+              onChange(h.q);
+              const el = input.current;
+              if (el && document.activeElement === el) requestAnimationFrame(() => { el.setSelectionRange(h.q.length, h.q.length); el.scrollLeft = el.scrollWidth; });
+            }}>{h.label}</button>
+          ))}
+        </div>
+      )}
+    </>
   );
 }
 
 export function Groups() {
   const nav = useNav();
   const all = useExercises();
-  const counts = useMemo(() => all && { total: all.length, by: new Map(GROUPS.map((g) => [g.id, all.filter((e) => e.groups.includes(g.id)).length])) }, [all]);
+  const counts = useMemo(() => all && { total: countIn(all, 'all'), by: new Map(GROUPS.map((g) => [g.id, countIn(all, g.id)])) }, [all]);
   const body = useRef<HTMLDivElement>(null);
   const [q, setQ] = useState('');
   const late = useDeferredValue(q); // буквы появляются сразу, а список догоняет
@@ -160,7 +184,7 @@ function ExercisePicture({ ex }: { ex: Exercise }) {
 const listClass = (list: Exercise[]) => 'card flush list' + (list.some((e) => moveOf(e) || stillOf(e)) ? ' pics' : '');
 
 /** Строка списка: пока набирают запрос, строки, которые остались, не рисуются заново. */
-const Row = memo(function Row({ e }: { e: Exercise }) {
+const Row = memo(function Row({ e, as }: { e: Exercise; as?: string }) {
   const nav = useNav();
   return (
     <button className="item" onClick={() => nav.push({ s: 'exercise', id: e.id })}>
@@ -168,6 +192,7 @@ const Row = memo(function Row({ e }: { e: Exercise }) {
       <span className="grow">
         {e.name}
         <div className="sub">{e.equipment}</div>
+        {as && <div className="sub">Также называют: {as}</div>}
       </span>
       <span className="chev"><Icon name="chev" size={18} /></span>
     </button>
@@ -177,7 +202,7 @@ const Row = memo(function Row({ e }: { e: Exercise }) {
 /** Упражнения категории id ('all' — все) по запросу q: популярные — над чертой, за ними остальные, порциями. */
 const Found = memo(function Found({ id, q }: { id: string; q: string }) {
   const all = useExercises();
-  const { top, rest } = useMemo(() => search(all ?? [], id, q), [all, id, q]);
+  const { top, rest, as, near } = useMemo(() => search(all ?? [], id, q), [all, id, q]);
   const [more, setMore] = useState({ q, limit: PAGE });
   // Сначала то, что помещается на экран, остальные строки следом: телефон не рисует их все на каждую букву запроса.
   const [full, setFull] = useState<string | null>(null);
@@ -193,11 +218,12 @@ const Found = memo(function Found({ id, q }: { id: string; q: string }) {
           {q.trim() ? 'Ничего не нашлось. Попробуйте другое слово или добавьте своё упражнение через «+».' : 'В этой группе пока нет упражнений. Нажмите «+», чтобы добавить своё.'}
         </div>
       )}
+      {near && top.length + rest.length > 0 && <div className="sect-label">Точного совпадения нет, вот похожие</div>}
       {pop.length > 0 && (
         <>
           <div className="sect-label">Популярные</div>
           <div className={listClass(pop)}>
-            {pop.map((e) => <Row key={e.id} e={e} />)}
+            {pop.map((e) => <Row key={e.id} e={e} as={as.get(e.id)} />)}
           </div>
         </>
       )}
@@ -207,7 +233,7 @@ const Found = memo(function Found({ id, q }: { id: string; q: string }) {
           {list.map((e, i) => (
             <Fragment key={e.id}>
             {i === firstHelper && <div className="date-head" style={{ borderTop: i ? '1px solid var(--line)' : 0 }}>Также задействуют: {groupById(id)?.name.toLowerCase()}</div>}
-            <Row e={e} />
+            <Row e={e} as={as.get(e.id)} />
             </Fragment>
           ))}
         </div>
@@ -229,7 +255,7 @@ export function GroupList({ id }: { id: string }) {
     <div className="screen">
       <Bar title={id === 'all' ? 'Все упражнения' : groupById(id)?.name} right={<button className="icon-btn" aria-label="Добавить упражнение" onClick={() => nav.push({ s: 'exerciseEdit', group: id === 'all' ? undefined : id })}><Icon name="plus" /></button>} />
       <div className="body">
-        <SearchField value={q} onChange={setQ} />
+        <SearchField id={id} value={q} onChange={setQ} />
         <Found id={id} q={late} />
       </div>
     </div>
@@ -511,6 +537,7 @@ function HowPopup({ ex, record, first = false, onClose }: { ex: Exercise; record
     return () => (clearTimeout(t), window.removeEventListener('keydown', esc));
   }, [stays]);
   const muscles = ex.groups.map((g) => groupById(g)?.name).filter(Boolean).join(', ');
+  const all = useExercises(), called = useMemo(() => (all ? alsoCalled(all, ex.id) : []), [all, ex.id]);
   return (
     <div className="popup-back" onClick={look.leave}>
       <div className={'popup' + (stays ? ' popup-move' : '')} role="dialog" aria-modal="true" aria-label={`Техника: ${ex.name}`} onClick={stays ? (e) => e.stopPropagation() : undefined}
@@ -534,6 +561,7 @@ function HowPopup({ ex, record, first = false, onClose }: { ex: Exercise; record
         {move ? <ol className="move-tips">{move.tips.map((t) => <li key={t}>{t}</li>)}</ol>
           : <div className="muted" style={{ fontSize: 14, lineHeight: 1.5 }}>{ex.howTo || 'Описание техники пока не добавлено.'}</div>}
         {ex.equipment && <div className="faint" style={{ fontSize: 13 }}>Снаряд: {ex.equipment}</div>}
+        {called.length > 0 && <div className="faint" style={{ fontSize: 13 }}>Также называют: {called.join('; ')}</div>}
         {record && <div className="faint" style={{ fontSize: 13 }}>Рекорд: {record}</div>}
         {!stays && <div className="faint" style={{ fontSize: 12 }}>Закроется само через 20 секунд. Нажмите в любом месте или на крестик, чтобы закрыть сейчас.</div>}
       </div>
