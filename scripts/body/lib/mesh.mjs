@@ -93,6 +93,24 @@ export function taubin(P, I, iters, lambda = 0.5, mu = -0.53) {
   for (let it = 0; it < iters; it++) { pass(lambda); pass(mu); }
 }
 
+/** Разгладить только отмеченные места: mask 0…1 — сила в точке. Точки на плоскости симметрии с неё не сходят. */
+export function relax(P, I, mask, iters) {
+  const nv = P.length / 3, adj = adjacency(nv, I), plane = new Uint8Array(nv), ids = [];
+  for (let v = 0; v < nv; v++) { plane[v] = P[v * 3] === 0 ? 1 : 0; if (mask[v] > 0.01) ids.push(v); }
+  const next = new Float32Array(ids.length * 3);
+  for (let it = 0; it < iters; it++) {
+    ids.forEach((v, i) => {
+      let x = 0, y = 0, z = 0, n = 0;
+      for (let q = adj.start[v]; q < adj.start[v + 1]; q++) { const u = adj.nbr[q]; if (plane[v] && !plane[u]) { y += P[u * 3 + 1]; z += P[u * 3 + 2]; n++; } else { x += P[u * 3]; y += P[u * 3 + 1]; z += P[u * 3 + 2]; n++; } }
+      const k = 0.6 * mask[v];
+      next[i * 3] = plane[v] ? 0 : P[v * 3] + (x / n - P[v * 3]) * k;
+      next[i * 3 + 1] = P[v * 3 + 1] + (y / n - P[v * 3 + 1]) * k;
+      next[i * 3 + 2] = P[v * 3 + 2] + (z / n - P[v * 3 + 2]) * k;
+    });
+    ids.forEach((v, i) => { P[v * 3] = next[i * 3]; P[v * 3 + 1] = next[i * 3 + 1]; P[v * 3 + 2] = next[i * 3 + 2]; });
+  }
+}
+
 /** Нормали вершин (взвешены площадью). Вершины с одинаковым номером в weld считаются одной точкой. */
 export function vertexNormals(P, I, weld) {
   const nv = P.length / 3, N = new Float32Array(P.length);

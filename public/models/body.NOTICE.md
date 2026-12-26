@@ -1,5 +1,7 @@
 # Notice
 
+Applies to body.glb and body-rig.glb (both adapted from the release below: re-meshed into one surface, re-proportioned; body-rig.glb keeps the skeleton).
+
 ## Licences
 
 - **The repository** (pipeline, rig definitions, catalog, schemas, viewer, tools, tests, docs): MIT, see [LICENSE](https://github.com/robin38n/human-muscle-rig/blob/main/LICENSE).

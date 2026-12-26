@@ -3,6 +3,8 @@ import { useLiveQuery } from 'dexie-react-hooks';
 import { db, KEGEL_CATALOG_ID, type Exercise, type WorkSet } from '../data/db';
 import { GROUPS, groupById, iconMuscles, musclesOf } from '../data/catalog';
 import { BodyMap } from '../body/BodyMap';
+import { moveOf, movePicture } from '../body/moves';
+import { MoveView } from '../body/MoveView';
 import { Bar, Icon, useNav } from '../nav';
 import { Stopwatch } from '../components/Stopwatch';
 import { SplitWheel, Wheel, range } from '../components/Wheel';
@@ -111,6 +113,19 @@ export function Groups() {
 
 const PAGE = 60;
 
+/** Картинка упражнения в списке; пока её нет — фигура с работающими мышцами. */
+function ExercisePicture({ ex }: { ex: Exercise }) {
+  const { theme } = useSettings(), move = moveOf(ex);
+  const [broken, setBroken] = useState(false);
+  return (
+    <span className="ex-pic">
+      {move && !broken ? <img src={movePicture(move, theme)} alt="" onError={() => setBroken(true)} /> : <BodyMap muscles={iconMuscles(ex.groups)} size={48} side="auto" />}
+    </span>
+  );
+}
+/** Если в списке есть картинка, место под неё одинаковое у всех строк — названия стоят ровно. */
+const listClass = (list: Exercise[]) => 'card flush list' + (list.some((e) => moveOf(e)) ? ' pics' : '');
+
 export function GroupList({ id }: { id: string }) {
   const nav = useNav();
   const [q, setQ] = useState('');
@@ -132,7 +147,7 @@ export function GroupList({ id }: { id: string }) {
   const firstHelper = id === 'all' ? -1 : list.findIndex((e) => e.groups[0] !== id);
   const row = (e: Exercise) => (
     <button className="item" onClick={() => nav.push({ s: 'exercise', id: e.id })}>
-      <BodyMap muscles={iconMuscles(e.groups)} size={48} side="auto" />
+      <ExercisePicture ex={e} />
       <span className="grow">
         {e.name}
         <div className="sub">{e.equipment}</div>
@@ -154,14 +169,14 @@ export function GroupList({ id }: { id: string }) {
         {top.length > 0 && (
           <>
             <div className="sect-label">Популярные</div>
-            <div className="card flush list">
+            <div className={listClass(top)}>
               {top.map((e) => <Fragment key={e.id}>{row(e)}</Fragment>)}
             </div>
           </>
         )}
         {top.length > 0 && list.length > 0 && <div className="divider"><span>Остальные упражнения</span></div>}
         {list.length > 0 && (
-          <div className="card flush list">
+          <div className={listClass(list)}>
             {list.map((e, i) => (
               <Fragment key={e.id}>
               {i === firstHelper && <div className="date-head" style={{ borderTop: i ? '1px solid var(--line)' : 0 }}>Также задействуют: {title?.toLowerCase()}</div>}
@@ -434,33 +449,42 @@ export function ExerciseEdit({ group }: { group?: string }) {
   );
 }
 
-/** Окно с техникой: само закрывается через 10 секунд, нажатие закрывает раньше. */
+/**
+ * Окно с техникой. Если у упражнения есть показ в 3D, окно остаётся, пока его не закроют крестиком или нажатием рядом:
+ * фигуру вращают пальцем. Без показа — само закрывается через 20 секунд, нажатие закрывает раньше.
+ */
 function HowPopup({ ex, record, onClose }: { ex: Exercise; record?: string; onClose: () => void }) {
+  const move = moveOf(ex);
   // Ссылка, чтобы перерисовка экрана не перезапускала 20 секунд.
   const close = useRef(onClose);
   close.current = onClose;
   useEffect(() => {
-    const t = setTimeout(() => close.current(), 20000);
+    const t = move ? 0 : window.setTimeout(() => close.current(), 20000);
     const esc = (e: KeyboardEvent) => e.key === 'Escape' && close.current();
     window.addEventListener('keydown', esc);
     return () => (clearTimeout(t), window.removeEventListener('keydown', esc));
-  }, []);
+  }, [move]);
   const muscles = ex.groups.map((g) => groupById(g)?.name).filter(Boolean).join(', ');
   return (
     <div className="popup-back" onClick={onClose}>
-      <div className="popup" role="dialog" aria-modal="true" aria-label={`Техника: ${ex.name}`}>
-        <div className="popup-timer" aria-hidden="true" />
+      <div className={'popup' + (move ? ' popup-move' : '')} role="dialog" aria-modal="true" aria-label={`Техника: ${ex.name}`} onClick={move && ((e) => e.stopPropagation())}>
+        {!move && <div className="popup-timer" aria-hidden="true" />}
         <PopupClose onClose={onClose} />
         <div style={{ fontWeight: 700, fontSize: 17, lineHeight: 1.25, paddingRight: 30 }}>{ex.name}</div>
-        <div className="how-figure">
-          <BodyMap muscles={musclesOf(ex.groups)} size={150} />
-        </div>
-        {muscles && <div className="muted" style={{ fontSize: 14 }}>Работают: {muscles}</div>}
+        {move ? (
+          <MoveView info={move} />
+        ) : (
+          <div className="how-figure">
+            <BodyMap muscles={musclesOf(ex.groups)} size={150} />
+          </div>
+        )}
+        {muscles && !move && <div className="muted" style={{ fontSize: 14 }}>Работают: {muscles}</div>}
         <div style={{ fontWeight: 700, fontSize: 16, marginTop: 4 }}>Техника</div>
-        <div className="muted" style={{ fontSize: 14, lineHeight: 1.5 }}>{ex.howTo || 'Описание техники пока не добавлено.'}</div>
+        {move ? <ol className="move-tips">{move.tips.map((t) => <li key={t}>{t}</li>)}</ol>
+          : <div className="muted" style={{ fontSize: 14, lineHeight: 1.5 }}>{ex.howTo || 'Описание техники пока не добавлено.'}</div>}
         {ex.equipment && <div className="faint" style={{ fontSize: 13 }}>Снаряд: {ex.equipment}</div>}
         {record && <div className="faint" style={{ fontSize: 13 }}>Рекорд: {record}</div>}
-        <div className="faint" style={{ fontSize: 12 }}>Закроется само через 20 секунд. Нажмите в любом месте или на крестик, чтобы закрыть сейчас.</div>
+        {!move && <div className="faint" style={{ fontSize: 12 }}>Закроется само через 20 секунд. Нажмите в любом месте или на крестик, чтобы закрыть сейчас.</div>}
       </div>
     </div>
   );

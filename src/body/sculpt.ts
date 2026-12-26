@@ -1,0 +1,114 @@
+import * as THREE from 'three';
+import { CELL_MUSCLE, CELL_OTHER, MUSCLES_3D, PALETTE } from './muscles3d';
+
+// Общая отрисовка фигуры: материал с линиями мышц и палитра «клетка на мышцу».
+// Ею пользуются фигура на главной (Body3D) и показ упражнений (stage).
+
+/** Толще этого (в долях от 12 мм) линия не становится, как бы далеко ни была фигура: иначе мелкие мышцы зальёт. */
+const LINE_MAX = 0.19;
+
+export type RGB = [number, number, number];
+/** Цвет CSS-переменной темы в RGB. */
+export function cssColor(name: string): RGB {
+  const v = getComputedStyle(document.documentElement).getPropertyValue(name).trim() || '#888';
+  const s = new THREE.Color(v).getRGB({ r: 0, g: 0, b: 0 }, THREE.SRGBColorSpace);
+  return [Math.round(s.r * 255), Math.round(s.g * 255), Math.round(s.b * 255)];
+}
+export const mix = (a: RGB, b: RGB, t: number): RGB => [0, 1, 2].map((i) => Math.round(a[i] + (b[i] - a[i]) * t)) as RGB;
+/** Яркость цвета, 0…1. */
+export const lum = ([r, g, b]: RGB) => (0.299 * r + 0.587 * g + 0.114 * b) / 255;
+export const toColor = ([r, g, b]: RGB) => new THREE.Color().setRGB(r / 255, g / 255, b / 255, THREE.SRGBColorSpace);
+
+export interface LineUniforms { lineColor: { value: THREE.Color }; lineWidth: { value: number }; lineMix: { value: number } }
+
+/** Работа мышц в движении: на сколько вздувается каждая клетка палитры и как ярко светится. */
+export interface FlexUniforms { flexMap: { value: THREE.Texture }; flexAmount: { value: number }; glowPulse: { value: number } }
+
+/** Сила линии в точке: 1 на границе мышц, плавно 0 в стороне. Ширина — в пикселях экрана. */
+const LINE_GLSL = `
+  float edgeLine(float e, float width) {
+    float perPx = max(fwidth(e), 1e-5);
+    float hw = min(width, ${LINE_MAX.toFixed(3)} / perPx);
+    float d = e / perPx;
+    return (1.0 - smoothstep(hw - 0.6, hw + 0.6, d)) * min(1.0, hw / 0.7) * step(e, 0.995);
+  }`;
+
+/**
+ * Объёмный материал: линия по границе мышцы + широкая мягкая «канавка» (даёт рельеф),
+ * отсвет по краю силуэта цветом темы и свечение мышцы — сила свечения хранится в альфе палитры.
+ */
+export function sculptMaterial(map: THREE.Texture, u: LineUniforms, rim: { value: THREE.Color }, flex?: FlexUniforms) {
+  const mat = new THREE.MeshStandardMaterial({ map, roughness: 0.48, metalness: 0.08, side: THREE.DoubleSide });
+  mat.onBeforeCompile = (shader) => {
+    Object.assign(shader.uniforms, u, { rimColor: rim }, flex);
+    shader.vertexShader = `attribute float _edge;\nvarying float vEdge;\n${flex ? 'uniform sampler2D flexMap;\nuniform float flexAmount;\n' : ''}${shader.vertexShader}`
+      .replace('#include <begin_vertex>', `#include <begin_vertex>\n  vEdge = _edge;${flex ? '\n  transformed += objectNormal * texture2D(flexMap, vec2(uv.x, 0.5)).r * flexAmount * smoothstep(0.0, 1.0, _edge);' : ''}`);
+    shader.fragmentShader = `varying float vEdge;\nuniform vec3 lineColor;\nuniform float lineWidth;\nuniform float lineMix;\nuniform vec3 rimColor;\n${LINE_GLSL}\n${shader.fragmentShader}`
+      .replace('#include <map_fragment>', `#include <map_fragment>
+  float glowAmt = sampledDiffuseColor.a;
+  diffuseColor.a = 1.0;
+  float groove = 1.0 - smoothstep(0.0, 0.32, vEdge);
+  diffuseColor.rgb *= 1.0 - 0.38 * groove * groove;
+  diffuseColor.rgb = mix(diffuseColor.rgb, lineColor, edgeLine(vEdge, lineWidth) * lineMix);`)
+      .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+  float rimF = pow(1.0 - abs(normal.z), 2.6);
+  totalEmissiveRadiance += rimColor * rimF * 0.55 + diffuseColor.rgb * glowAmt * ${flex ? 'glowPulse' : '0.9'};`);
+    if (flex) shader.fragmentShader = `uniform float glowPulse;\n${shader.fragmentShader}`;
+  };
+  return mat;
+}
+
+/** Палитра: клетка на мышцу, строки — запечённая тень в складках, альфа — сила свечения. */
+export function makePalette() {
+  const { cells, cellPixels, rows, width, height, shadeMin } = PALETTE;
+  const data = new Uint8Array(width * height * 4);
+  const texture = new THREE.DataTexture(data, width, height, THREE.RGBAFormat);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  texture.flipY = false;
+  texture.minFilter = texture.magFilter = THREE.LinearFilter;
+  texture.generateMipmaps = false;
+  const fill = (cell: number, [r, g, b]: RGB, glow = 0) => {
+    for (let row = 0; row < rows; row++) {
+      const f = shadeMin + (1 - shadeMin) * (row / (rows - 1));
+      for (let p = 0; p < cellPixels; p++) data.set([r * f, g * f, b * f, 255 * glow].map(Math.round), (row * width + cell * cellPixels + p) * 4);
+    }
+  };
+  return { texture, cells, fill };
+}
+
+export interface FigureLook {
+  palette: ReturnType<typeof makePalette>; line: LineUniforms; rim: { value: THREE.Color };
+  /**
+   * Показ упражнения: голова, кисти и стопы почти в тон мышцам (видно хват и опору ног), а работающие мышцы ярче —
+   * цвет в кадре должен сразу показывать, что работает. На главной фигура остаётся спокойной.
+   */
+  inAction?: boolean;
+}
+
+/**
+ * Раскрасить фигуру в цвета темы. picked — выбранная мышца.
+ * levels — нагрузка 0…1 по отдельным мышцам (deltoid_anterior) или по частям 2D-фигуры (front_deltoids).
+ * Мышцы — светлый стальной оттенок темы, сухожилия и голова темнее; у соседних мышц чуть разный тон.
+ */
+export function paintFigure({ palette, line, rim, inAction = false }: FigureLook, levels: Record<string, number> = {}, picked: string | null = null) {
+  const bg = cssColor('--bg'), dim = cssColor('--dim'), head = cssColor('--head'), on = cssColor('--accent'), sel = cssColor('--pick');
+  const light = lum(bg) > 0.5;
+  let base = mix(mix(dim, head, 0.7), [196, 204, 218], 0.3);
+  if (inAction && light) base = mix(base, [92, 112, 142], 0.3); // на белой карточке бледная фигура теряется
+  const skin = mix(mix(dim, head, 0.35), base, inAction ? 0.72 : 0);
+  const hot = inAction ? (light ? mix(on, [0, 40, 90], 0.08) : on) : mix(on, [0, 30, 70], 0.42);
+  line.lineColor.value.copy(toColor(mix(bg, [0, 0, 0], 0.4)));
+  line.lineMix.value = 0.85;
+  rim.value.copy(toColor(mix(on, [255, 255, 255], 0.3))).multiplyScalar(0.55);
+  for (let c = 0; c < palette.cells; c++) {
+    const m = CELL_MUSCLE[c];
+    const other = CELL_OTHER[c];
+    if (!m) { palette.fill(c, other && other !== 'bone' ? skin : base); continue; }
+    const level = levels[m] ?? levels[MUSCLES_3D[m][1]];
+    const tone = mix(base, [0, 0, 0], ((c * 37) % 7) * 0.012);
+    if (m === picked) palette.fill(c, sel, 0.25);
+    else if (level !== undefined) palette.fill(c, mix(mix(tone, [0, 0, 0], 0.15), hot, inAction ? 0.3 + 0.62 * level : 0.55 + 0.45 * level), inAction ? 0.03 + 0.09 * level : 0.06 + 0.2 * level);
+    else palette.fill(c, tone);
+  }
+  palette.texture.needsUpdate = true;
+}

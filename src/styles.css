@@ -311,3 +311,36 @@ button { cursor: pointer; }
 .body3d canvas { display: block; touch-action: none; }
 .body3d-views { position: absolute; right: 6px; bottom: 6px; display: flex; flex-direction: column; gap: 6px; z-index: 1; }
 .body3d-views .chip { font-size: 12px; min-height: 0; padding: 6px 10px; background: color-mix(in srgb, var(--dim) 85%, transparent); }
+
+/* Картинка упражнения в списке */
+.ex-pic { flex: none; display: grid; place-items: center; }
+.pics .ex-pic { width: 96px; }
+.pics .item { padding: 4px 16px 4px 8px; }
+.ex-pic img { display: block; width: 96px; height: 96px; }
+
+/* Показ упражнения в 3D: во всю ширину окна с техникой */
+.popup-move { max-height: 88vh; max-height: 88dvh; }
+.move { display: flex; flex-direction: column; gap: 10px; }
+.move-stage { position: relative; aspect-ratio: 10 / 9; margin: 0 -18px; background: radial-gradient(ellipse at 50% 46%, color-mix(in srgb, var(--accent) 10%, transparent), transparent 70%); }
+.move-stage > img, .move-3d { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; transition: opacity .35s; }
+.move-stage > img { transform: scale(.939); } /* у картинки поля 1 %, у показа 4 % */
+.move-3d { opacity: 0; touch-action: none; }
+.move-3d canvas { display: block; touch-action: none; }
+.move.ok .move-3d { opacity: 1; }
+.move.ok .move-stage > img { opacity: 0; }
+.move-load { position: absolute; left: 18px; bottom: 12px; font-size: 13px; color: var(--muted); }
+.move-keys { position: absolute; left: 14px; bottom: 8px; display: flex; gap: 8px; }
+.move-keys button { min-width: 44px; height: 44px; padding: 0; border: 0; border-radius: 99px; display: grid; place-items: center; background: color-mix(in srgb, var(--dim) 82%, transparent); color: var(--text); font-size: 14px; font-weight: 600; }
+.move-keys .wide { padding: 0 16px; }
+.move-keys button[aria-pressed='true'] { background: var(--accent); color: var(--accent-ink); }
+.move-beats { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.move-beats div { position: relative; isolation: isolate; overflow: hidden; padding: 9px 8px; border-radius: 10px; background: var(--bg); color: var(--muted); font-size: 14px; font-weight: 600; text-align: center; }
+.move-beats div::before { content: ''; position: absolute; inset: 0; z-index: -1; background: color-mix(in srgb, var(--accent) 30%, transparent); transform: scaleX(var(--k, 0)); transform-origin: left; }
+.move-beats .on { color: var(--text); }
+.move .seg button:disabled { opacity: .5; }
+.move-works { display: flex; flex-wrap: wrap; gap: 4px 16px; font-size: 14px; color: var(--muted); }
+.move-works span { display: inline-flex; align-items: center; gap: 7px; }
+.move-works span::before { content: ''; width: 11px; height: 11px; border-radius: 99px; background: color-mix(in srgb, var(--accent) 48%, var(--head)); }
+.move-works .main { color: var(--text); font-weight: 600; }
+.move-works .main::before { background: var(--accent); }
+.move-tips { margin: 0; padding-left: 20px; display: flex; flex-direction: column; gap: 6px; font-size: 14px; line-height: 1.45; color: var(--muted); }

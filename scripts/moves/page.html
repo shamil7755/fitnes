@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="ru">
+<meta charset="utf-8">
+<title>Снимки упражнений</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="/src/styles.css">
+<link rel="stylesheet" href="/node_modules/@fontsource/manrope/cyrillic-700.css">
+<link rel="stylesheet" href="/node_modules/@fontsource/manrope/latin-700.css">
+<link rel="stylesheet" href="/node_modules/@fontsource/unbounded/cyrillic-700.css">
+<link rel="stylesheet" href="/node_modules/@fontsource/unbounded/latin-700.css">
+<style>
+  html, body { margin: 0; height: 100%; background: transparent; }
+  #box { width: 100vw; height: 100vh; }
+  #box.card { padding: 0; background: radial-gradient(ellipse at 50% 45%, color-mix(in srgb, var(--accent) 9%, transparent), transparent 70%), var(--card); }
+</style>
+<div id="box"></div>
+<script type="module">
+  // Страница для scripts/moves/shoot.mjs: тот же показ, что в приложении, но кадр и ракурс задаются снаружи.
+  import { createStage } from '/src/body/stage.ts';
+  const q = new URLSearchParams(location.search), box = document.getElementById('box');
+  if (q.get('theme')) document.documentElement.dataset.theme = q.get('theme');
+  if (q.get('card') !== '0') box.className = 'card';
+  await Promise.all(['700 40px Unbounded', '700 20px Manrope'].map((f) => document.fonts.load(f, '20 КГ')));
+  const move = (await import(`/src/body/moves/${q.get('id')}.json`)).default;
+  const stage = createStage(box, move, { view: { az: 30, el: 25 }, still: true, pixelRatio: devicePixelRatio, margin: Number(q.get('margin') ?? 0.04) });
+  window.move = move;
+  window.shot = (az, el, t, at, dist) => { stage.look({ az, el, at, dist }, false); stage.seek(t); };
+  window.stage = stage;
+  stage.ready.then(() => { window.ready = true; }, (e) => { window.failed = String(e); });
+</script>
+</html>

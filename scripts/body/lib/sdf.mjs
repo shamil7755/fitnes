@@ -173,6 +173,39 @@ export function closingField(grid, D, F, E, R, extra) {
   return { G, samples: own };
 }
 
+/**
+ * Затянуть впадину: рядом с отрезком a–b поверхность берётся как после закрытия большим шаром R.
+ * Переход плавный: до r0 от отрезка — полностью, к r1 сходит на нет. Поле G меняется на месте.
+ */
+export function sealHollow(grid, G, E, tris, { a, b = a, r0, r1, R, extra }) {
+  const { nx, ny, nz, ox, oy, oz, h } = grid, far = r1 + R + extra + 2 * h;
+  const cut = (lo, hi, o, n) => [Math.max(0, Math.floor((lo - far - o) / h)), Math.min(n - 1, Math.ceil((hi + far - o) / h))];
+  const [i0, i1] = cut(Math.min(a[0], b[0]), Math.max(a[0], b[0]), ox, nx), [j0, j1] = cut(Math.min(a[1], b[1]), Math.max(a[1], b[1]), oy, ny), [k0, k1] = cut(Math.min(a[2], b[2]), Math.max(a[2], b[2]), oz, nz);
+  const sub = { nx: i1 - i0 + 1, ny: j1 - j0 + 1, nz: k1 - k0 + 1, h, ox: ox + i0 * h, oy: oy + j0 * h, oz: oz + k0 * h };
+  sub.n = sub.nx * sub.ny * sub.nz;
+  const band = R + extra, D = new Float32Array(sub.n).fill(band * band), F = new Uint8Array(sub.n), near = [];
+  const lo = [sub.ox, sub.oy, sub.oz], hi = [ox + i1 * h, oy + j1 * h, oz + k1 * h];
+  for (let t = 0; t < tris.length; t += 9) {
+    let ok = true;
+    for (let e = 0; e < 3 && ok; e++) ok = Math.min(tris[t + e], tris[t + 3 + e], tris[t + 6 + e]) < hi[e] + band && Math.max(tris[t + e], tris[t + 3 + e], tris[t + 6 + e]) > lo[e] - band;
+    if (ok) for (let e = 0; e < 9; e++) near.push(tris[t + e]);
+  }
+  splatTriangles(sub, D, F, near, new Uint8Array(near.length / 9), band);
+  const E2 = new Uint8Array(sub.n), to = (i, j, k) => i + i0 + nx * (j + j0 + ny * (k + k0));
+  for (let k = 0, p = 0; k < sub.nz; k++) for (let j = 0; j < sub.ny; j++) for (let i = 0; i < sub.nx; i++, p++) E2[p] = E[to(i, j, k)] && D[p] > R * R ? 1 : 0;
+  const big = closingField(sub, D, F, E2, [R], extra).G, clip = (v) => Math.max(-extra, Math.min(extra, v));
+  const d = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], dd = d[0] ** 2 + d[1] ** 2 + d[2] ** 2;
+  for (let k = 0, p = 0; k < sub.nz; k++) for (let j = 0; j < sub.ny; j++) for (let i = 0; i < sub.nx; i++, p++) {
+    const x = sub.ox + i * h - a[0], y = sub.oy + j * h - a[1], z = sub.oz + k * h - a[2];
+    const t = dd ? Math.min(1, Math.max(0, (x * d[0] + y * d[1] + z * d[2]) / dd)) : 0;
+    const m = Math.min(1, Math.max(0, (r1 - Math.hypot(x - t * d[0], y - t * d[1], z - t * d[2])) / (r1 - r0)));
+    if (!m) continue;
+    const q = to(i, j, k), w = m * m * (3 - 2 * m);
+    G[q] = clip(G[q]) * (1 - w) + clip(big[p]) * w;
+  }
+  return near.length / 9;
+}
+
 /** Шагающие кубики по полю G (поверхность — G = 0, внутри G > 0). Вершины общие у соседних кубиков. */
 export function marchingCubes(grid, G) {
   const { nx, ny, nz, ox, oy, oz, h } = grid;
