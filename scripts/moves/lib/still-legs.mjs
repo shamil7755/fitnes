@@ -9,7 +9,7 @@ import { ONE } from './still.mjs';
 import { barOnBack, squatting, tell } from './squat-body.mjs';
 
 export const QUADS = { rectus_femoris: 1, vastus_lateralis: 1, vastus_medialis: 1, vastus_intermedius: 1 };
-export const SQUAT = { ...QUADS, gluteus_maximus: 0.8, adductor_magnus: 0.4, erector_spinae: 0.35, hamstring: 0.3 };
+export const SQUAT = { ...QUADS, gluteus_maximus: 0.8, adductor_magnus: 0.4, lower_back: 0.35, hamstring: 0.3 };
 /** Спина ровная: небольшой прогиб только в груди. */
 export const FLAT = [0, 0, -1, -1, -1];
 

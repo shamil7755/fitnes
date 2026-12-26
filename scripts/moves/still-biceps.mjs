@@ -186,7 +186,7 @@ export const moves = {
     const T = axisOf(b), near = T.point(0.5).addScaledVector(T.front, 0.173).setX(-0.256), sh = b.joint('upper_arm_r');
     return row(b, log, {
       far: V(-0.21, 0.55, sh.z), out: Y.clone().negate(), path: (v, far) => ({ p: curve(far, V(-0.22, lerp(far.y, near.y, 0.5), sh.z - 0.02), near, v), axis: V(0.88, 0, -0.48).normalize() }), twist: 85,
-      pole: [V(-0.15, 0, -1), V(-0.22, 1, -0.3)], rhythm: ONE, levels: { ...LATS, erector_spinae: 0.4 }, grips: 'r', gear: (frames) => dumbbells(16)(b, frames),
+      pole: [V(-0.15, 0, -1), V(-0.22, 1, -0.3)], rhythm: ONE, levels: { ...LATS, lower_back: 0.4 }, grips: 'r', gear: (frames) => dumbbells(16)(b, frames),
     });
   },
 

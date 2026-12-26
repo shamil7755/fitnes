@@ -158,7 +158,7 @@ export const moves = {
     const c = V(-0.31, 0.25, 0.066), S = b.joint('upper_arm_r').add(b.joint('upper_arm_l')).multiplyScalar(0.5), dir = c.clone().sub(S).normalize(), side = V(0.72, 0, 0.7);
     side.addScaledVector(dir, -side.dot(dir)).normalize();
     onBall(b, c, R, { dir, side, tuck: -8, pole: V(-0.7, -0.4, -0.5), wrist: 0 }, log);
-    return one(b, log, { levels: { ...SIDE, erector_spinae: 0.35, ...HIP }, gear: [matGear(0.12, { length: 1.4, width: 0.9 }), { kind: 'absball', at: arr(c), r: R }] });
+    return one(b, log, { levels: { ...SIDE, lower_back: 0.35, ...HIP }, gear: [matGear(0.12, { length: 1.4, width: 0.9 }), { kind: 'absball', at: arr(c), r: R }] });
   },
 
   // ---------- стоя ----------
@@ -200,7 +200,7 @@ export const moves = {
     b.roll = -4; b.spine = { side_bend: [-6, -7, -8, -7, -4] }; b.neck = { side_bend: 2, flexion: -2 };
     balance(b, feet, { hip: 0.865, load: () => [[0.35, where().p]] }, log);
     const w = where();
-    return one(b, log, { levels: { ...SIDE, erector_spinae: 0.5, trapezius: 0.3 }, gear: [{ kind: 'absbar', at: arr(w.p), q: w.q.toArray().map((v) => round(v, 1e5)), plates: [10] }] });
+    return one(b, log, { levels: { ...SIDE, lower_back: 0.5, trapezius: 0.3 }, gear: [{ kind: 'absbar', at: arr(w.p), q: w.q.toArray().map((v) => round(v, 1e5)), plates: [10] }] });
   },
   // Блок сверху справа: рукоять у плеча, корпус наклоняется к стойке, левая рука на поясе
   's490': (fig, log) => {
@@ -249,7 +249,7 @@ export const moves = {
     const to = shoulders(b).add(V(-0.3, -0.385, 0.02)), y = 0.05, long = 1.78, from = V(0.1, y, to.z + Math.sqrt(long ** 2 - (to.y - y) ** 2 - (to.x - 0.1) ** 2)), d = from.clone().sub(to).normalize();
     grab(b, 'r', { p: to.clone().addScaledVector(d, 0.055), axis: d.clone().negate(), pole: V(-1, -0.2, -0.6) }, log);
     grab(b, 'l', { p: to.clone().addScaledVector(d, 0.155), axis: d, pole: V(0.6, -1, 0) }, log);
-    return one(b, log, { levels: { ...SIDE, deltoid_anterior: 0.5, gluteus_maximus: 0.4, erector_spinae: 0.4 }, gear: [{ kind: 'absmine', from: arr(from), to: arr(to), plate: 0.215 }] });
+    return one(b, log, { levels: { ...SIDE, deltoid_anterior: 0.5, gluteus_maximus: 0.4, lower_back: 0.4 }, gear: [{ kind: 'absmine', from: arr(from), to: arr(to), plate: 0.215 }] });
   },
   // Прямое тело сильно наклонено вперёд, руки с петлями вытянуты вперёд и вверх
   's1212': (fig, log) => {
@@ -296,7 +296,7 @@ export const moves = {
     const S = b.joint('upper_arm_r');
     palm(b, 'r', H, { touch: V(S.x - 0.02, F, S.z + 0.045), n: Y, dir: V(-0.12, 0, 1), pole: V(-0.4, 0, -1), wrist: -75, twist: -20 }, log); b.mirror('r', ['arm']); b.fingers.l = H.fingers;
     log(`наклон ${b.pitch.toFixed(1)}, плечо ${S.toArray().map(cm)}`);
-    return one(b, log, { levels: { ...CORE, gluteus_maximus: 0.7, hamstring: 0.5, erector_spinae: 0.5, triceps: 0.35, deltoid_posterior: 0.35 }, gear: [matGear(round((heel.p.z + S.z) / 2), { length: 1.8 })] });
+    return one(b, log, { levels: { ...CORE, gluteus_maximus: 0.7, hamstring: 0.5, lower_back: 0.5, triceps: 0.35, deltoid_posterior: 0.35 }, gear: [matGear(round((heel.p.z + S.z) / 2), { length: 1.8 })] });
   },
   // Ладони на полу, голени на мяче, колени подтянуты под живот
   's262': (fig, log) => {

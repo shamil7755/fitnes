@@ -69,7 +69,7 @@ export const moves = {
     for (let i = 0; i < P.length; i += 3) if (Math.abs(P[i + 2]) < 0.02) low = Math.min(low, P[i + 1]);
     b.shift.y += bar + 0.0145 + 0.03 - low;
     log(`над планкой ${cm(low - bar)} → 4.5 см`);
-    return shot(b, log, { levels: { gluteal: 1, erector_spinae: 1, hamstring: 0.8, quadriceps: 0.8, calves: 0.6 }, gear: () => [{ kind: 'athhighjump', height: bar, z: 0, half: 0.95, mat: [2, 0.5, 1.3], gap: 0.12 }] });
+    return shot(b, log, { levels: { gluteal: 1, lower_back: 1, hamstring: 0.8, quadriceps: 0.8, calves: 0.6 }, gear: () => [{ kind: 'athhighjump', height: bar, z: 0, half: 0.95, mat: [2, 0.5, 1.3], gap: 0.12 }] });
   },
   // вверх по ступеням через одну
   's100833': (fig, log) => {

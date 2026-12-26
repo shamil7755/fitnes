@@ -208,7 +208,7 @@ export const moves = {
     const S = b.joint('upper_arm_r');
     lockHands(b, G, { c: V(0, S.y + 0.515, S.z + 0.03), z: V(0, -1, 0.1), y: V(0, 0.1, 1), pole: V(-1, 0, 0.3), wrist: -60 }, log);
     log(touches(b, ['кисть r/кисть l', 'кисть r/голова']));
-    return still(b, log, { levels: { abs: 1, obliques: 0.8, latissimus_dorsi: 0.8, erector_spinae: 0.5, deltoid_anterior: 0.4 } });
+    return still(b, log, { levels: { abs: 1, obliques: 0.8, latissimus_dorsi: 0.8, lower_back: 0.5, deltoid_anterior: 0.4 } });
   },
 
   // Свободный наклон: верх тела висит, руки держатся за противоположные локти
