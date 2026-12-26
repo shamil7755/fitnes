@@ -101,7 +101,10 @@ export async function ensureCatalog() {
   if (count === 0) {
     await db.exercises.bulkAdd(rows.map(toEx));
   } else {
+    const { EXTRA } = await import('./extra');
     const byId = new Map(rows.map((r) => [r[0], r]));
+    // йога, пилатес и для девушек лежат отдельно, но обновляться должны вместе с каталогом
+    EXTRA.forEach(([name, groups, equipment, howTo], i) => byId.set(90000 + i, [90000 + i, name, groups, equipment, howTo, 0]));
     await db.transaction('rw', db.exercises, async () => {
       const known = new Set<number>();
       await db.exercises.where('catalogId').aboveOrEqual(0).modify((e) => {
