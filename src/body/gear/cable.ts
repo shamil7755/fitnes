@@ -5,9 +5,9 @@ import { SIDES, type Kit, type P3, type Sample, type Side } from './kit';
 
 /**
  * Блочная стойка: z — передняя труба, по которой ездит каретка; pulley — высота ролика; face — куда смотрит ролик: −1 — к −z (человек стоит перед стойкой лицом к ней).
- * hold — что на тросе: bar — прямая рукоять, rope — канат; r — радиус рукояти; rope — самая короткая длина троса (груз стоит на месте).
+ * hold — что на тросе: bar — прямая рукоять, rope — канат, v — две параллельные ручки (half — от середины до каждой); r — радиус рукояти; rope — самая короткая длина троса (груз стоит на месте).
  */
-export interface Column { kind: 'column'; z: number; pulley: number; face?: 1 | -1; hold: 'bar' | 'rope'; r: number; rope: number; width?: number }
+export interface Column { kind: 'column'; z: number; pulley: number; face?: 1 | -1; hold: 'bar' | 'rope' | 'v'; r: number; rope: number; width?: number; half?: number }
 
 const V = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
 const POST = 0.07, WHEEL = 0.045, LINE = 0.062; // LINE — на сколько трос идёт впереди передней трубы
@@ -91,6 +91,31 @@ export function column(k: Kit, g: Column) {
       pull(end.copy(h.position).addScaledVector(y, 0.115));
     });
     k.reach.push((s) => { const [a] = hands(s); return SIDES.map((e) => V(e * (w + 0.02), a.p.y, a.p.z)); });
+  } else if (g.hold === 'v') {
+    // две ручки поперёк троса, от них щёки сходятся к карабину
+    const h = new THREE.Group(), x = g.half ?? 0.06;
+    h.userData.moving = true;
+    k.group.add(h);
+    for (const s of SIDES) {
+      bar(h, R, [s * x, 0, -0.058], [s * x, 0, 0.058], g.r, 28);
+      for (const e of SIDES) {
+        bar(h, S, [s * x, 0, e * 0.058], [s * x, 0, e * 0.068], g.r * 1.2, 24);
+        k.tube(h, S, [[s * x, 0, e * 0.063], [s * x, 0.035, e * 0.063], [0, 0.128, e * 0.006]], 0.0058, 0.03, 12);
+      }
+    }
+    bar(h, S, [0, 0.126, -0.016], [0, 0.126, 0.016], 0.013, 24);
+    clip(k, h, 0.136);
+    const x1 = V(1, 0, 0), y = V(0, 0, 0), z = V(0, 0, 0), m = new THREE.Matrix4();
+    k.poses.push((s) => {
+      const [a, b] = hands(s);
+      h.position.copy(a.p).add(b.p).multiplyScalar(0.5);
+      z.copy(a.d).add(b.d).setX(0).normalize();
+      y.copy(wheel).sub(h.position).setX(0);
+      y.addScaledVector(z, -y.dot(z)).normalize();
+      h.quaternion.setFromRotationMatrix(m.makeBasis(x1.set(1, 0, 0).crossVectors(y, z), y, z));
+      pull(end.copy(h.position).addScaledVector(y, 0.2));
+    });
+    k.reach.push((s) => hands(s).map(({ p }) => p.clone()));
   } else rope(k, g.r, () => wheel, pull);
 }
 
