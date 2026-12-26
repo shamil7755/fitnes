@@ -8,7 +8,7 @@ import { SIDES, corners, creased, place, type Kit, type Sample, type Side } from
 /** Штанга, которая стоит вдоль тела, сбоку от человека: середина и поворот — в tracks.rod (ось грифа — x). Блины спереди и сзади, поэтому при взгляде сбоку не тают. */
 export interface SideBar { kind: 'sidebar'; plates: number[] }
 /** По блину с прорезями в каждой руке: держат за край у верхней прорези. Середина этого края у правой руки — tracks.plate [x, y, z], слева — отражение. Блин висит отвесно, вдоль тела. */
-export interface GripPlates { kind: 'gripplates'; kg: 10 }
+export interface SlotPlates { kind: 'slotplates'; kg: 10 }
 /** Два гладких блина вплотную, их держат щипком за верхний край: середина этого края — tracks.pinch [x, y, z]. r — радиус, wide — толщина обоих вместе, kg — вес каждого. */
 export interface PinchPlates { kind: 'pinchplates'; kg: number; r: number; wide: number }
 /**
@@ -49,7 +49,7 @@ function triPlate(k: Kit, o: THREE.Object3D, kg: number, side?: Side) {
   }
 }
 
-export function gripplates(k: Kit, g: GripPlates) {
+export function slotplates(k: Kit, g: SlotPlates) {
   Object.assign(k.veil, { from: 0.88, to: 0.99, min: 0.42 });
   for (const side of SIDES) {
     const o = new THREE.Group(), put = ({ at }: Sample) => o.position.set(-side * at.plate[0], at.plate[1], at.plate[2]);
@@ -158,5 +158,5 @@ function kilos(kg: number) {
 }
 
 /** Всё, что собирает этот файл: вид снаряда → сборка. */
-export type GripsGear = SideBar | GripPlates | PinchPlates | Gripper | WristRoll;
-export const GRIPS = { sidebar, gripplates, pinchplates, gripper, wristroll };
+export type GripsGear = SideBar | SlotPlates | PinchPlates | Gripper | WristRoll;
+export const GRIPS = { sidebar, slotplates, pinchplates, gripper, wristroll };

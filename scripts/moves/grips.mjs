@@ -62,7 +62,7 @@ export const moves = {
     const b = stand(new Body(fig), { feet: { x: 0.13, z: 0, yaw: 10 }, hip: 0.873, lean: 1, spine: 0, neck: [-1, 0, 0] }, log), z = b.joint('upper_arm_r').z + 0.02;
     return fingerCurl(b, log, {
       hold: rolling(fig, { r: 0.014, slant: [2, 8], open: HOOKS, thumb: ASIDE }, log), place: [-0.3, z], axis: BACKWARD, wrist: [0, 14], supination: -80, pole: V(-0.5, 0, -1),
-      track: (p) => ({ plate: p.toArray().map((v) => round(v)) }), levels: { ...FINGERS, 'trapezius_upper': 0.25 }, gear: () => [{ kind: 'gripplates', kg: 10 }],
+      track: (p) => ({ plate: p.toArray().map((v) => round(v)) }), levels: { ...FINGERS, 'trapezius_upper': 0.25 }, gear: () => [{ kind: 'slotplates', kg: 10 }],
     });
   },
 
