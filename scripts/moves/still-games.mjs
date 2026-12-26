@@ -245,7 +245,7 @@ export const moves = {
     b.neck = { flexion: -3 };
     const y = 0.5, z = J(b, 'upper_arm_r').z + 0.57;
     for (const s of SIDES) { const k = s === 'r' ? -1 : 1; onPlane(b, s, { p: V(k * 0.09, y + 0.022, z), dir: V(-k * 0.08, 0, 1), pole: V(k, -0.3, 0) }, log); }
-    return done(b, log, { levels: { quadriceps: 1, gluteal: 0.9, hamstring: 0.8, calves: 0.7, iliacus: 0.6, psoas_major: 0.6, abs: 0.5, lower_back: 0.35 }, gear: [{ kind: 'kickboard', at: [0, round(y + 0.022), round(z + 0.12)], size: [0.3, 0.034, 0.44], pitch: 0 }, { kind: 'poolwater', y, x: [-0.4, 0.4], z: [-1.0, round(z + 0.42)] }] });
+    return done(b, log, { levels: { quadriceps: 1, gluteal: 0.9, hamstring: 0.8, calves: 0.7, iliacus: 0.6, psoas_major: 0.6, abs: 0.5, lower_back: 0.35 }, gear: [{ kind: 'gamekickboard', at: [0, round(y + 0.022), round(z + 0.12)], size: [0.3, 0.034, 0.44], pitch: 0 }, { kind: 'poolwater', y, x: [-0.4, 0.4], z: [-1.0, round(z + 0.42)] }] });
   },
   // Вдох у бортика: рука на краю, лицо повёрнуто вбок
   's1613': (fig, log) => {
@@ -293,7 +293,7 @@ export const moves = {
       arms: { r: { chest: true, at: [0.04, -0.12, 0.28], pole: [-0.4, -1, -0.6], twist: 10 }, l: { chest: true, at: [0.1, -0.25, -0.18], pole: [0.4, 0, -1], twist: 10 } },
     }, log);
     log(`левая стопа ${xyz(J(b, 'foot_l'))}`);
-    return done(b, log, { levels: RUNNER, gear: [{ kind: 'trail', half: 0.42, line: [[-0.95, 0.06], [-0.6, 0.1], [-0.05, 0.1], [0.12, 0.19], [0.5, 0.24], [0.75, 0.33], [1.15, 0.38]], stones: [[-0.3, 0.1, -0.45, 0.09], [0.28, 0.13, 0.08, 0.1], [-0.25, 0.25, 0.42, 0.11], [0.3, 0.33, 0.85, 0.08], [-0.32, 0.36, 0.95, 0.07], [0.32, 0.08, -0.75, 0.07]], firs: [[0.75, 0.6, 1.3], [0.8, -0.3, 0.95]] }] });
+    return done(b, log, { levels: RUNNER, gear: [{ kind: 'gametrail', half: 0.42, line: [[-0.95, 0.06], [-0.6, 0.1], [-0.05, 0.1], [0.12, 0.19], [0.5, 0.24], [0.75, 0.33], [1.15, 0.38]], stones: [[-0.3, 0.1, -0.45, 0.09], [0.28, 0.13, 0.08, 0.1], [-0.25, 0.25, 0.42, 0.11], [0.3, 0.33, 0.85, 0.08], [-0.32, 0.36, 0.95, 0.07], [0.32, 0.08, -0.75, 0.07]], firs: [[0.75, 0.6, 1.3], [0.8, -0.3, 0.95]] }] });
   },
   // Мешок: прямой удар правой с разворотом бедра
   's1637': (fig, log) => {

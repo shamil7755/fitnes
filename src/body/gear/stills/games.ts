@@ -193,8 +193,8 @@ function poolwater(k: Kit, g: Water) {
 }
 
 /** Плавательная доска: середина верха at, [ширина, толщина, длина], pitch — передний край вверх, °. */
-interface Kickboard { kind: 'kickboard'; at: P3; size: P3; pitch: number }
-function kickboard(k: Kit, g: Kickboard) {
+interface Kickboard { kind: 'gamekickboard'; at: P3; size: P3; pitch: number }
+function gamekickboard(k: Kit, g: Kickboard) {
   const [w, t, l] = g.size, s = new THREE.Shape(), r = w / 2, o = new THREE.Group();
   s.moveTo(-r + 0.03, -l / 2); s.lineTo(r - 0.03, -l / 2); s.quadraticCurveTo(r, -l / 2, r, -l / 2 + 0.03); s.lineTo(r, l / 2 - r * 0.8); s.bezierCurveTo(r, l / 2, r * 0.4, l / 2, 0, l / 2); s.bezierCurveTo(-r * 0.4, l / 2, -r, l / 2, -r, l / 2 - r * 0.8); s.lineTo(-r, -l / 2 + 0.03); s.quadraticCurveTo(-r, -l / 2, -r + 0.03, -l / 2);
   const geo = new THREE.ExtrudeGeometry(s, { depth: t - 0.012, bevelEnabled: true, bevelSize: 0.006, bevelThickness: 0.006, bevelSegments: 4, curveSegments: 24 });
@@ -240,8 +240,8 @@ function hangcord(k: Kit, g: Hang) {
 }
 
 /** Тропа: полоса земли с высотами [z, y], камни [x, y, z, r] и ёлки [x, z, высота]. */
-interface Trail { kind: 'trail'; half: number; line: [number, number][]; stones: [number, number, number, number][]; firs: [number, number, number][] }
-function trail(k: Kit, g: Trail) {
+interface Trail { kind: 'gametrail'; half: number; line: [number, number][]; stones: [number, number, number, number][]; firs: [number, number, number][] }
+function gametrail(k: Kit, g: Trail) {
   const s = new THREE.Shape(), P = g.line;
   s.moveTo(P[0][0], 0); for (const [z, y] of P) s.lineTo(z, y); s.lineTo(P[P.length - 1][0], 0); s.closePath();
   const geo = new THREE.ExtrudeGeometry(s, { depth: g.half * 2 - 0.02, bevelEnabled: true, bevelSize: 0.008, bevelThickness: 0.01, bevelSegments: 2 });
@@ -273,4 +273,4 @@ function wristwatch(k: Kit, g: Watch) {
   k.bar(o, k.mat('rubber'), [0, 0, b + 0.007], [0, 0, b + 0.0088], 0.0185, 36);
 }
 
-export const GEAR = { gameball, hoop, vnet, floorladder, cones, racket, hstick, slideboard, poolwater, kickboard, pooledge, floorarrows, hangcord, trail, wristwatch };
+export const GEAR = { gameball, hoop, vnet, floorladder, cones, racket, hstick, slideboard, poolwater, gamekickboard, pooledge, floorarrows, hangcord, gametrail, wristwatch };

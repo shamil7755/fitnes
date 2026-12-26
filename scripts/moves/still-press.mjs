@@ -187,8 +187,6 @@ export const moves = {
     near(b, p, log);
     return shot(b, log, { at: { r: p }, tracks: barAt(p), levels: { ...FRONT, deltoid_lateral: 0.9, trapezius_middle: 0.3 }, gear: () => [bar(10)] });
   },
-  // Лицом к стене: носки касаются её
-  's1062': (fig, log) => handstand(fig, log, { lean: 8, back: false, bend: 7, neck: [-3, -3, -3], spine: 0, sole: -30 }),
   // Спиной к стене: локти согнуты, голова почти у пола
   's314': (fig, log) => handstand(fig, log, { lean: -6, back: true, head: 0.05, half: 0.29, yaw: 0.3, neck: [-2, -2, -2], spine: [0, 0, -1, -1, 0], sole: -20, ahead: -0.17 }),
   // Низ бёрпи: грудь у пола, руки держат гантели

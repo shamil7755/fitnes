@@ -12,7 +12,7 @@ const args = process.argv.slice(2), all = args.includes('--all'), names = args.f
 await turn('count');
 const server = await reader();
 const { buildGear } = await server.ssrLoadModule('/src/body/gear/index.ts');
-await server.ssrLoadModule('/src/body/gear/stills.ts');
+if (names.some((n) => /^s\d+$/.test(n))) await server.ssrLoadModule('/src/body/gear/stills.ts'); // только для картинок: у анимаций бывают снаряды с тем же именем
 const fig = await loadFigure(), rig = fig.rig;
 const owner = Array.from({ length: fig.count }, (_, v) => { let b = 0; for (let k = 1; k < 4; k++) if (fig.W[v * 4 + k] > fig.W[v * 4 + b]) b = k; return rig.joints[fig.J[v * 4 + b]].name.replace(/_(r|l)$/, '').replace(/_ease\d/, ''); });
 const isHand = owner.map((n) => /^(hand|index|middle|ring|little|thumb)/.test(n));
