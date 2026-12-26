@@ -189,7 +189,7 @@ export const POPULAR: Record<string, (number | string)[]> = {
   ],
   pilates: [
     90041, // Сотня (Hundred)
-    90042, // Скручивание с роликом (Roll Up)
+    90042, // Скручивание вверх лёжа (Roll Up)
     90043, // Круги ногой (Single Leg Circles)
     90044, // Перекат мячиком (Rolling Like a Ball)
     90045, // Подтягивание одной ноги (Single Leg Stretch)
