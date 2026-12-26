@@ -101,6 +101,7 @@ export function aloft({ off, on, heel, knee, settle }, before, after) {
  * Прыжки по кругу: ставит тело на любой момент t.
  * flights — полёты по порядку: { off, on, heel: [при отрыве, в середине, при касании], low, knee } — моменты отрыва и касания, пятка (°), пятка в самом низу
  *   следующего приземления и сгиб колен в середине полёта. На опоре пятка опускается и поднимается вместе с центром тяжести, колени решает его высота; полёт — см. aloft.
+ *   late — насколько поздно пятка отрывается и как быстро ложится после касания: 1.4 — вместе с коленями (маленькие прыжки), 6 — у самого отрыва (прыжок из приседа).
  * com(t) — центр тяжести (Vector3); place(t) — где стопы: { x, z, yaw, floor }; posture(t) — корпус и руки.
  */
 export function hopper(b, { period, flights, com, place, posture = () => {} }) {
@@ -112,7 +113,7 @@ export function hopper(b, { period, flights, com, place, posture = () => {} }) {
     let deep = Infinity, tb = from;
     for (let k = 0; k <= 300; k++) { const t = from + ((to - from) * k) / 300; if (y(t) < deep) { deep = y(t); tb = t; } }
     // у самого отрыва и сразу после касания работает больше голеностоп, а колено — глубже
-    const heel = (t) => { const [a, top] = t < tb ? [f.heel[2], y(from)] : [next.heel[0], y(to)]; return f.low + (a - f.low) * Math.max(0, (y(t) - deep) / (top - deep)) ** 1.4; };
+    const heel = (t) => { const [a, top] = t < tb ? [f.heel[2], y(from)] : [next.heel[0], y(to)]; return f.low + (a - f.low) * Math.max(0, (y(t) - deep) / (top - deep)) ** ((t < tb ? f : next).late ?? 1.4); };
     return { from, to, heel };
   });
   const airs = flights.map((f, i) => {
