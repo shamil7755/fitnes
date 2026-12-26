@@ -40,7 +40,7 @@ await row.waitFor({ timeout: 3000 }).catch(() => p.locator('input[type=search]')
 await row.locator(PIC).waitFor({ timeout: 20000 }).catch(() => {});
 await p.waitForTimeout(900);
 await shot('1-list');
-ok('картинки в списке загрузились', await p.evaluate(() => { const all = [...document.querySelectorAll('.ex-pic img')]; return all.length > 0 && all.every((i) => i.complete && i.naturalWidth === (i.className ? 288 : 600)); }));
+ok('картинки в списке загрузились', await p.evaluate(() => { const all = [...document.querySelectorAll('.ex-pic img')]; return all.length > 0 && all.every((i) => i.complete && i.naturalWidth === (i.className ? 288 : i.src.includes('/stills/') ? 800 : 600)); }));
 ok('у этого упражнения есть картинка', await row.locator(PIC).count() === 1);
 await row.click();
 await p.waitForTimeout(300);
