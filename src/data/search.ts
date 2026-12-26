@@ -270,7 +270,7 @@ export interface Hint { label: string; /** Что станет в строке �
 const HINTS = 12;
 /** Что и сколько предлагать: сначала мышцу и снаряд, а когда снаряд уже назван — положение тела, движение, руки и хват. */
 const FIRST: [Kind, number][] = [['muscle', 4], ['tool', 5], ['part', 3], ['move', 5], ['pose', 3]];
-const THEN: [Kind, number][] = [['muscle', 3], ['pose', 3], ['move', 4], ['side', 2], ['part', 3], ['grip', 3]];
+const THEN: [Kind, number][] = [['muscle', 3], ['pose', 4], ['move', 4], ['side', 2], ['part', 3], ['grip', 3]];
 /** Часть мышцы предлагаем, только когда речь об этой мышце. */
 const PART_OF: [RegExp, string][] = [[/дельта/, 'shoulders'], [/груди/, 'chest'], [/пресс|косые/i, 'abs']];
 

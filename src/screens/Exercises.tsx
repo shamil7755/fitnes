@@ -1,4 +1,4 @@
-import { Fragment, memo, useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
+import { Fragment, memo, useCallback, useDeferredValue, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { db, KEGEL_CATALOG_ID, type Exercise, type WorkSet } from '../data/db';
 import { GROUPS, groupById, iconGroup, musclesOf } from '../data/catalog';
@@ -88,7 +88,18 @@ export function SearchField({ id = 'all', value, onChange, label = 'Поиск �
   const [open, setOpen] = useState(false);
   const shown = open || !!value;
   const list = useMemo(() => (shown && all ? hints(all, id, late) : []), [shown, all, id, late]);
-  const input = useRef<HTMLInputElement>(null);
+  const input = useRef<HTMLInputElement>(null), block = useRef<HTMLDivElement>(null);
+  // Что не поместилось в три ряда, прячем целиком: важные подсказки идут первыми.
+  useLayoutEffect(() => {
+    const el = block.current;
+    if (!el) return;
+    const fit = () => { for (const b of el.children as HTMLCollectionOf<HTMLElement>) b.style.visibility = b.offsetTop - el.offsetTop > el.clientHeight - 10 ? 'hidden' : ''; };
+    fit();
+    void document.fonts?.ready.then(fit); // шрифт мог догрузиться и сдвинуть ряды
+    const watch = new ResizeObserver(fit);
+    watch.observe(el);
+    return () => watch.disconnect();
+  }, [list]);
   return (
     <>
       <div className={'search ' + className}>
@@ -98,7 +109,7 @@ export function SearchField({ id = 'all', value, onChange, label = 'Поиск �
         {value && <button className="search-x" aria-label="Стереть запрос" onMouseDown={(e) => e.preventDefault()} onClick={() => onChange('')}>×</button>}
       </div>
       {list.length > 0 && (
-        <div className="hints" role="group" aria-label="Подсказки к поиску">
+        <div className="hints" ref={block} role="group" aria-label="Подсказки к поиску">
           {/* Нажатие не забирает курсор из строки: клавиатура остаётся, можно дописывать. */}
           {list.map((h) => (
             <button className="hint" key={h.label} onMouseDown={(e) => e.preventDefault()} onClick={() => {

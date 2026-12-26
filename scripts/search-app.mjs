@@ -1,0 +1,45 @@
+// Поиск в собранном приложении: node scripts/search-app.mjs <адрес> <папка> [chrome|webkit]
+import { chromium, webkit } from 'playwright';
+import fs from 'node:fs';
+const [url, out, engine = 'chrome'] = process.argv.slice(2), bad = [];
+fs.mkdirSync(out, { recursive: true });
+const b = engine === 'webkit' ? await webkit.launch() : await chromium.launch({ channel: 'chrome' });
+const c = await b.newContext({ viewport: { width: 402, height: 874 }, deviceScaleFactor: 2, hasTouch: true, isMobile: true, serviceWorkers: 'block' }), p = await c.newPage();
+p.on('pageerror', (e) => bad.push(e.message)); p.on('console', (m) => m.type() === 'error' && bad.push(m.text()));
+await p.addInitScript(() => localStorage.setItem('fitnes.tour', '{"auto":false}'));
+const must = (ok, t) => { console.log(ok ? 'ДА ' : 'НЕТ', t); ok || bad.push(t); };
+const input = () => p.locator('input[type=search]:visible').first(), chips = () => p.locator('.hint:visible'), names = () => p.locator('button.item:visible .grow').allInnerTexts();
+const shot = (n) => p.screenshot({ path: `${out}/${engine}-${n}.png` });
+const settle = () => p.waitForTimeout(600);
+const block = async (t) => {
+  const m = await p.locator('.hints:visible').evaluate((e) => ({ h: e.clientHeight, cut: [...e.children].filter((b) => b.style.visibility !== 'hidden' && b.getBoundingClientRect().bottom > e.getBoundingClientRect().bottom + 1).length, n: [...e.children].filter((b) => b.style.visibility !== 'hidden').length }));
+  must(m.n <= 12 && m.n > 4 && !m.cut && m.h <= 114, `${t}: подсказок ${m.n}, высота ${m.h}, обрезано ${m.cut}`);
+};
+await p.goto(url); await p.locator('nav.tabbar >> text=Упражнения').click(); await p.locator('[data-tour=ex-all] .faint', { hasText: /\d{4}/ }).waitFor({ timeout: 60000 });
+must(await chips().count() === 0, 'до нажатия подсказок нет');
+await input().tap(); await settle(); await block('пустая строка'); await shot('1-focus');
+await input().pressSequentially('дел', { delay: 60 }); await settle(); await block('«дел»'); await shot('2-del');
+await chips().filter({ hasText: 'С гантелями' }).first().tap(); await settle();
+must(await input().inputValue() === 'Плечи с гантелями ', `после нажатия: «${await input().inputValue()}»`);
+must(await input().evaluate((e) => e === document.activeElement), 'курсор остался в строке'); await block('плечи с гантелями'); await shot('3-tool');
+await chips().filter({ hasText: /^Сидя$/ }).tap(); await settle(); await block('ещё «сидя»'); await shot('4-pose');
+must((await names()).some((n) => n.startsWith('Жим гантелей сидя')), 'есть «Жим гантелей сидя»');
+await p.locator('.search-x:visible').tap(); await settle(); must(await input().inputValue() === '', 'крестик стирает');
+await input().fill('армейский жим стоя'); await settle(); must((await names())[0].includes('Также называют: Армейский жим стоя'), 'второе название показано: ' + (await names())[0].replace(/\n/g, ' | ')); await shot('5-as');
+await p.locator('button.item:visible').first().tap(); await p.locator('button[aria-label="Как выполнять"]:visible').tap(); await settle();
+must(await p.locator('.popup', { hasText: 'Также называют: ' }).count() === 1, 'второе название в описании'); await p.locator('.popup-x').last().tap(); await settle();
+// Подход по спрятанному повтору: он снова виден в списке.
+await p.evaluate(() => new Promise((ok, no) => { const r = indexedDB.open('fitnes'); r.onsuccess = () => { const d = r.result, t = d.transaction(['exercises', 'sets'], 'readwrite'); t.objectStore('exercises').index('catalogId').get(891).onsuccess = (e) => { t.objectStore('sets').add({ exerciseId: e.target.result.id, date: '2026-12-20', reps: 8, weight: 60, comment: '', createdAt: Date.now() }); }; t.oncomplete = ok; t.onerror = no; }; }));
+await p.reload(); await p.locator('nav.tabbar >> text=Упражнения').click(); await p.locator('[data-tour=ex-all] .faint', { hasText: /\d{4}/ }).waitFor();
+await input().fill('жим лёжа'); await settle(); must((await names()).some((n) => n.split('\n')[0] === 'Жим лёжа'), 'повтор с подходами не спрятан');
+await p.locator('.search-x:visible').tap(); await p.locator('nav.tabbar >> text=Упражнения').click(); await settle();
+await p.locator('button.item:visible', { hasText: 'Плечи' }).first().tap(); await settle(); must(await chips().count() === 0, 'раздел: до нажатия подсказок нет');
+await input().tap(); await settle(); await block('раздел «Плечи»'); await shot('6-group');
+await input().pressSequentially('мах', { delay: 60 }); await settle(); await block('раздел, «мах»'); await shot('7-group-mah');
+await input().fill('смитт жимм'); await settle(); must((await names()).some((n) => /Смит/.test(n)), 'опечатки в разделе: ' + (await names())[0]); await shot('8-typo');
+await p.locator('button[aria-label="Назад"]:visible').tap(); await settle(); await p.locator('nav.tabbar >> text=Тренировки').click(); await settle();
+await p.locator('button.item:visible', { hasText: 'Всё тело' }).first().tap(); await settle(); await p.locator('button.item:visible', { hasText: 'День А' }).first().tap(); await settle();
+await p.locator('button:visible', { hasText: 'Добавить упражнение' }).tap(); await settle();
+await input().tap(); await input().fill('бицуха'); await settle(); await block('программы, «бицуха»'); await chips().filter({ hasText: /^Молотки$/ }).tap(); await settle();
+must((await names()).every((n) => n) && (await names()).some((n) => /молотки/i.test(n)), 'программы: ' + (await names())[0]); await shot('9-pick');
+console.log(bad.length ? `НЕ ТАК: ${bad.length}\n${bad.join('\n')}` : 'ВСЁ РАБОТАЕТ'); await b.close(); process.exit(bad.length ? 1 : 0);

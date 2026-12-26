@@ -312,8 +312,8 @@ button { cursor: pointer; }
 .search.top .search-x { right: 16px; }
 
 /* Подсказки между строкой поиска и списком: не больше трёх рядов */
-.hints { display: flex; flex-wrap: wrap; gap: 6px; max-height: 114px; overflow: hidden; }
-.hint { min-height: 34px; padding: 6px 11px; border: 1px solid var(--dim); border-radius: 99px; background: var(--card); color: var(--text); font-size: 13px; font-weight: 600; white-space: nowrap; }
+.hints { display: flex; flex-wrap: wrap; gap: 6px 5px; max-height: 114px; overflow: hidden; }
+.hint { min-height: 34px; padding: 6px 10px; border: 1px solid var(--dim); border-radius: 99px; background: var(--card); color: var(--text); font-size: 13px; font-weight: 600; white-space: nowrap; }
 .hint:active { background: var(--accent); color: var(--accent-ink); }
 
 /* Популярные над чертой в списке категории */
