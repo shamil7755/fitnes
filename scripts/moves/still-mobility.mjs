@@ -89,7 +89,7 @@ export const moves = {
     onChair(b, log, { z: 0.0, lean: -14, spine: [9, 11, 12, 11, 9], neck: [13, 12, 9], feet: { x: 0.13, z: 0.42, yaw: 8 } });
     for (const s of SIDES) onLap(b, s, { t: 0.8, turn: 0.15, pole: V(-1, 0.1, -0.5), side: 0, girdle: { protraction: 14, elevation: 2 } }, log).start(1);
     for (const s of SIDES) log(`рука ${s}: ${say(b.joint('hand_' + s))}, ${b.text(s)}`);
-    return still(b, log, { levels: { erector_spinae: 1, trapezius: 0.7, rhomboids: 0.7, splenius: 0.5, abs: 0.4 }, gear: [chair] });
+    return still(b, log, { levels: { lower_back: 1, trapezius: 0.7, rhomboids: 0.7, splenius: 0.5, abs: 0.4 }, gear: [chair] });
   },
 
   // Стоит на левой ноге, левая рука на поручне сбоку, правое колено поднято и отведено наружу
@@ -307,7 +307,7 @@ export const moves = {
     const r = props(b, palmDown(H, { x: -S.x + dx, z: S.z + dz, yaw: 0 }), V(-0.35, 0, -1), { iters: 200 });
     log(`плечи ${say(S)}, ладони впереди плеч на ${cm(dz)} см, таз ${say(b.hips())}, доворот ${r.tilt.toFixed(0)}°, ${b.text()}`);
     touches(b, log, 'на коврике');
-    return still(b, log, { levels: { lower_back: 1, erector_spinae: 1, triceps: 0.5 }, gear: [{ kind: 'mat', ...MAT, length: 1.9, z: -0.09 }] });
+    return still(b, log, { levels: { lower_back: 1, triceps: 0.5 }, gear: [{ kind: 'mat', ...MAT, length: 1.9, z: -0.09 }] });
   },
 
   // «Качалка»: момент, когда перекат дошёл до лопаток

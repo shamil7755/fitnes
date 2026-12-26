@@ -85,7 +85,7 @@ export const moves = {
     Object.assign(b.arm.l, { protraction: 8, elevation: 2 });
     const s = b.joint('upper_arm_l');
     grab(b, 'l', V(s.x + 0.015, s.y - 0.572, s.z), BACK, V(0.3, 0, -1), {}, log);
-    return toHip(b, log, { one: true, grips: 'rl', x: -0.31, k: 0.62, up: 0.02, levels: only({ ...LATS, erector_spinae: 0.4 }), gear: () => [{ kind: 'rowbells' }] });
+    return toHip(b, log, { one: true, grips: 'rl', x: -0.31, k: 0.62, up: 0.02, levels: only({ ...LATS, lower_back: 0.4 }), gear: () => [{ kind: 'rowbells' }] });
   },
 
   // Широкий гриф, почти прямые руки: середина пути, гриф на уровне груди
@@ -146,7 +146,7 @@ export const moves = {
     const on = (a) => V(x, y0 + hold * Math.sin(a), z0 + hold * Math.cos(a)), angle = (v) => lerp(a0, a1, v);
     return row(b, log, {
       one: true, grips: 'r', further: (d) => { a0 -= d / hold; }, out: DOWN, path: (v) => ({ p: on(angle(v)), axis: V(0, -Math.sin(angle(v)), -Math.cos(angle(v))) }), twist: 0, wrist: [0, 0],
-      pole: [V(-0.3, 0, -1), V(-0.3, 1, -1)], protraction: [10, -14], rhythm: ONE, levels: only({ ...LATS, erector_spinae: 0.4 }),
+      pole: [V(-0.3, 0, -1), V(-0.3, 1, -1)], protraction: [10, -14], rhythm: ONE, levels: only({ ...LATS, lower_back: 0.4 }),
       track: (_, v) => ({ lever: round(angle(v), 1e5) }), gear: () => [{ kind: 'rowmine', x, y: y0, z: round(z0), plates: [15, 10] }],
     });
   },
@@ -185,20 +185,20 @@ export const moves = {
     const s = b.joint('upper_arm_l'), y = 0.072;
     log(`плечо над полом ${cm(s.y)}, руке нужно ${cm(s.y - y)}`);
     grab(b, 'l', V(0.1, y, s.z + 0.02), BACK, V(0.5, 0, -1), { lim: { elbow: [-4, 150] } }, log);
-    return toHip(b, log, { one: true, grips: 'rl', x: -0.295, k: 0.44, up: 0.03, levels: only({ ...LATS, erector_spinae: 0.4 }), gear: (frames) => dumbbells(20, { spinL: b.upright('l', frames[0].world) })(b, frames) });
+    return toHip(b, log, { one: true, grips: 'rl', x: -0.295, k: 0.44, up: 0.03, levels: only({ ...LATS, lower_back: 0.4 }), gear: (frames) => dumbbells(20, { spinL: b.upright('l', frames[0].world) })(b, frames) });
   },
 
   // Одна гиря у пояса, свободная рука опирается на бедро
   's499': (fig, log) => {
     const b = bent(new Body(fig, held(fig, log, BELL, 6)), log, { feet: { x: 0.15, z: 0, yaw: 12 }, hip: 0.79, lean: 54, share: 0.2 });
     rests(b, log);
-    return toHip(b, log, { one: true, x: -0.3, k: 0.63, up: 0.01, levels: only({ ...LATS, erector_spinae: 0.4 }), gear: () => [{ kind: 'rowbells', only: 'r' }] });
+    return toHip(b, log, { one: true, x: -0.3, k: 0.63, up: 0.01, levels: only({ ...LATS, lower_back: 0.4 }), gear: () => [{ kind: 'rowbells', only: 'r' }] });
   },
 
   // Корпус почти параллелен полу, обе гантели у боков, ладони друг к другу
   's85': (fig, log) => {
     const b = bent(new Body(fig, held(fig, log, KNURL, 6)), log, { feet: { x: 0.14, z: 0, yaw: 10 }, hip: 0.78, lean: 66, neck: [-10, -10, -10] });
-    return toHip(b, log, { x: -0.27, k: 0.62, levels: { ...LATS, erector_spinae: 0.4 }, gear: (frames) => dumbbells(16)(b, frames) });
+    return toHip(b, log, { x: -0.27, k: 0.62, levels: { ...LATS, lower_back: 0.4 }, gear: (frames) => dumbbells(16)(b, frames) });
   },
 
   // Планка на гирях, правая подтянута к боку
@@ -290,7 +290,7 @@ export const moves = {
     const held2 = planted(b, 'l', { p: flip(palm.p), q: flipQ(palm.q), pole: V(0.4, 0, -1), lim: { elbow: [-6, 150] } }, { iters: 150 });
     log(`колени мимо ${l.map((k) => k.off.toFixed(1)).join(' ')} мм; рука у головы: мимо ${r.off.toFixed(1)} мм, довёрнута ${r.tilt.toFixed(0)}°, ${b.text()}; опора: ошибка ${held2.error.toFixed(1)}, довёрнута ${held2.tilt.toFixed(0)}°, ${b.text('l')}`);
     touches(b, log, 'итог');
-    return cycle(b, log, { rhythm: ONE, pose: () => ({}), levels: { obliques: 0.8, erector_spinae: 0.7, rhomboids: 0.6, trapezius_middle: 0.6, latissimus_dorsi: 0.4 }, gear: () => [{ kind: 'mat', width: 0.64, length: 1.73, thick: 0.01, z: -0.12 }] });
+    return cycle(b, log, { rhythm: ONE, pose: () => ({}), levels: { obliques: 0.8, lower_back: 0.7, rhomboids: 0.6, trapezius_middle: 0.6, latissimus_dorsi: 0.4 }, gear: () => [{ kind: 'mat', width: 0.64, length: 1.73, thick: 0.01, z: -0.12 }] });
   },
 
   // На правом колене боком к стене: левая рука раскрыта в сторону и назад, грудь и взгляд идут за ней
@@ -303,7 +303,7 @@ export const moves = {
     b.aim('r', { u: V(0.03, 0.02, 1), m: V(-0.15, 1, 0), bend: 10, twist: 8 });
     b.aim('l', { u: V(0.8, 0.06, -0.6), m: V(-0.3, 0.6, 0.3), bend: 14, twist: 60 });
     log(`${b.text()}; ${b.text('l')}; кисть ${b.joint('hand_l').toArray().map(cm).join(' ')}`);
-    return cycle(b, log, { rhythm: ONE, pose: () => ({}), levels: { 'pectoralis_major_sternocostal@l': 1, 'pectoralis_major_clavicular@l': 0.8, 'deltoid_anterior@l': 0.6, obliques: 0.6, erector_spinae: 0.5, rhomboids: 0.5 }, gear: () => [MAT, { kind: 'wall', x: -0.4, z: 0.05, turn: 90, width: 1.7, height: 1.75 }] });
+    return cycle(b, log, { rhythm: ONE, pose: () => ({}), levels: { 'pectoralis_major_sternocostal@l': 1, 'pectoralis_major_clavicular@l': 0.8, 'deltoid_anterior@l': 0.6, obliques: 0.6, lower_back: 0.5, rhomboids: 0.5 }, gear: () => [MAT, { kind: 'wall', x: -0.4, z: 0.05, turn: 90, width: 1.7, height: 1.75 }] });
   },
 
   // Сидя грудью к подушке: рукояти на рычагах, подвешенных сверху, груз — стопка плиток

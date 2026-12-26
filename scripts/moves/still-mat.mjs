@@ -187,7 +187,7 @@ export const moves = {
   },
   's100377': (fig, log) => {
     const b = twisted(fig, 48, (p) => { p.bent('r', { thigh: V(-0.33, 0.03, 0.24), shin: V(0.29, -0.06, 0.26), point: 5 }); p.bent('l', { thigh: V(-0.36, 0.09, 0.19), shin: V(0.25, -0.17, 0.27), point: 5 }); });
-    return b.done(log, { levels: { external_oblique: 1, internal_oblique: 1, rectus_abdominis: 0.5, erector_spinae: 0.5 }, gear: [mat(-0.12, 1.5, 0.8)] });
+    return b.done(log, { levels: { external_oblique: 1, internal_oblique: 1, rectus_abdominis: 0.5, lower_back: 0.5 }, gear: [mat(-0.12, 1.5, 0.8)] });
   },
   // «Лодочка» в качании: лежит серединой спины, руки за головой, прямые ноги на весу
   's100363': (fig, log) => {
@@ -204,7 +204,7 @@ export const moves = {
   // ---------- мостики ----------
   's100430': (fig, log) => {
     const b = arch(fig, (p) => { for (const s of ['r', 'l']) p.heel(s, { x: s === 'r' ? -0.1 : 0.1, z: 0.79, yaw: 5, up: 35, pole: V(0, 1, 0.5) }); });
-    return b.done(log, { levels: { gluteal: 1, hamstring: 0.8, erector_spinae: 0.3, tibialis_anterior: 0.4 }, gear: [mat(0.32, 1.6)] });
+    return b.done(log, { levels: { gluteal: 1, hamstring: 0.8, lower_back: 0.3, tibialis_anterior: 0.4 }, gear: [mat(0.32, 1.6)] });
   },
   's100427': (fig, log) => {
     let put;
@@ -217,7 +217,7 @@ export const moves = {
     let zf = 0.89;
     const b = behind(fig, { head: V(0, 0.2, -1), hip: V(0, 0.48, 0.47), spine: [0, 0, -1, -2, -2], neck: [4, 6, 8], limbs: (p) => { for (const s of ['r', 'l']) p.flat(s, { x: s === 'r' ? -0.1 : 0.1, z: zf, yaw: 4 }); }, more: [[zf, (v) => { zf = v; }, 0]],
       want: (p, w) => { const h = p.joint('thigh_r', w), k = p.joint('shin_r', w), a = k.clone().sub(h).normalize(), f = V(0, 0, 1).transformDirection(w[p.id('pelvis')]); return [(k.z - p.joint('foot_r', w).z) * 1000, a.dot(f) * 300]; } });
-    return b.done(log, { levels: { gluteal: 1, hamstring: 0.6, triceps: 0.5, deltoid_posterior: 0.5, erector_spinae: 0.35 }, gear: [mat(0.42, 1.5)] });
+    return b.done(log, { levels: { gluteal: 1, hamstring: 0.6, triceps: 0.5, deltoid_posterior: 0.5, lower_back: 0.35 }, gear: [mat(0.42, 1.5)] });
   },
   's100461': (fig, log) => {
     const b = behind(fig, { head: V(0, 0.45, -1), hip: V(0, 0.38, 0.44), limbs: (p) => { p.flat('l', { x: 0.1, z: 0.82, yaw: 4 }); p.air('r', { dir: V(0.03, 0.72, 0.7), pole: V(0, 0.7, -0.7), point: 25, bend: 3 }); }, want: (p, w) => [(p.hips(w).y - 0.38) * 1000] });
@@ -240,11 +240,11 @@ export const moves = {
   },
   's100413': (fig, log) => {
     const b = reverse(fig, { raised: true });
-    return b.done(log, { levels: { 'gluteal@r': 1, 'hamstring@r': 0.7, abs: 0.4, erector_spinae: 0.4, triceps: 0.5, deltoid_posterior: 0.5, 'rectus_femoris@l': 0.6, 'iliacus@l': 0.5 }, gear: [mat(0.6, 1.85)] });
+    return b.done(log, { levels: { 'gluteal@r': 1, 'hamstring@r': 0.7, abs: 0.4, lower_back: 0.4, triceps: 0.5, deltoid_posterior: 0.5, 'rectus_femoris@l': 0.6, 'iliacus@l': 0.5 }, gear: [mat(0.6, 1.85)] });
   },
   's100414': (fig, log) => {
     const b = reverse(fig, { elbows: true });
-    return b.done(log, { levels: { gluteal: 1, hamstring: 0.7, erector_spinae: 0.6, deltoid_posterior: 0.6, abs: 0.35 }, gear: [mat(0.6, 1.85)] });
+    return b.done(log, { levels: { gluteal: 1, hamstring: 0.7, lower_back: 0.6, deltoid_posterior: 0.6, abs: 0.35 }, gear: [mat(0.6, 1.85)] });
   },
   // Сидя с опорой на руки сзади, колени у груди, стопы на весу
   's100388': (fig, log) => {

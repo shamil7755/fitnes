@@ -249,7 +249,7 @@ export const moves = {
     tell(b, log, 'внизу', feet, [[load, at2()]]);
     const h = b.hand('r').hold;
     log(`рукоять ${say(h)}, направление ${b.hand('r').dir.toArray().map((v) => v.toFixed(2)).join(' ')}`);
-    return hold(b, log, { at: { r: h }, levels: { quadriceps: 0.9, gluteus_maximus: 1, hamstring: 0.7, erector_spinae: 0.5, trapezius: 0.35, forearm: 0.35 }, gear: [{ kind: 'stilltrapbar', y: round(h.y), z: round(h.z), x: round(-h.x), r: 0.0155, plates: [25] }] });
+    return hold(b, log, { at: { r: h }, levels: { quadriceps: 0.9, gluteus_maximus: 1, hamstring: 0.7, lower_back: 0.5, trapezius: 0.35, forearm: 0.35 }, gear: [{ kind: 'stilltrapbar', y: round(h.y), z: round(h.z), x: round(-h.x), r: 0.0155, plates: [25] }] });
   },
 
   // Сисси: от коленей до головы одна линия, пятки высоко, правая рука прижимает блин, левая держится за стойку
@@ -358,7 +358,7 @@ export const moves = {
     L = b.step('l', { x: 0.1, z: f.z, yaw: 6 }); R = put(b, 'r', footAt(fig, { x: 0.1, z: q.z, yaw: 6 }, 24));
     const c = bar(), errs = SIDES.map((s) => { const k = sign(s), p = V(k * w, b.joint('upper_arm_r').y - 0.17, c.z), pole = V(k * 0.5, -1, -0.5); b.aimAt(s, p.clone().add(V(-k * 0.05, 0, 0.05)), pole, 0); let e; for (let i = 0; i < 4; i++) e = b.reach(s, (h) => [at(h.hold, p), along(h.dir, Y.clone().negate()), elbowTo(h, pole, 30)], { iters: 150, lim: { hand: [-35, 40] } }); return e.error.toFixed(1); });
     log(`перекладина ${say(c)}, колени ${L.knee.toFixed(0)} ${R.knee.toFixed(0)}, руки ${errs.join(' ')}, ${b.text()}`);
-    return hold(b, log, { levels: { quadriceps: 1, gluteus_maximus: 0.8, gluteus_medius: 0.5, hamstring: 0.5, erector_spinae: 0.6, abs: 0.5, trapezius: 0.5, calves: 0.5 }, gear: [{ kind: 'yokeframe', y: round(c.y), z: round(c.z), x: w, r: 0.03, post: rp, lift: 0.05, plates: [20, 20] }] });
+    return hold(b, log, { levels: { quadriceps: 1, gluteus_maximus: 0.8, gluteus_medius: 0.5, hamstring: 0.5, lower_back: 0.6, abs: 0.5, trapezius: 0.5, calves: 0.5 }, gear: [{ kind: 'yokeframe', y: round(c.y), z: round(c.z), x: w, r: 0.03, post: rp, lift: 0.05, plates: [20, 20] }] });
   },
 
   // Сгибание стоя: левая нога стоит, правая тянет валик к ягодице
@@ -395,6 +395,6 @@ export const moves = {
       b.mirror('r', ['arm']);
     }
     log(`колени ${l[0].knee.toFixed(0)}°, таз ${say(b.hips())}, колено ${say(b.joint('shin_r'))}, пятки z ${cm(z)}, кисть довёрнута на ${e.tilt.toFixed(0)}`);
-    return hold(b, log, { levels: { hamstring: 1, gluteal: 0.7, calves: 0.4, erector_spinae: 0.3 }, gear: [{ kind: 'mat', width: 0.78, length: 1.15, thick: M, z: 0.13 }, { kind: 'gliders', x: 0.12, z: round(z + 0.02), r: 0.095, thick: disc }] });
+    return hold(b, log, { levels: { hamstring: 1, gluteal: 0.7, calves: 0.4, lower_back: 0.3 }, gear: [{ kind: 'mat', width: 0.78, length: 1.15, thick: M, z: 0.13 }, { kind: 'gliders', x: 0.12, z: round(z + 0.02), r: 0.095, thick: disc }] });
   },
 };

@@ -11,8 +11,8 @@ import { moves as hinges } from './hinge.mjs';
 
 const QUADS = { rectus_femoris: 1, vastus_lateralis: 1, vastus_medialis: 1, vastus_intermedius: 1 };
 const SHOULDERS = { deltoid_anterior: 1, deltoid_lateral: 0.75, triceps: 0.65, trapezius_upper: 0.4, serratus_anterior: 0.35 };
-const CATCH = { ...QUADS, gluteus_maximus: 0.8, hamstring: 0.4, trapezius: 0.6, front_deltoids: 0.6, erector_spinae: 0.5 };
-const PULL = { gluteus_maximus: 1, hamstring: 1, trapezius_upper: 1, calves: 0.7, quadriceps: 0.7, erector_spinae: 0.7, forearm: 0.4 };
+const CATCH = { ...QUADS, gluteus_maximus: 0.8, hamstring: 0.4, trapezius: 0.6, front_deltoids: 0.6, lower_back: 0.5 };
+const PULL = { gluteus_maximus: 1, hamstring: 1, trapezius_upper: 1, calves: 0.7, quadriceps: 0.7, lower_back: 0.7, forearm: 0.4 };
 const barbell = (...plates) => ({ kind: 'barbell', plates }), share = (kg) => kg / 72;
 const barAt = (p) => ({ bar: [round(p.y), round(p.z)] });
 
@@ -119,7 +119,7 @@ export const moves = {
   's492': (fig, log) => bells(fig, log, { feet: stance({ x: 0.15, yaw: 14 }), knee: 7, lean: -1, neck: 0, arm: inRack(), levels: { gluteus_maximus: 1, hamstring: 1, trapezius: 0.6, 'deltoid_anterior@r': 0.6, 'biceps@r': 0.5, lower_back: 0.6 } }),
   's498': (fig, log) => bells(fig, log, { feet: stance({ x: 0.15, yaw: 14, heel: 22 }), knee: 8, lean: -1, neck: [-2, -2, 0], over: 0.05, free: aside(25, 0.1, 22), arm: (b, first, l) => { const S = mid(b); Object.assign(b.arm.r, { protraction: 4, elevation: 4 }); toPoint(b, 'r', { p: V(-0.35, S.y + 0.3, S.z + 0.06), axis: V(-0.75, 0.3, 0.55).normalize(), pole: V(-0.6, -1, 0.3), wrist: -4, first, mirror: false }, l); }, levels: { ...one(SHOULDERS), quadriceps: 0.8, calves: 0.7, gluteus_maximus: 0.5 } }),
   's495': (fig, log) => bells(fig, log, { feet: stance({ x: 0.18, yaw: 18, knee: 22 }), knee: 58, lean: 10, neck: [-3, -3, 0], free: aside(50, 0.2, 18), arm: lifted(0.2, 0.0), levels: { ...one(SHOULDERS), quadriceps: 1, calves: 0.5, gluteus_maximus: 0.6 } }),
-  's507': (fig, log) => bells(fig, log, { feet: stance({ x: 0.21, yaw: 26, knee: 32 }), knee: 122, lean: 26, neck: [-6, -6, -3], free: aside(78, 0.5, 14), arm: lifted(0.24, -0.06), levels: { ...QUADS, gluteus_maximus: 0.8, ...one(SHOULDERS), erector_spinae: 0.5 } }),
+  's507': (fig, log) => bells(fig, log, { feet: stance({ x: 0.21, yaw: 26, knee: 32 }), knee: 122, lean: 26, neck: [-6, -6, -3], free: aside(78, 0.5, 14), arm: lifted(0.24, -0.06), levels: { ...QUADS, gluteus_maximus: 0.8, ...one(SHOULDERS), lower_back: 0.5 } }),
   's500': (fig, log) => bells(fig, log, { feet: stance({ x: 0.17, yaw: 16, heel: 14 }), knee: 9, lean: -3, neck: 0, over: 0.03, free: aside(28, -0.35, 24), turn: 2, on: { hang: V(0, -0.15, 1) }, arm: (b, first, l) => { const S = mid(b); Object.assign(b.arm.r, { protraction: -6, elevation: 8 }); toPoint(b, 'r', { p: V(-0.27, S.y - 0.02, S.z + 0.27), axis: V(-1, 0.1, 0.25).normalize(), pole: V(-1, 0.35, -0.3), wrist: 0, first, mirror: false }, l); }, levels: { gluteus_maximus: 1, hamstring: 1, 'deltoid_lateral@r': 1, 'deltoid_anterior@r': 0.7, trapezius_upper: 0.9, lower_back: 0.6, calves: 0.5 } }),
   's503': (fig, log) => bells(fig, log, { slant: 10, feet: stance({ x: 0.22, yaw: 22, knee: 26 }), knee: 5, lean: -3, neck: 0, free: aside(30, -0.45, 20), turn: 3, on: { hang: V(0, -0.1, 1) }, arm: (b, first, l) => { const S = b.joint('upper_arm_r'), d = V(0.09, -0.05, 1).normalize(); Object.assign(b.arm.r, { protraction: 14, elevation: 0 }); toPoint(b, 'r', { p: S.clone().addScaledVector(d, 0.59), axis: V(-1, -0.1, 0).normalize(), pole: V(-1, -0.6, 0), wrist: 0, from: V(0, 0, -0.09), first, mirror: false }, l); }, levels: { gluteus_maximus: 1, hamstring: 1, lower_back: 0.7, 'deltoid_anterior@r': 0.5, 'forearm@r': 0.5, abs: 0.4 } }),
   's297': (fig, log) => bells(fig, log, { two: true, feet: stance({ x: 0.22, yaw: 27, knee: 34 }), knee: 124, lean: 18, neck: [-5, -5, -3], arm: inRack(0.13, 0.03, 0.18), levels: { ...QUADS, gluteus_maximus: 0.8, adductor_magnus: 0.4, abs: 0.4 } }),
@@ -142,7 +142,7 @@ export const moves = {
     let p = V(-0.2, 1.7, 0.05);
     return hold(b, log, {
       steps: (i) => { crouch(b, { feet, knee: 84, lean: 22, neck: [-5, -5, -3], load: [[share(20), p]] }); aside(38, 0.45, 26)(b); p = lifted(0.24, -0.04, { axis: V(-0.85, 0, 0.5).normalize(), wrist: -10 })(b, !i, i > 3 ? log : null, false); return {}; },
-      levels: { ...one(SHOULDERS), ...QUADS, gluteus_maximus: 1, hamstring: 0.8, erector_spinae: 0.5 }, grips: 'r', gear: (f) => [{ kind: 'dumbbells', kg: 20, r: KNURL, only: 'r', spin: b.upright('r', f[0].world) }],
+      levels: { ...one(SHOULDERS), ...QUADS, gluteus_maximus: 1, hamstring: 0.8, lower_back: 0.5 }, grips: 'r', gear: (f) => [{ kind: 'dumbbells', kg: 20, r: KNURL, only: 'r', spin: b.upright('r', f[0].world) }],
     });
   },
   // Камень прижат к груди: руки обхватывают его снизу и с боков, корпус отклонён назад, ноги дожимают

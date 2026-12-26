@@ -49,7 +49,7 @@ export const moves = {
     };
     twisted(b, legs, 20, log);
     spread(b, 38, log);
-    return done(b, log, { obliques: 0.8, erector_spinae: 0.8, 'gluteus_medius@r': 0.7, 'tensor_fasciae_latae@r': 0.6 }, [mat(-0.02, 1.8, 0.9)]);
+    return done(b, log, { obliques: 0.8, lower_back: 0.8, 'gluteus_medius@r': 0.7, 'tensor_fasciae_latae@r': 0.6 }, [mat(-0.02, 1.8, 0.9)]);
   },
   // Колени и стопы вместе лежат слева, руки в стороны
   's100159': (fig, log) => {
@@ -63,7 +63,7 @@ export const moves = {
     };
     twisted(b, legs, 58, log);
     spread(b, 4, log);
-    return done(b, log, { obliques: 1, erector_spinae: 0.8, 'gluteus_medius@r': 0.5, pectoralis_major_sternocostal: 0.3 }, [mat(-0.02, 1.8, 0.9)]);
+    return done(b, log, { obliques: 1, lower_back: 0.8, 'gluteus_medius@r': 0.5, pectoralis_major_sternocostal: 0.3 }, [mat(-0.02, 1.8, 0.9)]);
   },
   // Подошвы вместе, правая ладонь на полу, левый локоть смотрит вверх
   's654': (fig, log) => {
@@ -108,7 +108,7 @@ export const moves = {
     const Sr = b.joint('upper_arm_r'); palm(b, 'r', { x: Sr.x - 0.05, z: Sr.z - 0.07, dir: way(-150), pole: V(-0.6, 0.1, -0.6) }, log);
     const K = b.joint('shin_r'), H = b.joint('thigh_r'), to = K.clone().lerp(H, 0.2).add(V(-0.03, 0.05, 0));
     onBody(b, 'l', { host: /^(thigh|shin)(_ease\d)?_r$/, hold: 'thigh_r', to, n: V(-0.45, 0.85, 0.1), dir: V(-0.85, -0.45, -0.25), pole: V(0.7, 0.3, 0.6), flex: [18, 22], thumb: [0, 30, 8] }, log);
-    return done(b, log, { erector_spinae: 1, 'obliques@l': 0.8, 'gluteus_maximus@r': 0.7, 'gluteus_medius@r': 0.7, 'piriformis@r': 0.8 }, [mat(0.2, 1.9, 1.1)], ['кисть l/бедро r', 'кисть l/голень r', 'предпл l/бедро r', 'предпл l/голень r', 'бедро r/спина', 'кисть r/таз', 'плечо l/бедро r']);
+    return done(b, log, { lower_back: 1, 'obliques@l': 0.8, 'gluteus_maximus@r': 0.7, 'gluteus_medius@r': 0.7, 'piriformis@r': 0.8 }, [mat(0.2, 1.9, 1.1)], ['кисть l/бедро r', 'кисть l/голень r', 'предпл l/бедро r', 'предпл l/голень r', 'бедро r/спина', 'кисть r/таз', 'плечо l/бедро r']);
   },
   // Одна стопа стоит, вторая нога вертикально; руки держат её сзади под коленом
   's414': (fig, log) => {
@@ -335,7 +335,7 @@ Object.assign(moves, {
     const head = part(b, 'голова'), p = bisect((x) => { body(x); return b.gap(head, Y, F) + 0.004; }, 40, 80, 18);
     log(`наклон ${p.toFixed(1)}`);
     for (const s of SIDES) { const S = b.joint('upper_arm_' + s), d = way(s === 'r' ? -48 : -44), y = F + 0.03, L = Math.sqrt(0.5 ** 2 - (S.y - y) ** 2); palm(b, s, { x: S.x + d.x * L, z: S.z + d.z * L, dir: d, pole: s === 'r' ? V(-0.4, -0.3, -1) : V(0.9, -0.2, 0.3), wrist: -20 }, log); }
-    return done(b, log, { 'latissimus_dorsi@l': 1, 'obliques@l': 0.8, 'teres_major@l': 0.7, 'triceps_long@l': 0.3, erector_spinae: 0.4 }, [mat(0.12, 1.6, 1.15)]);
+    return done(b, log, { 'latissimus_dorsi@l': 1, 'obliques@l': 0.8, 'teres_major@l': 0.7, 'triceps_long@l': 0.3, lower_back: 0.4 }, [mat(0.12, 1.6, 1.15)]);
   },
   // На четвереньках, правый локоть лежит на мяче сбоку, грудь опущена
   's158': (fig, log) => {

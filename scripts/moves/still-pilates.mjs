@@ -107,7 +107,7 @@ export const moves = {
     const hands = palms(b, H, { x: 0.3, z: 0.482, pole: V(-1, -0.2, 0) }), foot = { z: 0.86, yaw: 4, y: 0.01 };
     let x = 0.17;
     const legs = () => { squeeze(b, (k) => { x = k; b.step('r', { ...foot, x, pole: V(-0.02, 1, 0.6) }); }, 0.08, 0.32); b.mirror('r', ['leg']); };
-    const res = bridge(fig, log, b, { legs, hands, rhythm: ONE, levels: { gluteal: 1, hamstring: 0.6, abductors: 0.8, erector_spinae: 0.35, abs: 0.25 }, gear: () => [] });
+    const res = bridge(fig, log, b, { legs, hands, rhythm: ONE, levels: { gluteal: 1, hamstring: 0.6, abductors: 0.8, lower_back: 0.35, abs: 0.25 }, gear: () => [] });
     const k = b.joint('shin_r'), h = b.joint('thigh_r'), d = k.clone().sub(h).setX(0).normalize(), c = k.clone().lerp(h, 0.12).setX(0);
     log(`голеностоп от середины ${cm(x)} см`);
     res.extra.gear = [{ kind: 'mat', width: 0.86, thick: 0.01, length: 1.6, z: 0.36 }, { kind: 'pilring', ...RING, at: seven(c, axes(V(1, 0, 0), V(0, d.z, -d.y))) }];
@@ -152,7 +152,7 @@ export const moves = {
     b.aimAt('r', b.joint('upper_arm_r').add(V(0.47, 0.13, 0.08)), V(0, -0.6, -0.8), 60);
     floor(b, log);
     const h = b.joint('head');
-    return one(b, log, { levels: { 'obliques@r': 1, 'obliques@l': 0.7, chest: 0.6, 'back_deltoids@r': 0.7, 'front_deltoids@r': 0.5, erector_spinae: 0.4 }, gear: [{ kind: 'pilmat', width: 1.3, length: 1.75, at: [-0.27, 0.12] }, { kind: 'pilpillow', at: [round(h.x), F, round(h.z + 0.08)], size: [0.42, pillow, 0.3] }] });
+    return one(b, log, { levels: { 'obliques@r': 1, 'obliques@l': 0.7, chest: 0.6, 'back_deltoids@r': 0.7, 'front_deltoids@r': 0.5, lower_back: 0.4 }, gear: [{ kind: 'pilmat', width: 1.3, length: 1.75, at: [-0.27, 0.12] }, { kind: 'pilpillow', at: [round(h.x), F, round(h.z + 0.08)], size: [0.42, pillow, 0.3] }] });
   },
   // Боком на левом колене, левая ладонь на полу, правая у головы; правая нога вытянута параллельно полу
   's100255': (fig, log) => {
@@ -244,7 +244,7 @@ export const moves = {
     b.fingers.l = b.fingers.r; b.mirror('r', ['arm']);
     b.arm.r = right.arm; b.fingers.r = right.fingers; b.leg = legs;
     log(`таз ${poise(b, bed, lean, -52).toFixed(1)}°`); floor(b, log);
-    return one(b, log, { levels: { ...CORE, rectus_abdominis: 1, erector_spinae: 0.3 }, gear: [mat(-0.8, 0.75)] });
+    return one(b, log, { levels: { ...CORE, rectus_abdominis: 1, lower_back: 0.3 }, gear: [mat(-0.8, 0.75)] });
   },
   // Стойка на плечах: одна нога за головой, руки держат её лодыжку, другая смотрит вверх
   's100274': (fig, log) => {
@@ -267,7 +267,7 @@ export const moves = {
     b.fingers.l = b.fingers.r; b.mirror('r', ['arm']);
     b.arm.r = right.arm; b.fingers.r = right.fingers; b.leg = mine;
     log(`таз ${b.hips().toArray().map(cm)}, шея ${b.neck.flexion.toFixed(0)}, центр тяжести z ${cm(b.com().z)}, хват ${cm(spotL)}`); floor(b, log);
-    return one(b, log, { levels: { rectus_abdominis: 1, transversus_abdominis: 0.8, obliques: 0.5, erector_spinae: 0.6, hamstring: 0.6, gluteal: 0.5 }, gear: [mat(-1.05, 0.6)] });
+    return one(b, log, { levels: { rectus_abdominis: 1, transversus_abdominis: 0.8, obliques: 0.5, lower_back: 0.6, hamstring: 0.6, gluteal: 0.5 }, gear: [mat(-1.05, 0.6)] });
   },
   // Качнулся вперёд на грудь: тело — дуга, прямые ноги высоко, руки вытянуты вперёд
   's100341': (fig, log) => {
@@ -321,7 +321,7 @@ export const moves = {
     const l = b.steps(feet);
     for (const s of SIDES) stretch(b, s, { line: V(sign(s) * 0.02, -1, 0.02), m: V(-sign(s) * 0.5, 0, 0.87), twist: -20 });
     log(`колени ${l.map((x) => x.knee.toFixed(0))}, не достаёт ${l.map((x) => x.miss.toFixed(0))}, кисти на ${cm(b.joint('hand_r').y)} см, центр тяжести z ${cm(b.com().z)}`); floor(b, log, 0);
-    return one(b, log, { levels: { erector_spinae: 1, rectus_abdominis: 0.8, hamstring: 0.4, trapezius: 0.3 }, gear: [{ kind: 'wall', z: 0, x: 0, turn: 180, width: 1.1, height: 1.75 }] });
+    return one(b, log, { levels: { lower_back: 1, rectus_abdominis: 0.8, hamstring: 0.4, trapezius: 0.3 }, gear: [{ kind: 'wall', z: 0, x: 0, turn: 180, width: 1.1, height: 1.75 }] });
   },
   // Стоя: кольцо между ладонями перед грудью
   's90065': (fig, log) => {
@@ -419,7 +419,7 @@ export const moves = {
     const b = new Body(fig), H = openHand(fig, { spread: 3 }), R = 0.075, T = 0.01;
     dress(b, H);
     const hands = palms(b, H, { x: 0.3, z: 0.482, pole: V(-1, -0.2, 0) }), foot = { x: 0.1, z: 0.9, yaw: 3, y: T + R * 2 };
-    const res = bridge(fig, log, b, { legs: () => { const r = b.step('r', { ...foot, pole: V(-0.06, 1, 0.6) }); b.mirror('r', ['leg']); return r; }, hands, rhythm: ONE, levels: { gluteal: 1, hamstring: 0.9, erector_spinae: 0.35, abs: 0.35, calves: 0.3 }, gear: () => [] });
+    const res = bridge(fig, log, b, { legs: () => { const r = b.step('r', { ...foot, pole: V(-0.06, 1, 0.6) }); b.mirror('r', ['leg']); return r; }, hands, rhythm: ONE, levels: { gluteal: 1, hamstring: 0.9, lower_back: 0.35, abs: 0.35, calves: 0.3 }, gear: () => [] });
     res.extra.gear = [{ kind: 'mat', width: 0.66, thick: T, length: 1.6, z: 0.38 }, { kind: 'pilroller', r: R, length: 0.62, across: true, at: [0, T + R, round(b.arch({ z: foot.z, yaw: 3 }))] }];
     return res;
   },

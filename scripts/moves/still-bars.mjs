@@ -53,7 +53,7 @@ export const moves = {
     both(b, { thigh: -3, spread: 0.5, knee: 2, foot: -42 });
     shouldersAt(b, V(0, LOW - 0.45, 0.38));
     settle(b, hold, { straight: 4 }, log);
-    return still(b, log, { latissimus_dorsi: 1, teres_major: 0.8, chest: 0.6, biceps: 0.6, deltoid_anterior: 0.6, erector_spinae: 0.5, gluteus_maximus: 0.5, abs: 0.3 }, [rig(LOW)], hold);
+    return still(b, log, { latissimus_dorsi: 1, teres_major: 0.8, chest: 0.6, biceps: 0.6, deltoid_anterior: 0.6, lower_back: 0.5, gluteus_maximus: 0.5, abs: 0.3 }, [rig(LOW)], hold);
   },
   // Передний вис: тело ровное, лицом вверх
   's1211': (fig, log) => {

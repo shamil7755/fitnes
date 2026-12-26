@@ -325,7 +325,7 @@ export const moves = {
     b.aim('r', how); for (let i = 0; i < 3; i++) elbowOnly(b, 'r', how);
     b.mirror('r', ['arm']);
     log(b.text());
-    return still(b, log, { grips: 'r', levels: { ...REAR, biceps: 0.35, erector_spinae: 0.35 }, gear: bells(12)(b) });
+    return still(b, log, { grips: 'r', levels: { ...REAR, biceps: 0.35, lower_back: 0.35 }, gear: bells(12)(b) });
   },
   // То же со штангой широким хватом
   's55': (fig, log) => {
@@ -337,7 +337,7 @@ export const moves = {
     b.mirror('r', ['arm']);
     const h = b.hand('r');
     log(`гриф ${h.hold.toArray().map(cm).join(' ')}, локоть ${h.elbow.toArray().map(cm).join(' ')}, ${b.text()}`);
-    return still(b, log, { levels: { ...REAR, biceps: 0.35, latissimus_dorsi: 0.35, erector_spinae: 0.4 }, tracks: { bar: [round(h.hold.y), round(h.hold.z)] }, gear: [{ kind: 'barbell', plates: [10] }] });
+    return still(b, log, { levels: { ...REAR, biceps: 0.35, latissimus_dorsi: 0.35, lower_back: 0.4 }, tracks: { bar: [round(h.hold.y), round(h.hold.z)] }, gear: [{ kind: 'barbell', plates: [10] }] });
   },
 
   // Планка на прямых руках, левая ладонь на правом плече
