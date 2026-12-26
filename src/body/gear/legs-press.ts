@@ -10,9 +10,9 @@ interface Slide { slope: number; rail: [number, number, number]; stop: number; e
 /**
  * Жим ногами: направляющие поднимаются вперёд. head — подушка под голову: [от, до] вдоль спинки и на сколько она выше неё.
  * foot — середина платформы от оси блинов: [вдоль направляющих, поперёк], turn — на сколько ° платформа отклонена от прямого угла к ним.
- * grip — рукояти у сиденья: [от середины, высота, z, наклон к полу, °], r — их радиус. Каретка — в bar: [высота, z] оси блинов.
+ * wide — ширина платформы, если не обычная. grip — рукояти у сиденья: [от середины, высота, z, наклон к полу, °], r — их радиус. Каретка — в bar: [высота, z] оси блинов.
  */
-export interface LegPress extends Slide { kind: 'legpress'; seat: Seat; head: [number, number, number]; foot: [number, number]; turn: number; grip: [number, number, number, number]; r: number; plates: number[] }
+export interface LegPress extends Slide { kind: 'legpress'; seat: Seat; head: [number, number, number]; foot: [number, number]; turn: number; grip: [number, number, number, number]; r: number; plates: number[]; wide?: number }
 
 /**
  * Гакк-приседания: направляющие поднимаются назад, спина лежит на каретке, стопы — на платформе, которая стоит на раме. Всё на каретке отмерено от оси блинов: вдоль направляющих вверх и поперёк, к человеку.
@@ -95,7 +95,7 @@ function platform(k: Kit, to: THREE.Object3D, c: P3, tilt: number, w: number, h:
 
 /** Жим ногами под 45°: сиденье у нижнего конца направляющих, платформа на каретке. */
 export function legpress(k: Kit, g: LegPress) {
-  const { group, box, beam, bar, tube, handle, mat } = k, F = mat('frame'), S = mat('steel'), R = mat('rubber'), W = 0.56, H = 0.5;
+  const { group, box, beam, bar, tube, handle, mat } = k, F = mat('frame'), S = mat('steel'), R = mat('rubber'), W = g.wide ?? 0.56, H = 0.5;
   Object.assign(k.veil, { from: 0.9, to: 0.985, min: 0.2 });
   const { at, low } = slide(k, g, 1), { onBack, onSeat } = couch(k, g.seat), z0 = g.rail[1], rear = g.end + 0.09;
 
