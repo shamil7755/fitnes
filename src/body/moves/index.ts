@@ -32,6 +32,7 @@ import { flow } from './flow';
 import { ellipse } from './ellipse';
 import { kick } from './kick';
 import { bands } from './bands';
+import { SAME } from './same';
 import type { MoveInfo, Moves } from './types';
 
 export type { MoveInfo } from './types';
@@ -78,7 +79,8 @@ export const MOVES: Moves = {
   ...bands,
 };
 
-export const moveOf = (e: Pick<Exercise, 'name' | 'catalogId'>): MoveInfo | undefined => MOVES[e.catalogId ?? e.name];
+/** Показ упражнения: свой или — если в каталоге это то же самое под другим названием — общий. */
+export const moveOf = (e: Pick<Exercise, 'name' | 'catalogId'>): MoveInfo | undefined => MOVES[e.catalogId ?? e.name] ?? MOVES[SAME[e.catalogId ?? e.name]];
 
 /** Готовая картинка упражнения в цветах темы. */
 export const movePicture = (m: MoveInfo, theme: string) => `${import.meta.env.BASE_URL}moves/${m.id}-${theme}.webp`;

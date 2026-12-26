@@ -31,10 +31,10 @@ export const MORE = {
 if (process.argv[1] && path.resolve(process.argv[1]) === path.resolve(import.meta.filename)) {
   const args = process.argv.slice(2), only = args.filter((a) => !a.startsWith('--')), left = args.includes('--left');
   const server = await createServer({ server: { middlewareMode: true, hmr: false, ws: false }, appType: 'custom', logLevel: 'error' });
-  const [{ MOVES }, { POPULAR }, { GROUPS }, { EXTRA }] = await Promise.all(['body/moves/index', 'data/popular', 'data/catalog', 'data/extra'].map((f) => server.ssrLoadModule(`/src/${f}.ts`)));
+  const [{ MOVES }, { SAME }, { POPULAR }, { GROUPS }, { EXTRA }] = await Promise.all(['body/moves/index', 'body/moves/same', 'data/popular', 'data/catalog', 'data/extra'].map((f) => server.ssrLoadModule(`/src/${f}.ts`)));
   await server.close();
   const names = new Map([...JSON.parse(fs.readFileSync('src/data/exercises.json', 'utf8')).map((r) => [String(r[0]), r[1]]), ...EXTRA.map((r, i) => [String(90000 + i), r[0]])]);
-  const all = { popular: new Set(), more: new Set() }, had = (k) => k in MOVES;
+  const all = { popular: new Set(), more: new Set() }, had = (k) => k in MOVES || SAME[k] in MOVES;
   for (const { id, name } of GROUPS) {
     if (only.length && !only.includes(id)) continue;
     const parts = { popular: (POPULAR[id] ?? []).map(String), more: (MORE[id] ?? []).map(String) };
@@ -44,5 +44,5 @@ if (process.argv[1] && path.resolve(process.argv[1]) === path.resolve(import.met
     if (left) for (const k in parts) { const rest = parts[k].filter((e) => !had(e)); if (rest.length) console.log(`     ${k === 'more' ? 'ещё' : 'популярные'}: ${rest.map((e) => `${e} ${names.get(e) ?? ''}`).join('; ')}`); }
   }
   const pop = [...all.popular], more = [...all.more].filter((e) => !all.popular.has(e));
-  console.log(`\nВсего без повторов: популярные ${pop.filter(had).length} из ${pop.length}, ещё ${more.filter(had).length} из ${more.length}`);
+  console.log(`\nВсего без повторов: популярные ${pop.filter(had).length} из ${pop.length}, ещё ${more.filter(had).length} из ${more.length}; повторов под другими названиями с анимацией: ${Object.keys(SAME).filter(had).length}`);
 }
