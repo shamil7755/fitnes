@@ -5,7 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 
 /** Сколько мест: draw — браузеры, которые рисуют; count — расчёты движений и проверки столкновений; check — проверка готового приложения; gate — вход, по одному. */
-const PLACES = { draw: 5, count: 9, check: 4, gate: 1 };
+const PLACES = { draw: 8, count: 12, check: 4, gate: 1 };
 /** При какой занятости процессора ещё можно начинать: остальное до 85 % займёт сама программа. */
 const ROOM = { draw: 0.68, count: 0.78, check: 0.68 };
 const OLD = 20 * 60e3; // дольше ни одна из этих программ не работает: место забыто
