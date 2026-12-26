@@ -6,7 +6,7 @@ import { GroupPicture } from '../body/MusclePicture';
 import { Bar, Icon, useAgain, useNav } from '../nav';
 import { TourButton } from '../tour/Tour';
 import { search, useExercises } from '../data/search';
-import { SearchField } from './Exercises';
+import { ExercisePicture, listClass, SearchField } from './Exercises';
 
 function AddRow({ placeholder, onAdd }: { placeholder: string; onAdd: (v: string) => void }) {
   const [v, setV] = useState('');
@@ -202,10 +202,10 @@ export function PickExercise({ dayId }: { dayId: number }) {
         <SearchField value={q} onChange={setQ} />
         {near && matched.length > 0 && <div className="sect-label">Точного совпадения нет, вот похожие</div>}
         {all && matched.length === 0 && <div className="card empty">Ничего не нашлось. Попробуйте другое слово.</div>}
-        <div className="card flush list" hidden={matched.length === 0}>
+        <div className={listClass(shown)} hidden={matched.length === 0}>
           {shown.map((e) => (
             <button className="item" key={e.id} onClick={() => pick(e.id)}>
-              <GroupPicture id={iconGroup(e.groups)} />
+              <ExercisePicture ex={e} />
               <span className="grow">
                 {e.name}
                 {as.has(e.id) && <div className="sub">Также называют: {as.get(e.id)}</div>}

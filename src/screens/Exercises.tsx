@@ -182,7 +182,7 @@ const pictureOf = (ex: Exercise, theme: string) => {
   return move ? movePicture(move, theme) : still && stillPicture(still, theme);
 };
 /** Картинка упражнения в списке; пока её нет — картинка главной группы мышц. */
-function ExercisePicture({ ex }: { ex: Exercise }) {
+export function ExercisePicture({ ex }: { ex: Exercise }) {
   const { theme } = useSettings(), src = pictureOf(ex, theme);
   const [broken, setBroken] = useState(false);
   return (
@@ -192,7 +192,7 @@ function ExercisePicture({ ex }: { ex: Exercise }) {
   );
 }
 /** Если в списке есть картинка, место под неё одинаковое у всех строк — названия стоят ровно. */
-const listClass = (list: Exercise[]) => 'card flush list' + (list.some((e) => moveOf(e) || stillOf(e)) ? ' pics' : '');
+export const listClass = (list: Exercise[]) => 'card flush list' + (list.some((e) => moveOf(e) || stillOf(e)) ? ' pics' : '');
 
 /** Строка списка: пока набирают запрос, строки, которые остались, не рисуются заново. */
 const Row = memo(function Row({ e, as }: { e: Exercise; as?: string }) {
