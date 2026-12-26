@@ -261,6 +261,9 @@ const BUILD: { [K in Gear['kind']]: (k: Kit, g: Extract<Gear, { kind: K }>) => v
   ...SIDESTEPS,
 };
 
+/** Снаряды, которые нужны только неподвижным картинкам: страница рисования добавляет их сюда (gear/stills.ts), в приложение они не входят. */
+export const extend = (more: Record<string, unknown>) => { Object.assign(BUILD, more); };
+
 export interface GearSet {
   group: THREE.Group;
   /** Поставить подвижные части по кадру движения. */

@@ -8,16 +8,17 @@ import { reader } from './lib/vite.mjs';
 import { loadFigure, ROOT } from './lib/figure.mjs';
 import { turn } from './lib/queue.mjs';
 
-const args = process.argv.slice(2), all = args.includes('--all'), names = args.filter((a) => !a.startsWith('--'));
+const args = process.argv.slice(2), all = args.includes('--all'), names = args.filter((a) => !a.startsWith('--')), from = args.find((a) => a.startsWith('--dir='))?.slice(6) ?? 'src/body/moves'; // --dir=.stills — позы неподвижных картинок
 await turn('count');
 const server = await reader();
 const { buildGear } = await server.ssrLoadModule('/src/body/gear/index.ts');
+await server.ssrLoadModule('/src/body/gear/stills.ts');
 const fig = await loadFigure(), rig = fig.rig;
 const owner = Array.from({ length: fig.count }, (_, v) => { let b = 0; for (let k = 1; k < 4; k++) if (fig.W[v * 4 + k] > fig.W[v * 4 + b]) b = k; return rig.joints[fig.J[v * 4 + b]].name.replace(/_(r|l)$/, '').replace(/_ease\d/, ''); });
 const isHand = owner.map((n) => /^(hand|index|middle|ring|little|thumb)/.test(n));
 
 for (const name of names) {
-  const move = JSON.parse(fs.readFileSync(path.join(ROOT, 'src/body/moves', `${name}.json`), 'utf8'));
+  const move = JSON.parse(fs.readFileSync(path.join(ROOT, from, `${name}.json`), 'utf8'));
   const keys = new Int16Array(Uint8Array.from(Buffer.from(move.keys, 'base64')).buffer), n = move.joints.length;
   const world = (i) => {
     const q = rig.joints.map(() => new THREE.Quaternion());

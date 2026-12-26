@@ -17,6 +17,7 @@
   import '@fontsource/unbounded/cyrillic-700.css';
   import '@fontsource/unbounded/latin-700.css';
   import { createStage } from '/src/body/stage.ts';
+  import '/src/body/gear/stills.ts';
   const q = new URLSearchParams(location.search), box = document.getElementById('box');
   if (q.get('theme')) document.documentElement.dataset.theme = q.get('theme');
   if (q.get('card') !== '0') box.className = 'card';
