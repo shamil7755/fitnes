@@ -289,14 +289,21 @@ button { cursor: pointer; }
 .how-figure { display: flex; justify-content: center; margin: 4px 0 2px; }
 
 /* Окно с техникой */
-.popup-back { position: fixed; inset: 0; z-index: 60; background: rgb(0 0 0 / .55); display: grid; place-items: center; padding: 20px; animation: fade .2s ease-out; }
-.popup { position: relative; overflow: hidden; width: 100%; max-width: 480px; max-height: 80vh; overflow-y: auto; background: var(--card); border: 1px solid var(--line); border-radius: 18px; padding: 20px 18px 16px; display: flex; flex-direction: column; gap: 10px; animation: pop .25s cubic-bezier(.2,.9,.3,1.2); }
+.popup-back { position: fixed; inset: 0; z-index: 60; background: rgb(0 0 0 / .55); display: grid; grid-template-rows: minmax(0, 1fr); place-items: center;
+  /* Окно стоит между полосой времени и нижним меню и никогда под него не заходит. --under — высота меню, как у .tabbar. */
+  --under: calc(50px + max(4px, env(safe-area-inset-bottom) - 10px));
+  padding: max(20px, env(safe-area-inset-top) + 8px) 20px calc(var(--under) + 14px); animation: fade .2s ease-out; }
+/* Идёт отдых — над меню ещё и плашка с временем. */
+.app:has(> .mini-timer) .popup-back { --under: calc(95px + max(4px, env(safe-area-inset-bottom) - 10px)); }
+.popup { position: relative; overflow: hidden; width: 100%; max-width: 480px; max-height: min(80vh, 100%); overflow-y: auto; background: var(--card); border: 1px solid var(--line); border-radius: 18px; padding: 20px 18px 16px; display: flex; flex-direction: column; gap: 10px; animation: pop .25s cubic-bezier(.2,.9,.3,1.2); }
 .muscle-info { display: flex; flex-direction: column; gap: 8px; padding: 10px 12px; border-radius: 12px; background: color-mix(in srgb, var(--pick) 9%, transparent); border: 1px solid color-mix(in srgb, var(--pick) 35%, transparent); }
 .muscle-info .list { display: flex; flex-direction: column; gap: 4px; }
 .ex-dim { opacity: .5; }
 .ex-hit > .item { box-shadow: inset 4px 0 0 var(--pick); }
 .popup-x { position: absolute; top: 8px; right: 8px; z-index: 1; width: 38px; height: 38px; border: 0; border-radius: 99px; background: var(--dim); color: var(--text); font-size: 24px; line-height: 1; display: grid; place-items: center; }
-.popup-timer { position: absolute; left: 0; top: 0; height: 3px; width: 100%; background: var(--accent); transform-origin: left; animation: shrink 20s linear forwards; }
+/* В самом окне крестик остаётся в углу, даже если окно прокрутили. */
+.popup > .popup-x { position: sticky; top: -12px; right: auto; flex: none; align-self: flex-end; margin: -12px -10px -36px 0; }
+.popup-timer { position: absolute; left: 0; top: 0; height: 3px; width: 100%; background: var(--accent); transform-origin: left; animation: shrink 40s linear forwards; }
 @keyframes shrink { to { transform: scaleX(0); } }
 @keyframes fade { from { opacity: 0; } }
 @keyframes pop { from { transform: scale(.94); opacity: 0; } }
@@ -340,7 +347,7 @@ button { cursor: pointer; }
 .muscle-pair img { position: absolute; inset: 0; width: 100%; height: 100%; }
 
 /* Показ упражнения в 3D: во всю ширину окна с техникой */
-.popup-move { max-height: 88vh; max-height: 88dvh; }
+.popup-move { max-height: 100%; }
 .move { display: flex; flex-direction: column; gap: 10px; }
 .move-stage { position: relative; aspect-ratio: 10 / 9; margin: 0 -18px; background: radial-gradient(ellipse at 50% 46%, color-mix(in srgb, var(--accent) 10%, transparent), transparent 70%); }
 .move-stage > img, .move-3d { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; transition: opacity .35s; }

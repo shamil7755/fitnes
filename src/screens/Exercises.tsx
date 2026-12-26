@@ -531,18 +531,18 @@ export function ExerciseEdit({ group }: { group?: string }) {
 
 /**
  * Окно с техникой. Если у упражнения есть показ в 3D, окно остаётся, пока его не закроют крестиком или нажатием рядом:
- * фигуру вращают пальцем. Без показа — само закрывается через 20 секунд, нажатие закрывает раньше.
+ * фигуру вращают пальцем. Без показа — само закрывается через 40 секунд, нажатие закрывает раньше.
  * first — окно открылось само (первые упражнения нового человека): побудет и улетит в «?».
  */
 function HowPopup({ ex, record, first = false, onClose }: { ex: Exercise; record?: string; first?: boolean; onClose: () => void }) {
   const { theme } = useSettings();
   const move = moveOf(ex), still = move ? undefined : stillOf(ex), stays = !!(move || still);
   const look = useLook(first, move?.id, onClose);
-  // Ссылка, чтобы перерисовка экрана не перезапускала 20 секунд.
+  // Ссылка, чтобы перерисовка экрана не перезапускала 40 секунд.
   const close = useRef(look.leave);
   close.current = look.leave;
   useEffect(() => {
-    const t = stays ? 0 : window.setTimeout(() => close.current(), 20000);
+    const t = stays ? 0 : window.setTimeout(() => close.current(), 40000);
     const esc = (e: KeyboardEvent) => e.key === 'Escape' && close.current();
     window.addEventListener('keydown', esc);
     return () => (clearTimeout(t), window.removeEventListener('keydown', esc));
@@ -574,7 +574,7 @@ function HowPopup({ ex, record, first = false, onClose }: { ex: Exercise; record
         {ex.equipment && <div className="faint" style={{ fontSize: 13 }}>Снаряд: {ex.equipment}</div>}
         {called.length > 0 && <div className="faint" style={{ fontSize: 13 }}>Также называют: {called.join('; ')}</div>}
         {record && <div className="faint" style={{ fontSize: 13 }}>Рекорд: {record}</div>}
-        {!stays && <div className="faint" style={{ fontSize: 12 }}>Закроется само через 20 секунд. Нажмите в любом месте или на крестик, чтобы закрыть сейчас.</div>}
+        {!stays && <div className="faint" style={{ fontSize: 12 }}>Закроется само через 40 секунд. Нажмите в любом месте или на крестик, чтобы закрыть сейчас.</div>}
       </div>
     </div>
   );
