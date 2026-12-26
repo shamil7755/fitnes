@@ -17,7 +17,7 @@ try {
   page.on('pageerror', (e) => console.log('ОШИБКА', e.message));
   for (const m of Object.values(MOVES)) {
     if (only.length && !only.includes(m.id)) continue;
-    const { az, el } = m.views[0].view;
+    const { az, el, at, dist } = m.views[0].view; // с at и dist — крупный план: и картинка такая же
     await page.goto(`${SCENE}?id=${m.id}&card=0&margin=0.01`);
     await page.waitForFunction(() => window.ready || window.failed, null, { timeout: 60000 });
     const failed = await page.evaluate(() => window.failed);
@@ -25,7 +25,7 @@ try {
     for (const theme of themes) {
       await page.evaluate((t) => { document.documentElement.dataset.theme = t; }, theme); // показ сам перекрасится
       await page.waitForTimeout(80);
-      await page.evaluate((a) => window.shot(...a), [az, el, 0]);
+      await page.evaluate((a) => window.shot(...a), [az, el, 0, at, dist]);
       await page.screenshot({ path: TMP, omitBackground: true });
       const file = path.join(OUT, `${m.id}-${theme}.webp`);
       execFileSync('ffmpeg', ['-v', 'error', '-y', '-i', TMP, '-c:v', 'libwebp', '-pix_fmt', 'yuva420p', '-quality', '82', '-compression_level', '6', file]);
