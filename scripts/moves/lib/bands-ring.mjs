@@ -7,7 +7,7 @@ import { lay } from '../../../src/body/gear/bands.ts';
 import { V, round } from './kit.mjs';
 
 /** Конечность: чьей кости держится кожа, какой сустав на дальнем конце и какие части тела в неё входят. */
-const LIMBS = { shin: ['shin', 'foot', 'shin|foot'], thigh: ['thigh', 'shin', 'thigh|shin'], wrist: ['radius', 'hand', 'forearm|radius|hand'], arm: ['upper_arm', 'forearm', 'upper_arm|forearm'] };
+const LIMBS = { shin: ['shin', 'foot', 'shin|foot'], thigh: ['thigh', 'shin', 'thigh|shin'], foot: ['foot', 'toes', 'foot|toes'], wrist: ['radius', 'hand', 'forearm|radius|hand'], arm: ['upper_arm', 'forearm', 'upper_arm|forearm'] };
 const ANGLES = 24;
 
 /** Выпуклая оболочка точек [x, z], против часовой стрелки, если x — вправо, z — вверх. */
