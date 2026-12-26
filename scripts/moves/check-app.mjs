@@ -18,7 +18,7 @@ p.on('console', (m) => ['error', 'warning'].includes(m.type()) && !m.text().incl
 if (safari) {
   const texts = readdirSync('src/body/moves').filter((f) => f.endsWith('.ts')).map((f) => readFileSync(`src/body/moves/${f}`, 'utf8')).join('\n');
   const ids = [...texts.matchAll(/^ {2}(\d+): \{/gm)].map((m) => +m[1]), all = JSON.parse(readFileSync('src/data/exercises.json', 'utf8'));
-  const own = new RegExp(`id: '(\\w+)', name: '${group.replace(/[()]/g, '\\$&')}'`).exec(readFileSync('src/data/catalog.ts', 'utf8'))[1];
+  const own = new RegExp(`id: '(\\w+)', name: '${group.replace(/[()]/g, '\\$&')}'`).exec(readFileSync('src/data/catalog.ts', 'utf8') + readFileSync('src/data/extra.ts', 'utf8'))[1];
   const some = [...all.filter((r) => ids.includes(r[0])), ...all.filter((r) => r[2][0] === own && !ids.includes(r[0])).slice(0, 2)];
   await p.route('**/assets/exercises-*.js', (r) => r.fulfill({ contentType: 'text/javascript', body: `var e=${JSON.stringify(some)};export{e as default};` }));
 }
