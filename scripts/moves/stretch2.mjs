@@ -288,3 +288,5 @@ export const moves = {
     return cycle(b, log, { rhythm: BEND, pose: (u) => { body(u); arms(u); }, levels: { adductor_longus: 1, adductor_brevis: 1, adductor_magnus: 1, gracilis: 1, lower_back: 0.45 }, gear: () => [matUnder(b)] });
   },
 };
+/** Лежащее тело, прямая нога, руки под бедром и проверки — для других упражнений на коврике. */
+export { armText, bisect, floorText, holdThigh, layLeg, lieDown, matUnder, skinText, table };
