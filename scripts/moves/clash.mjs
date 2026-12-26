@@ -4,13 +4,13 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import * as THREE from 'three';
-import { createServer } from 'vite';
+import { reader } from './lib/vite.mjs';
 import { loadFigure, ROOT } from './lib/figure.mjs';
 import { turn } from './lib/queue.mjs';
 
 const args = process.argv.slice(2), all = args.includes('--all'), names = args.filter((a) => !a.startsWith('--'));
 await turn('count');
-const server = await createServer({ configFile: path.resolve('vite.config.ts'), server: { middlewareMode: true, hmr: false, ws: false }, appType: 'custom', logLevel: 'error' });
+const server = await reader();
 const { buildGear } = await server.ssrLoadModule('/src/body/gear/index.ts');
 const fig = await loadFigure(), rig = fig.rig;
 const owner = Array.from({ length: fig.count }, (_, v) => { let b = 0; for (let k = 1; k < 4; k++) if (fig.W[v * 4 + k] > fig.W[v * 4 + b]) b = k; return rig.joints[fig.J[v * 4 + b]].name.replace(/_(r|l)$/, '').replace(/_ease\d/, ''); });

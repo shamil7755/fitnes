@@ -1,27 +1,37 @@
 // Очередь на весь компьютер: сколько программ рисуют и считают одновременно, даже если они запущены из разных копий проекта.
+// Процессор занят не больше чем на 85 %: программа ждёт, пока для неё не найдётся свободная часть.
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 
-/** Сколько мест: draw — браузеры, которые рисуют; count — расчёты движений и проверки столкновений. */
-const PLACES = { draw: 5, count: 7 };
+/** Сколько мест: draw — браузеры, которые рисуют; count — расчёты движений и проверки столкновений; check — проверка готового приложения; gate — вход, по одному. */
+const PLACES = { draw: 5, count: 9, check: 4, gate: 1 };
+/** При какой занятости процессора ещё можно начинать: остальное до 85 % займёт сама программа. */
+const ROOM = { draw: 0.68, count: 0.78, check: 0.68 };
 const OLD = 20 * 60e3; // дольше ни одна из этих программ не работает: место забыто
+const ROOT = path.join(os.tmpdir(), 'fitnes-queue'), LAST = path.join(ROOT, 'last');
 const alive = (pid) => { try { process.kill(pid, 0); return true; } catch (e) { return e.code === 'EPERM'; } };
+const sleep = (ms) => new Promise((ok) => setTimeout(ok, ms));
 
-/** Дождаться своей очереди. Место освобождается само, когда программа закончится. */
-export async function turn(kind) {
-  try { os.setPriority(os.constants.priority.PRIORITY_BELOW_NORMAL); } catch { /* не страшно */ } // чтобы компьютер не тормозил у хозяина
-  const dir = path.join(os.tmpdir(), 'fitnes-queue', kind), t0 = Date.now();
-  let told = false;
+/** Какая часть процессора занята, 0…1. */
+export async function busy(ms = 1000) {
+  const a = os.cpus();
+  await sleep(ms);
+  let idle = 0, all = 0;
+  os.cpus().forEach(({ times }, i) => { for (const k in times) { const d = times[k] - a[i].times[k]; all += d; if (k === 'idle') idle += d; } });
+  return all ? 1 - idle / all : 0;
+}
+
+/** Занять место; возвращает функцию, которая его освобождает. */
+async function place(kind) {
+  const dir = path.join(ROOT, kind);
   fs.mkdirSync(dir, { recursive: true });
   for (;;) {
     for (let i = 0; i < PLACES[kind]; i++) {
       const file = path.join(dir, String(i));
       try {
         fs.writeFileSync(file, String(process.pid), { flag: 'wx' });
-        process.on('exit', () => { try { if (fs.readFileSync(file, 'utf8') === String(process.pid)) fs.unlinkSync(file); } catch { /* уже свободно */ } });
-        for (const s of ['SIGINT', 'SIGTERM']) process.on(s, () => process.exit(1));
-        return;
+        return () => { try { if (fs.readFileSync(file, 'utf8') === String(process.pid)) fs.unlinkSync(file); } catch { /* уже свободно */ } };
       } catch (e) {
         if (!['EEXIST', 'EPERM', 'EBUSY'].includes(e.code)) throw e;
         try { // программа, занявшая место, уже закрылась
@@ -30,7 +40,29 @@ export async function turn(kind) {
         } catch { /* успел кто-то другой */ }
       }
     }
-    if (!told && Date.now() - t0 > 5000) { told = true; console.log('жду очереди: компьютер занят другими расчётами'); }
-    await new Promise((ok) => setTimeout(ok, 300 + Math.random() * 400));
+    await sleep(300 + Math.random() * 400);
   }
+}
+
+/** Дождаться своей очереди. Место освобождается само, когда программа закончится. */
+export async function turn(kind) {
+  try { os.setPriority(os.constants.priority.PRIORITY_BELOW_NORMAL); } catch { /* не страшно */ } // чтобы компьютер не тормозил у хозяина
+  const told = setTimeout(() => console.log('жду очереди: компьютер занят другими расчётами'), 8000);
+  let free = () => {}, gate = () => {};
+  process.on('exit', () => { gate(); free(); });
+  for (const s of ['SIGINT', 'SIGTERM']) process.on(s, () => process.exit(1));
+  free = await place(kind);
+  if (process.env.FITNES_NOW) return clearTimeout(told); // перепроверка перед выпуском: не ждать, пока спадёт нагрузка
+  gate = await place('gate');
+  // Предыдущей программе — время разогнаться: сразу после запуска её нагрузку ещё не видно.
+  // Дольше шести минут не ждать: процессор может быть занят чем-то совсем другим, а входят всё равно по одной.
+  for (const t0 = Date.now(); Date.now() - t0 < 6 * 60e3;) {
+    let since = Infinity;
+    try { since = Date.now() - fs.statSync(LAST).mtimeMs; } catch { /* первая программа */ }
+    if (since < 2500) await sleep(2500 - since);
+    if (await busy() < ROOM[kind]) break;
+  }
+  fs.writeFileSync(LAST, '');
+  gate();
+  clearTimeout(told);
 }

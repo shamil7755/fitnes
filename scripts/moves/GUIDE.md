@@ -22,9 +22,10 @@ rejected "claw" fingers and torn-looking joints before.
 - Commit to your branch after **every finished exercise** (`git add -A src/body public/moves scripts/moves && git commit -m "<pack>: <id>"`,
   end the message with `Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>`). Never push, never touch version numbers, `dist`,
   the preview server or other branches. Stop only processes you started.
-- The computer is shared by several helpers. Heavy scripts queue by themselves («жду очереди»), so give them a long timeout
-  (up to 600000 ms) and run independent ones in parallel (two or three commands at a time). Batch ids: one `gallery` call for 3 ids is
-  much cheaper than three calls.
+- The computer is shared by several helpers and by its owner, who allowed **at most 85 % load**. Heavy scripts queue by themselves («жду очереди»)
+  and may wait several minutes before they start: always pass `timeout: 600000` (or run them in the background), never start the same script again
+  because it seems slow, never bypass the queue. Batch ids: one `gallery` call for 3 ids is much cheaper than three calls. Do not look at the
+  same picture twice, do not render more views than you will really look at. Your own `_*.mjs` probes: keep them short, one at a time.
 - Test pictures go to `.shots/` in the worktree (git-ignored). Temporary scripts: `scripts/moves/_*.mjs`, delete them before committing.
 - Do not ask questions; pick the sensible option and mention doubts in the report. Do not start other agents.
 
@@ -80,6 +81,10 @@ Read before you start: `body.mjs` (all), `base.mjs`, `cycle.mjs`, first 45 lines
 - `elbow.mjs` (`elbows`: only the elbow works; `dumbbells(kg)`), `row.mjs` (`row`, `press` = bring a bar to the skin, `trunk`, `axisOf`, `curve`), `hang.mjs` (`pullUp`, `legs`),
   `lying.mjs` (barbell press), `hands.mjs` (`openHand`, `planted`, `cup`, `dress`), `grip.mjs` (`gripFor(fig, radius, slant)` = fingers for any handle thickness), `cable.mjs`
   (`wheelOf`, `shortest`, `barEnd`), `solve.mjs` (`minimize`, `root`).
+- Solvers written for later packages; read the comments first (`grep -nE '^(//|/\*\*| \*|export)' scripts/moves/lib/<file>.mjs`):
+  `hinge-bar.mjs` (`pull` = bar hanging in front of the legs, from the floor or not; `carry` = bar on the back), `legs-sled.mjs` (carriage on rails, `hold` = hand on a fixed
+  handle), `traps-shrug.mjs` (`Girdle` = Body whose scapula also turns up; `shrug`), `traps-walk.mjs` (`gait`, `stroll` = walking on the spot, `wayTrack`), `wrists-lap.mjs`
+  (`onLap` = forearms on the thighs, `wristCurl`), `kick-foot.mjs` (`swing` = free leg, `lowest`), `kick-cuff.mjs` (`cuffOn` = ankle cuff for a cable). There may be newer ones: `ls scripts/moves/lib`.
 - Good examples: `back.mjs` (`barbell-row`, `dumbbell-row`, `seated-cable-row`, `dumbbell-pullover`), `triceps.mjs` (`bench-dips`, `dumbbell-kickback`), `biceps.mjs`, `push-up.mjs`.
 
 Rhythm: phases `{ id, dur }` with ids `up` = effort, `top` = pause at the end of effort, `down` = return, `touch` = stretched pause, `hold` = static hold; optional `side: 'r'|'l'`.
@@ -95,7 +100,8 @@ rectus_femoris, vastus_*, adductor_*, biceps_femoris_long/short, semitendinosus,
 ## 5. Gear (`src/body/gear`)
 
 Existing kinds (parameters in the interfaces): free.ts — `bench` (alone, at), `incline` (adjust), `rack`, `barbell` (track `bar`: [y, z, spin]), `ezbar`, `dumbbells` (tracks grip/gripL), `dumbbell`
-(track `bell`), `dipbars`, `mat`; machines.ts — `pecdeck`, `chestpress`, `crossover`; cable.ts — `column` with hold bar/rope/v; benches.ts — `preacher`; pull.ts — `pullup` (ahead), `latpull`, `rowbench`, `tbar`, `gravitron`.
+(track `bell`), `dipbars`, `mat`; machines.ts — `pecdeck`, `chestpress`, `crossover`; cable.ts — `column` with hold bar/rope/v; benches.ts — `preacher`; pull.ts — `pullup` (ahead), `latpull`, `rowbench`, `tbar`, `gravitron`; cable.ts `column` also takes `hold: 'cuff'`; kick.ts — `glutekick`, `grabbar` (handrail on the column); legs-press.ts — `legpress`,
+`hacksquat`; stations.ts — `reversepec`, `shoulderpress`; traps.ts — `walkway` (moving floor strip), `levershrug`; wrists.ts — `shortbar`. The newest list: `grep -n "kind: '" src/body/gear/*.ts`.
 
 New gear goes to your `gear/<pack>.ts`: an interface with `kind` and a doc comment in Russian, a builder `(k: Kit, g) => void`, then list both at the bottom (`export type XGear = A | B; export const X = { a, b };`).
 Build from kit parts (`box, beam, bar, tube, rod, cushion/pad, handle, pulley, cable, stack, feet, knob, badge`) with real dimensions. Reuse `station` (machines.ts: seat, back, weight tower), `tower` (pull.ts),
@@ -111,10 +117,13 @@ or behind the person accordingly. Look at `pull.ts` for a full example.
 - Step continuously: solve frame after frame from the previous result; if a pose jumps, warm up through intermediate poses, or use distance/elbow share instead of raw u (`byElbow`, `share` in `row.mjs`).
 - Standing work: feet flat, centre of mass (with the load) over the mid-foot at every frame. Knees point where the toes point. Heels stay on the floor unless the exercise lifts them.
 - Hinge/squat bars: bring the bar to the skin with `press`/`toLine` (gap = bar radius + 3–5 mm), do not guess.
+- «Palms 0.00 mm» only says that the handle passes through the palm. It does not notice a hand turned across the bar or a thumb on the wrong side: look at a close-up of every
+  grip, and run `clash.mjs <id> --all` once (hands included; fingers sink 7–11 mm into a handle, that is normal).
 - Soft contact: sink 15–20 mm on pads, 2–5 mm on the floor. Nothing floats and nothing passes through the floor: check the lowest body point.
 - Loose hands: fingers softly curled (small `flexion`), never flat like a board or clawed. Flat palm on the floor: `openHand` + `planted`.
 - The free arm/leg also needs a natural pose. Head follows the spine line; the neck never bends sharply.
-- For back/glute exercises the best first view is from behind at an angle (az 130–150); for front muscles az 30–50. Lying: az 50–75, el 14–20. The picture is square: the whole scene must be recognizable at 80 px.
+- For back/glute exercises the best first view is from behind at an angle (az 130–150); for front muscles az 30–50. Lying: az 50–75, el 14–20. Hinges with a bar on the back are also shown from behind. A close-up second view is allowed when only a small part works
+  (`view: { az, el, at: [x, y, z], dist }`, dist ≥ 1.6). The picture is square: the whole scene must be recognizable at 80 px.
 
 ## 7. Texts (`src/body/moves/<pack>.ts`)
 

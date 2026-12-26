@@ -26,6 +26,64 @@ import { STRETCH, type StretchGear } from './stretch';
 import { STRETCH2, type Stretch2Gear } from './stretch2';
 import { CARDIO, type CardioGear } from './cardio';
 import { CARDIO2, type Cardio2Gear } from './cardio2';
+import { CURLS, type CurlsGear } from './curls';
+import { THIGHS, type ThighsGear } from './thighs';
+import { JUMPS, type JumpsGear } from './jumps';
+import { FLOW, type FlowGear } from './flow';
+import { ELLIPSE, type EllipseGear } from './ellipse';
+import { KICK, type KickGear } from './kick';
+import { BANDS, type BandsGear } from './bands';
+import { PUSHUPS, type PushupsGear } from './pushups';
+import { PRESSES, type PressesGear } from './presses';
+import { CABLEFLY, type CableflyGear } from './cablefly';
+import { PUSHDOWNS, type PushdownsGear } from './pushdowns';
+import { SKULLS, type SkullsGear } from './skulls';
+import { FREECURLS, type FreecurlsGear } from './freecurls';
+import { CABLECURLS, type CablecurlsGear } from './cablecurls';
+import { TRX, type TrxGear } from './trx';
+import { HANGS, type HangsGear } from './hangs';
+import { MUSCLEUP, type MuscleupGear } from './muscleup';
+import { PULLDOWNS, type PulldownsGear } from './pulldowns';
+import { ROWS, type RowsGear } from './rows';
+import { SMITH, type SmithGear } from './smith';
+import { OVERHEAD, type OverheadGear } from './overhead';
+import { RAISES, type RaisesGear } from './raises';
+import { ROTATORS, type RotatorsGear } from './rotators';
+import { SITUPS, type SitupsGear } from './situps';
+import { DEADBUG, type DeadbugGear } from './deadbug';
+import { ABSGEAR, type AbsgearGear } from './absgear';
+import { BRIDGES, type BridgesGear } from './bridges';
+import { QUADRUPED, type QuadrupedGear } from './quadruped';
+import { SIDELYING, type SidelyingGear } from './sidelying';
+import { LUNGES2, type Lunges2Gear } from './lunges2';
+import { LUNGES3, type Lunges3Gear } from './lunges3';
+import { SQUATS2, type Squats2Gear } from './squats2';
+import { DEADS2, type Deads2Gear } from './deads2';
+import { DEADS3, type Deads3Gear } from './deads3';
+import { SWINGS, type SwingsGear } from './swings';
+import { LEGS2, type Legs2Gear } from './legs2';
+import { POSTERIOR2, type Posterior2Gear } from './posterior2';
+import { CALVES2, type Calves2Gear } from './calves2';
+import { WRISTS2, type Wrists2Gear } from './wrists2';
+import { GRIPS, type GripsGear } from './grips';
+import { NECK2, type Neck2Gear } from './neck2';
+import { NECK3, type Neck3Gear } from './neck3';
+import { YOGA2, type Yoga2Gear } from './yoga2';
+import { YOGA3, type Yoga3Gear } from './yoga3';
+import { YOGA4, type Yoga4Gear } from './yoga4';
+import { PILATES3, type Pilates3Gear } from './pilates3';
+import { PILATES4, type Pilates4Gear } from './pilates4';
+import { STRETCH3, type Stretch3Gear } from './stretch3';
+import { STRETCH4, type Stretch4Gear } from './stretch4';
+import { ROLLERS, type RollersGear } from './rollers';
+import { WALKS, type WalksGear } from './walks';
+import { CARDIO3, type Cardio3Gear } from './cardio3';
+import { BOXING, type BoxingGear } from './boxing';
+import { OUTDOOR, type OutdoorGear } from './outdoor';
+import { BALLS, type BallsGear } from './balls';
+import { PLYO, type PlyoGear } from './plyo';
+import { DANCE, type DanceGear } from './dance';
+import { SIDESTEPS, type SidestepsGear } from './sidesteps';
 
 export type { Sample } from './kit';
 
@@ -56,7 +114,65 @@ export type Gear =
   | StretchGear
   | Stretch2Gear
   | CardioGear
-  | Cardio2Gear;
+  | Cardio2Gear
+  | CurlsGear
+  | ThighsGear
+  | JumpsGear
+  | FlowGear
+  | EllipseGear
+  | KickGear
+  | BandsGear
+  | PushupsGear
+  | PressesGear
+  | CableflyGear
+  | PushdownsGear
+  | SkullsGear
+  | FreecurlsGear
+  | CablecurlsGear
+  | TrxGear
+  | HangsGear
+  | MuscleupGear
+  | PulldownsGear
+  | RowsGear
+  | SmithGear
+  | OverheadGear
+  | RaisesGear
+  | RotatorsGear
+  | SitupsGear
+  | DeadbugGear
+  | AbsgearGear
+  | BridgesGear
+  | QuadrupedGear
+  | SidelyingGear
+  | Lunges2Gear
+  | Lunges3Gear
+  | Squats2Gear
+  | Deads2Gear
+  | Deads3Gear
+  | SwingsGear
+  | Legs2Gear
+  | Posterior2Gear
+  | Calves2Gear
+  | Wrists2Gear
+  | GripsGear
+  | Neck2Gear
+  | Neck3Gear
+  | Yoga2Gear
+  | Yoga3Gear
+  | Yoga4Gear
+  | Pilates3Gear
+  | Pilates4Gear
+  | Stretch3Gear
+  | Stretch4Gear
+  | RollersGear
+  | WalksGear
+  | Cardio3Gear
+  | BoxingGear
+  | OutdoorGear
+  | BallsGear
+  | PlyoGear
+  | DanceGear
+  | SidestepsGear;
 
 const BUILD: { [K in Gear['kind']]: (k: Kit, g: Extract<Gear, { kind: K }>) => void } = {
   column,
@@ -85,6 +201,64 @@ const BUILD: { [K in Gear['kind']]: (k: Kit, g: Extract<Gear, { kind: K }>) => v
   ...STRETCH2,
   ...CARDIO,
   ...CARDIO2,
+  ...CURLS,
+  ...THIGHS,
+  ...JUMPS,
+  ...FLOW,
+  ...ELLIPSE,
+  ...KICK,
+  ...BANDS,
+  ...PUSHUPS,
+  ...PRESSES,
+  ...CABLEFLY,
+  ...PUSHDOWNS,
+  ...SKULLS,
+  ...FREECURLS,
+  ...CABLECURLS,
+  ...TRX,
+  ...HANGS,
+  ...MUSCLEUP,
+  ...PULLDOWNS,
+  ...ROWS,
+  ...SMITH,
+  ...OVERHEAD,
+  ...RAISES,
+  ...ROTATORS,
+  ...SITUPS,
+  ...DEADBUG,
+  ...ABSGEAR,
+  ...BRIDGES,
+  ...QUADRUPED,
+  ...SIDELYING,
+  ...LUNGES2,
+  ...LUNGES3,
+  ...SQUATS2,
+  ...DEADS2,
+  ...DEADS3,
+  ...SWINGS,
+  ...LEGS2,
+  ...POSTERIOR2,
+  ...CALVES2,
+  ...WRISTS2,
+  ...GRIPS,
+  ...NECK2,
+  ...NECK3,
+  ...YOGA2,
+  ...YOGA3,
+  ...YOGA4,
+  ...PILATES3,
+  ...PILATES4,
+  ...STRETCH3,
+  ...STRETCH4,
+  ...ROLLERS,
+  ...WALKS,
+  ...CARDIO3,
+  ...BOXING,
+  ...OUTDOOR,
+  ...BALLS,
+  ...PLYO,
+  ...DANCE,
+  ...SIDESTEPS,
 };
 
 export interface GearSet {

@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { createRequire } from 'node:module';
 import { execFile, execFileSync } from 'node:child_process';
-import { createServer } from 'vite';
+import { reader } from './lib/vite.mjs';
 
 const ids = process.argv.slice(2), need = createRequire(import.meta.url), bad = [];
 const say = (ok, text) => { console.log(ok ? 'ДА ' : 'НЕТ', text); if (!ok) bad.push(text); };
@@ -13,7 +13,7 @@ const [types, hits] = await Promise.all([run([path.join(path.dirname(need.resolv
 say(types.ok, `код без ошибок${types.ok ? '' : `\n${types.text.slice(0, 3000)}`}`);
 console.log(hits.text);
 
-const server = await createServer({ configFile: path.resolve('vite.config.ts'), server: { middlewareMode: true, hmr: false, ws: false }, appType: 'custom', logLevel: 'error' });
+const server = await reader();
 const { MOVES } = await server.ssrLoadModule('/src/body/moves/index.ts');
 await server.close();
 const list = JSON.parse(fs.readFileSync('src/data/exercises.json', 'utf8')), names = new Map(list.map((e) => [String(e[0]), e[1]]));
