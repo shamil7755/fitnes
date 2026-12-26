@@ -3,7 +3,7 @@ import { useLiveQuery } from 'dexie-react-hooks';
 import { db, KEGEL_CATALOG_ID, type WorkSet } from '../data/db';
 import { groupById, iconGroup } from '../data/catalog';
 import { GroupPicture, MusclePair } from '../body/MusclePicture';
-import { Bar, Icon, useNav } from '../nav';
+import { Bar, Icon, useAgain, useNav } from '../nav';
 import { addDays, fullDate, iso, parseIso, today } from '../data/dates';
 import { groupShare, musclesFor, tonnage } from '../data/stats';
 import { fmt, massLabel, toMass, useSettings } from '../data/settings';
@@ -16,7 +16,9 @@ const WD = ['пн', 'вт', 'ср', 'чт', 'пт', 'сб', 'вс'];
 
 export function Calendar() {
   const nav = useNav();
-  const [month, setMonth] = useState(() => today().slice(0, 7));
+  const [chosen, setMonth] = useState(''); // пусто — текущий месяц
+  const month = chosen || today().slice(0, 7);
+  useAgain(() => setMonth(''));
   const dates = useLiveQuery(async () => new Set((await db.sets.toArray()).map((s) => s.date)));
   const first = parseIso(`${month}-01`);
   const start = addDays(iso(first), -((first.getDay() + 6) % 7));
@@ -31,7 +33,7 @@ export function Calendar() {
   const lastDay = cells.filter((d) => dates?.has(d)).at(-1);
   return (
     <div className="screen">
-      <Bar right={<button className="link" data-tour="res-today" onClick={() => setMonth(t.slice(0, 7))}>Сегодня</button>} />
+      <Bar right={<button className="link" data-tour="res-today" onClick={() => setMonth('')}>Сегодня</button>} />
       <div className="title-row"><h1 className="big-title">Результаты</h1><TourButton id="results" /></div>
       <div className="body">
         <div className="card">

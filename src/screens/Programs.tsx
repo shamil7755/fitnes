@@ -1,10 +1,12 @@
-import { useState } from 'react';
+import { useDeferredValue, useMemo, useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { db, type Day, type DayItem, type Program } from '../data/db';
 import { iconGroup } from '../data/catalog';
 import { GroupPicture } from '../body/MusclePicture';
-import { Bar, Icon, useNav } from '../nav';
+import { Bar, Icon, useAgain, useNav } from '../nav';
 import { TourButton } from '../tour/Tour';
+import { search, useExercises } from '../data/search';
+import { SearchField } from './Exercises';
 
 function AddRow({ placeholder, onAdd }: { placeholder: string; onAdd: (v: string) => void }) {
   const [v, setV] = useState('');
@@ -37,6 +39,7 @@ function DelBtn({ label, onClick }: { label: string; onClick: () => void }) {
 export function Programs() {
   const nav = useNav();
   const [edit, setEdit] = useState(false);
+  useAgain(() => setEdit(false));
   const list = useLiveQuery(() => db.programs.orderBy('order').toArray());
   const remove = async (p: Program) => {
     const days = await db.days.where('programId').equals(p.id).toArray();
@@ -185,9 +188,8 @@ export function DayPlan({ id }: { id: number }) {
 export function PickExercise({ dayId }: { dayId: number }) {
   const nav = useNav();
   const [q, setQ] = useState('');
-  const list = useLiveQuery(() => db.exercises.orderBy('name').toArray());
-  const words = q.toLowerCase().split(/\s+/).filter(Boolean);
-  const matched = (list ?? []).filter((e) => words.every((w) => `${e.name} ${e.equipment}`.toLowerCase().includes(w)));
+  const all = useExercises(), late = useDeferredValue(q);
+  const matched = useMemo(() => { const { top, rest } = search(all ?? [], 'all', late); return [...top, ...rest]; }, [all, late]);
   const shown = matched.slice(0, 60);
   const pick = async (exerciseId: number) => {
     await db.dayItems.add({ dayId, exerciseId, plan: '3 подхода по 10–12 повторений', order: Date.now() } as DayItem);
@@ -197,7 +199,7 @@ export function PickExercise({ dayId }: { dayId: number }) {
     <div className="screen">
       <Bar title="Выберите упражнение" />
       <div className="body">
-        <input className="input" type="search" placeholder="Поиск: название или снаряд" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Поиск упражнения" />
+        <SearchField value={q} onChange={setQ} />
         <div className="card flush list">
           {shown.map((e) => (
             <button className="item" key={e.id} onClick={() => pick(e.id)}>

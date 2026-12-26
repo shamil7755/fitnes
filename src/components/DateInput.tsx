@@ -1,5 +1,12 @@
+import { useState } from 'react';
 import { fullDate, today } from '../data/dates';
 import { Icon } from '../nav';
+
+/** Дата новой записи: сегодня, пока не выбрали другую. Выбранная действует до конца дня — экран может простоять открытым и до завтра. */
+export function useDay() {
+  const [picked, pick] = useState({ day: '', on: '' });
+  return [() => (picked.day && picked.on === today() ? picked.day : today()), (day: string) => pick({ day, on: today() })] as const;
+}
 
 /**
  * Поле даты в виде 21.12.2026. Системное поле iPhone пишет «21 дек. 2026 г.», и поменять это нельзя,

@@ -1,9 +1,9 @@
-import { useEffect, useRef, useState } from 'react';
+import { useRef, useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { db, type Photo } from '../data/db';
-import { Bar, Icon } from '../nav';
-import { DateInput } from '../components/DateInput';
-import { fullDate, today } from '../data/dates';
+import { Bar, Icon, useNav } from '../nav';
+import { DateInput, useDay } from '../components/DateInput';
+import { fullDate } from '../data/dates';
 
 /** Уменьшает фото до 1600 px по большей стороне, чтобы не забивать память телефона. */
 async function shrink(file: File): Promise<Blob> {
@@ -16,75 +16,73 @@ async function shrink(file: File): Promise<Blob> {
   return new Promise((ok) => c.toBlob((b) => ok(b ?? file), 'image/jpeg', 0.85));
 }
 
-function useUrl(blob?: Blob) {
-  const [url, setUrl] = useState<string>();
-  useEffect(() => {
-    if (!blob) return;
-    const u = URL.createObjectURL(blob);
-    setUrl(u);
-    return () => URL.revokeObjectURL(u);
-  }, [blob]);
-  return url;
+/** Ссылка на снимок — одна, пока открыто приложение: список прячут и показывают снова, а снимки не моргают. */
+const urls = new Map<number, string>();
+function urlOf({ id, blob }: Photo) {
+  if (!urls.has(id)) urls.set(id, URL.createObjectURL(blob));
+  return urls.get(id);
 }
 
 function Thumb({ p, picked, onClick }: { p: Photo; picked: boolean; onClick: () => void }) {
-  const url = useUrl(p.blob);
   return (
     <button className={'thumb' + (picked ? ' picked' : '')} onClick={onClick} aria-label={`Фото от ${fullDate(p.date)}`}>
-      {url && <img src={url} alt="" />}
+      <img src={urlOf(p)} alt="" />
       <span>{fullDate(p.date)}</span>
     </button>
   );
 }
 
 function Big({ p }: { p: Photo }) {
-  const url = useUrl(p.blob);
   return (
     <figure className="big-photo">
-      {url && <img src={url} alt={`Фото от ${fullDate(p.date)}`} />}
+      <img src={urlOf(p)} alt={`Фото от ${fullDate(p.date)}`} />
       <figcaption>{fullDate(p.date)}{p.note ? ` — ${p.note}` : ''}</figcaption>
     </figure>
   );
 }
 
+/** Один снимок: заметка и удаление. */
+export function PhotoView({ id }: { id: number }) {
+  const nav = useNav();
+  const p = useLiveQuery(() => db.photos.get(id), [id]);
+  if (!p) return <div className="screen"><Bar /></div>;
+  const remove = async () => {
+    if (!confirm('Удалить это фото?')) return;
+    nav.back();
+    await db.photos.delete(id);
+    URL.revokeObjectURL(urls.get(id)!);
+    urls.delete(id);
+  };
+  return (
+    <div className="screen">
+      <Bar title={fullDate(p.date)} right={<button className="icon-btn" aria-label="Удалить фото" onClick={remove}><Icon name="trash" /></button>} />
+      <div className="body">
+        <Big p={p} />
+        <label className="field">
+          <span className="muted">Заметка</span>
+          <input defaultValue={p.note} placeholder="Вес, самочувствие, этап сушки…" onBlur={(e) => db.photos.update(id, { note: e.target.value })} />
+        </label>
+      </div>
+    </div>
+  );
+}
+
 export function Photos() {
+  const nav = useNav();
   const photos = useLiveQuery(() => db.photos.orderBy('date').reverse().toArray());
   const input = useRef<HTMLInputElement>(null);
-  const [date, setDate] = useState(today());
+  const [day, setDay] = useDay();
   const [picked, setPicked] = useState<number[]>([]);
-  const [open, setOpen] = useState<Photo | null>(null);
   const [busy, setBusy] = useState(false);
 
   const add = async (files: FileList | null) => {
     if (!files?.length) return;
     setBusy(true);
-    for (const f of Array.from(files)) await db.photos.add({ date, blob: await shrink(f), note: '' } as Photo);
+    for (const f of Array.from(files)) await db.photos.add({ date: day(), blob: await shrink(f), note: '' } as Photo);
     setBusy(false);
   };
   const toggle = (id: number) => setPicked((x) => (x.includes(id) ? x.filter((i) => i !== id) : [...x.slice(-1), id]));
   const pair = (photos ?? []).filter((p) => picked.includes(p.id)).sort((a, b) => a.date.localeCompare(b.date));
-
-  if (open)
-    return (
-      <div className="screen">
-        <header className="bar">
-          <div className="side"><button className="link" onClick={() => setOpen(null)}><Icon name="back" size={20} />Фото</button></div>
-          <div className="title">{fullDate(open.date)}</div>
-          <div className="side right">
-            <button className="icon-btn" aria-label="Удалить фото" onClick={async () => { if (confirm('Удалить это фото?')) { await db.photos.delete(open.id); setOpen(null); } }}>
-              <Icon name="trash" />
-            </button>
-          </div>
-        </header>
-        <div className="body">
-          <Big p={open} />
-          <label className="field">
-            <span className="muted">Заметка</span>
-            <input defaultValue={open.note} placeholder="Вес, самочувствие, этап сушки…" onBlur={(e) => db.photos.update(open.id, { note: e.target.value })} />
-          </label>
-        </div>
-      </div>
-    );
 
   return (
     <div className="screen">
@@ -93,7 +91,7 @@ export function Photos() {
         <div className="card" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
           <div className="row-between">
             <span className="muted">Дата снимка</span>
-            <DateInput value={date} onChange={(v) => setDate(v || today())} />
+            <DateInput value={day()} onChange={setDay} />
           </div>
           <button className="btn" disabled={busy} onClick={() => input.current?.click()}>
             {busy ? 'Сохраняю…' : 'Добавить фото'}
@@ -119,7 +117,7 @@ export function Photos() {
             <div className="thumbs">
               {photos.map((p) => (
                 <LongPress key={p.id} onLong={() => toggle(p.id)}>
-                  <Thumb p={p} picked={picked.includes(p.id)} onClick={() => (picked.length ? toggle(p.id) : setOpen(p))} />
+                  <Thumb p={p} picked={picked.includes(p.id)} onClick={() => (picked.length ? toggle(p.id) : nav.push({ s: 'photo', id: p.id }))} />
                 </LongPress>
               ))}
             </div>

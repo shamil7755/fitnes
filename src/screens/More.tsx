@@ -11,7 +11,7 @@ import { click, playSound, signal, soundError, startTrack, stopTrack, trackPlays
 import { awakeInfo } from '../awake';
 import { timer, useTimer } from '../data/timer';
 import { LineChart } from '../components/LineChart';
-import { DateInput } from '../components/DateInput';
+import { DateInput, useDay } from '../components/DateInput';
 import { fmt, fromLength, fromMass, lengthLabel, massLabel, setSettings, SOUND_EVENTS, SOUNDS, THEMES, type SoundId, toLength, toMass, useSettings, type Settings } from '../data/settings';
 import { fullDate, today } from '../data/dates';
 import { known, resetTours } from '../tour/state';
@@ -99,8 +99,8 @@ export function MeasureDetail({ kind }: { kind: string }) {
   const meta = MEASURES.find((m) => m.id === kind);
   const u = unitFor(kind, s);
   const list = useLiveQuery(() => db.measures.where('kind').equals(kind).sortBy('date'), [kind]);
-  const [value, setValue] = useState<number | null>(null);
-  const [date, setDate] = useState(today());
+  const [value, setValue] = useState<number | null>(null); // в кг и см: единицы могут сменить, пока экран открыт
+  const [day, setDay] = useDay();
   const [goalOpen, setGoalOpen] = useState(false);
   const isMass = meta?.unit === 'mass';
   const step = 0.1;
@@ -113,11 +113,11 @@ export function MeasureDetail({ kind }: { kind: string }) {
         ? { min: 5, max: 200, frac: 0.1, intSuffix: 'см', fracFormat: (f: number) => String(Math.round(f * 10)), fracSuffix: 'мм' }
         : { min: 2, max: 80, frac: 0.1, intSuffix: 'дюйм', fracFormat: (f: number) => ',' + Math.round(f * 10), fracSuffix: undefined };
   const last = list?.at(-1);
-  const v = value ?? Math.round((last ? u.to(last.value) : isMass ? u.to(70) : meta?.unit === 'percent' ? 20 : 40) / step) * step;
+  const v = value !== null ? Math.round(u.to(value) * 1000) / 1000 : Math.round((last ? u.to(last.value) : isMass ? u.to(70) : meta?.unit === 'percent' ? 20 : 40) / step) * step;
   const goal = s.goals[kind];
   const add = async () => {
     const prev = last ? u.to(last.value) : null;
-    await db.measures.add({ kind, date, value: u.from(v) } as Measure);
+    await db.measures.add({ kind, date: day(), value: u.from(v) } as Measure);
     if (goal != null && prev != null) {
       const g = u.to(goal);
       const reached = prev > g ? v <= g : prev < g ? v >= g : false;
@@ -137,9 +137,9 @@ export function MeasureDetail({ kind }: { kind: string }) {
           <LineChart points={(list ?? []).map((m) => ({ date: m.date, value: u.to(m.value) }))} unit={u.label} />
         </div>
         <div className="card" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-          <SplitWheel label="Значение" value={v} onChange={setValue} {...split} />
+          <SplitWheel label="Значение" value={v} onChange={(x) => setValue(u.from(x))} {...split} />
           <div style={{ display: 'flex', gap: 8 }}>
-            <DateInput value={date} onChange={(v) => setDate(v || today())} />
+            <DateInput value={day()} onChange={setDay} />
             <button className="btn" onClick={add} aria-label="Записать замер" style={{ flex: 1 }}>Записать</button>
           </div>
         </div>
@@ -293,7 +293,7 @@ function SignalCheck({ perm }: { perm: string }) {
     }, 100);
     return () => { clearInterval(id); clearTimeout(late); };
   }, [end]); // eslint-disable-line react-hooks/exhaustive-deps
-  useEffect(() => () => { if (!timer.running()) stopTrack(); }, []);
+  useEffect(() => () => { if (!timer.running()) stopTrack(); setEnd(0); }, []); // ушли с экрана — проверка отменяется
   const go = () => {
     setResult(null);
     startTrack(5000, 0, { pause: () => {}, play: () => {} });
@@ -325,6 +325,7 @@ export function NotifyScreen() {
   const [perm, setPerm] = useState(() => ('Notification' in window ? Notification.permission : 'unsupported'));
   const toggleDay = (d: number) =>
     setSettings({ remindDays: s.remindDays.includes(d) ? s.remindDays.filter((x) => x !== d) : [...s.remindDays, d].sort() });
+  useEffect(() => { if ('Notification' in window) setPerm(Notification.permission); }, []); // могли разрешить в настройках телефона, пока экран был спрятан
   const ask = async () => setPerm(await Notification.requestPermission());
   return (
     <div className="screen">

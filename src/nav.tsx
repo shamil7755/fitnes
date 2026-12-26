@@ -1,4 +1,4 @@
-import { createContext, useContext, type ReactNode } from 'react';
+import { createContext, useContext, useState, type ReactNode } from 'react';
 
 export type Tab = 'home' | 'exercises' | 'programs' | 'results' | 'more';
 
@@ -22,16 +22,24 @@ export type Route =
   | { s: 'notify' }
   | { s: 'settings' }
   | { s: 'backup' }
-  | { s: 'photos' };
+  | { s: 'photos' }
+  | { s: 'photo'; id: number };
 
 export interface Nav {
   push: (r: Route) => void;
   back: () => void;
   canBack: boolean;
+  /** Сколько раз нажали на вкладку уже открытого раздела: по этому нажатию раздел показывается с начала. */
+  again: number;
 }
 
-export const NavContext = createContext<Nav>({ push: () => {}, back: () => {}, canBack: false });
+export const NavContext = createContext<Nav>({ push: () => {}, back: () => {}, canBack: false, again: 0 });
 export const useNav = () => useContext(NavContext);
+/** Нажали на вкладку уже открытого раздела — его первый экран начинается сначала: reset стирает запрос, выбранный месяц. */
+export function useAgain(reset: () => void) {
+  const { again } = useNav(), [seen, see] = useState(again);
+  if (seen !== again) { see(again); reset(); }
+}
 
 export function Icon({ name, size = 24 }: { name: string; size?: number }) {
   const p: Record<string, ReactNode> = {

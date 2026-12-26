@@ -1,4 +1,4 @@
-import { Fragment, useCallback, useEffect, useRef, useState } from 'react';
+import { Fragment, memo, useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { db, KEGEL_CATALOG_ID, type Exercise, type WorkSet } from '../data/db';
 import { GROUPS, groupById, iconGroup, musclesOf } from '../data/catalog';
@@ -6,13 +6,13 @@ import { GroupPicture, MusclePair } from '../body/MusclePicture';
 import { moveOf, movePicture } from '../body/moves';
 import { stillOf, stillPicture } from '../body/stills';
 import { MoveView } from '../body/MoveView';
-import { Bar, Icon, useNav } from '../nav';
+import { Bar, Icon, useAgain, useNav } from '../nav';
 import { Stopwatch } from '../components/Stopwatch';
 import { SplitWheel, Wheel, range } from '../components/Wheel';
 import { click, signal } from '../sound';
 import { toast } from '../toast';
 import { timer } from '../data/timer';
-import { POPULAR } from '../data/popular';
+import { search, useExercises } from '../data/search';
 import { KegelLog } from './Kegel';
 import { TourButton, TourLink } from '../tour/Tour';
 import { useCardStart, useLook } from '../tour/look';
@@ -77,14 +77,34 @@ function SetWheels({ reps, setReps, weight, setWeight, rpe, setRpe }: {
 }
 import { fmt, fromMass, massLabel, setSettings, toMass, useSettings } from '../data/settings';
 import { fullDate, today } from '../data/dates';
-import { DateInput } from '../components/DateInput';
+import { DateInput, useDay } from '../components/DateInput';
+
+/** Поиск упражнений. Крестик стирает запрос; клавиатура при этом не прячется и не появляется. */
+export function SearchField({ value, onChange, label = 'Поиск упражнения', className = '', tour }: { value: string; onChange: (v: string) => void; label?: string; className?: string; tour?: string }) {
+  return (
+    <div className={'search ' + className}>
+      <input className="input" type="search" enterKeyHint="search" autoCorrect="off" spellCheck={false} placeholder="Поиск: название или снаряд" aria-label={label} data-tour={tour} value={value}
+        onChange={(e) => onChange(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && e.currentTarget.blur()} />
+      {value && <button className="search-x" aria-label="Стереть запрос" onMouseDown={(e) => e.preventDefault()} onClick={() => onChange('')}>×</button>}
+    </div>
+  );
+}
 
 export function Groups() {
   const nav = useNav();
-  const counts = useLiveQuery(async () => {
-    const all = await db.exercises.toArray();
-    return { total: all.length, by: new Map(GROUPS.map((g) => [g.id, all.filter((e) => e.groups.includes(g.id)).length])) };
-  });
+  const all = useExercises();
+  const counts = useMemo(() => all && { total: all.length, by: new Map(GROUPS.map((g) => [g.id, all.filter((e) => e.groups.includes(g.id)).length])) }, [all]);
+  const body = useRef<HTMLDivElement>(null);
+  const [q, setQ] = useState('');
+  const late = useDeferredValue(q); // буквы появляются сразу, а список догоняет
+  const found = !!q.trim() && !!late.trim();
+  useAgain(() => setQ(''));
+  const type = (v: string) => {
+    setQ(v);
+    // Список показать с начала, а строку поиска не сдвинуть: она могла уже держаться у верхнего края.
+    const el = body.current!;
+    el.parentElement!.scrollTop += el.getBoundingClientRect().top - el.firstElementChild!.getBoundingClientRect().top;
+  };
   return (
     <div className="screen">
       <div className="top-pad" />
@@ -94,8 +114,11 @@ export function Groups() {
           <Icon name="plus" />
         </button>
       </div>
-      <div className="body">
-        <div className="card flush list" data-tour="ex-list">
+      <div className="body" ref={body}>
+        <SearchField className="top" tour="ex-search" label="Поиск по всем упражнениям" value={q} onChange={type} />
+        {found && <Found id="all" q={late} />}
+        {/* Категории не рисуются заново на каждую букву запроса. */}
+        <div className="card flush list" data-tour="ex-list" hidden={found}>{useMemo(() => <>
           <button className="item" data-tour="ex-all" onClick={() => nav.push({ s: 'group', id: 'all' })}>
             <GroupPicture id="all" category />
             <span className="grow">Все упражнения</span>
@@ -110,7 +133,7 @@ export function Groups() {
               <span className="chev"><Icon name="chev" size={18} /></span>
             </button>
           ))}
-        </div>
+        </>, [counts, nav])}</div>
       </div>
     </div>
   );
@@ -136,26 +159,10 @@ function ExercisePicture({ ex }: { ex: Exercise }) {
 /** Если в списке есть картинка, место под неё одинаковое у всех строк — названия стоят ровно. */
 const listClass = (list: Exercise[]) => 'card flush list' + (list.some((e) => moveOf(e) || stillOf(e)) ? ' pics' : '');
 
-export function GroupList({ id }: { id: string }) {
+/** Строка списка: пока набирают запрос, строки, которые остались, не рисуются заново. */
+const Row = memo(function Row({ e }: { e: Exercise }) {
   const nav = useNav();
-  const [q, setQ] = useState('');
-  const [limit, setLimit] = useState(PAGE);
-  const all = useLiveQuery(async () => {
-    const list = await db.exercises.orderBy('name').toArray();
-    return id === 'all' ? list : list.filter((e) => e.groups.includes(id));
-  }, [id]);
-  const words = q.toLowerCase().split(/\s+/).filter(Boolean);
-  const matches = (all ?? []).filter((e) => words.every((w) => `${e.name} ${e.equipment}`.toLowerCase().includes(w)));
-  // с картинкой → свои и стартовые → классика из free-exercise-db (номера < 880) → вариации из wger
-  const rank = (e: Exercise) => (e.catalogId === undefined ? 0 : e.catalogId < 880 ? 1 : 2) + (id !== 'all' && e.groups[0] !== id ? 10 : 0) - (moveOf(e) || stillOf(e) ? 5 : 0);
-  // популярные — над чертой, в порядке списка POPULAR
-  const pop = POPULAR[id] ?? [];
-  const popIdx = (e: Exercise) => pop.indexOf(e.catalogId ?? e.name);
-  const top = matches.filter((e) => popIdx(e) >= 0).sort((a, b) => popIdx(a) - popIdx(b));
-  const found = matches.filter((e) => popIdx(e) < 0).sort((a, b) => rank(a) - rank(b));
-  const list = found.slice(0, limit);
-  const firstHelper = id === 'all' ? -1 : list.findIndex((e) => e.groups[0] !== id);
-  const row = (e: Exercise) => (
+  return (
     <button className="item" onClick={() => nav.push({ s: 'exercise', id: e.id })}>
       <ExercisePicture ex={e} />
       <span className="grow">
@@ -165,41 +172,65 @@ export function GroupList({ id }: { id: string }) {
       <span className="chev"><Icon name="chev" size={18} /></span>
     </button>
   );
-  const title = id === 'all' ? 'Все упражнения' : groupById(id)?.name;
+});
+
+/** Упражнения категории id ('all' — все) по запросу q: популярные — над чертой, за ними остальные, порциями. */
+const Found = memo(function Found({ id, q }: { id: string; q: string }) {
+  const all = useExercises();
+  const { top, rest } = useMemo(() => search(all ?? [], id, q), [all, id, q]);
+  const [more, setMore] = useState({ q, limit: PAGE });
+  // Сначала то, что помещается на экран, остальные строки следом: телефон не рисует их все на каждую букву запроса.
+  const [full, setFull] = useState<string | null>(null);
+  useEffect(() => { const t = setTimeout(() => setFull(q), q ? 250 : 0); return () => clearTimeout(t); }, [q]);
+  const limit = full !== q ? 12 : more.q === q ? more.limit : PAGE;
+  const pop = top.slice(0, limit), list = rest.slice(0, Math.max(0, limit - top.length));
+  const left = top.length + rest.length - pop.length - list.length;
+  const firstHelper = id === 'all' ? -1 : list.findIndex((e) => e.groups[0] !== id);
+  return (
+    <>
+      {all && top.length + rest.length === 0 && (
+        <div className="card empty">
+          {q.trim() ? 'Ничего не нашлось. Попробуйте другое слово или добавьте своё упражнение через «+».' : 'В этой группе пока нет упражнений. Нажмите «+», чтобы добавить своё.'}
+        </div>
+      )}
+      {pop.length > 0 && (
+        <>
+          <div className="sect-label">Популярные</div>
+          <div className={listClass(pop)}>
+            {pop.map((e) => <Row key={e.id} e={e} />)}
+          </div>
+        </>
+      )}
+      {pop.length > 0 && list.length > 0 && <div className="divider"><span>Остальные упражнения</span></div>}
+      {list.length > 0 && (
+        <div className={listClass(list)}>
+          {list.map((e, i) => (
+            <Fragment key={e.id}>
+            {i === firstHelper && <div className="date-head" style={{ borderTop: i ? '1px solid var(--line)' : 0 }}>Также задействуют: {groupById(id)?.name.toLowerCase()}</div>}
+            <Row e={e} />
+            </Fragment>
+          ))}
+        </div>
+      )}
+      {left > 0 && (
+        <button className="btn ghost" onClick={() => setMore({ q, limit: limit + PAGE * 2 })}>
+          Показать ещё ({left})
+        </button>
+      )}
+    </>
+  );
+});
+
+export function GroupList({ id }: { id: string }) {
+  const nav = useNav();
+  const [q, setQ] = useState('');
+  const late = useDeferredValue(q);
   return (
     <div className="screen">
-      <Bar title={title} right={<button className="icon-btn" aria-label="Добавить упражнение" onClick={() => nav.push({ s: 'exerciseEdit', group: id === 'all' ? undefined : id })}><Icon name="plus" /></button>} />
+      <Bar title={id === 'all' ? 'Все упражнения' : groupById(id)?.name} right={<button className="icon-btn" aria-label="Добавить упражнение" onClick={() => nav.push({ s: 'exerciseEdit', group: id === 'all' ? undefined : id })}><Icon name="plus" /></button>} />
       <div className="body">
-        <input className="input" type="search" placeholder="Поиск: название или снаряд" aria-label="Поиск упражнения" value={q} onChange={(e) => (setQ(e.target.value), setLimit(PAGE))} />
-        {all && found.length + top.length === 0 && (
-          <div className="card empty">
-            {q ? 'Ничего не нашлось. Попробуйте другое слово или добавьте своё упражнение через «+».' : 'В этой группе пока нет упражнений. Нажмите «+», чтобы добавить своё.'}
-          </div>
-        )}
-        {top.length > 0 && (
-          <>
-            <div className="sect-label">Популярные</div>
-            <div className={listClass(top)}>
-              {top.map((e) => <Fragment key={e.id}>{row(e)}</Fragment>)}
-            </div>
-          </>
-        )}
-        {top.length > 0 && list.length > 0 && <div className="divider"><span>Остальные упражнения</span></div>}
-        {list.length > 0 && (
-          <div className={listClass(list)}>
-            {list.map((e, i) => (
-              <Fragment key={e.id}>
-              {i === firstHelper && <div className="date-head" style={{ borderTop: i ? '1px solid var(--line)' : 0 }}>Также задействуют: {title?.toLowerCase()}</div>}
-              {row(e)}
-              </Fragment>
-            ))}
-          </div>
-        )}
-        {found.length > limit && (
-          <button className="btn ghost" onClick={() => setLimit(limit + PAGE * 2)}>
-            Показать ещё ({found.length - limit})
-          </button>
-        )}
+        <SearchField value={q} onChange={setQ} />
+        <Found id={id} q={late} />
       </div>
     </div>
   );
@@ -327,9 +358,9 @@ export function ExerciseLog({ id }: { id: number }) {
   const s = useSettings();
   const ex = useLiveQuery(() => db.exercises.get(id), [id]);
   const sets = useLiveQuery(() => db.sets.where('exerciseId').equals(id).toArray(), [id]);
-  const [date, setDate] = useState(today());
+  const [day, setDay] = useDay();
   const [reps, setReps] = useState<number | null>(null);
-  const [weight, setWeight] = useState<number | null>(null);
+  const [weight, setWeight] = useState<number | null>(null); // в килограммах: единицы могут сменить, пока карточка открыта
   const [burst, setBurst] = useState(0);
   const [comment, setComment] = useState('');
   const [rpe, setRpe] = useState(RPE_DEFAULT);
@@ -349,10 +380,10 @@ export function ExerciseLog({ id }: { id: number }) {
   const lastSet = [...(sets ?? [])].sort((a, b) => b.createdAt - a.createdAt)[0];
   const r = reps ?? lastSet?.reps ?? 10;
   const step = s.mass === 'kg' ? 0.25 : 0.5;
-  const w = weight ?? Math.round(toMass(lastSet?.weight ?? 0, s) / step) * step;
+  const w = Math.round(toMass(weight ?? lastSet?.weight ?? 0, s) / step) * step;
 
   const add = async () => {
-    const kg = fromMass(w, s);
+    const kg = fromMass(w, s), date = day();
     const firstToday = date === today() && (await db.sets.where('date').equals(date).count()) === 0;
     await db.sets.add({ exerciseId: id, date, reps: r, weight: kg, rpe, comment: comment.trim(), createdAt: Date.now() } as WorkSet);
     setComment('');
@@ -388,13 +419,13 @@ export function ExerciseLog({ id }: { id: number }) {
 
         <div className="card" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
           <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
-            <DateInput value={date} onChange={(v) => setDate(v || today())} />
+            <DateInput value={day()} onChange={setDay} />
             <span className="faint" style={{ fontSize: 13 }}>Дата подхода</span>
           </div>
-          <SetWheels reps={r} setReps={setReps} weight={w} setWeight={setWeight} rpe={rpe} setRpe={setRpe} />
+          <SetWheels reps={r} setReps={setReps} weight={w} setWeight={(v) => setWeight(fromMass(v, s))} rpe={rpe} setRpe={setRpe} />
           <div style={{ display: 'flex', gap: 8 }}>
             <input className="input" data-tour="card-comment" placeholder="Комментарий" aria-label="Комментарий" value={comment} onChange={(e) => setComment(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && add()} />
-            <button key={burst} className={'btn' + (burst ? ' pulse' : '')} data-tour="card-add" onClick={add} aria-label="Записать подход" style={{ width: 52, padding: 0, flex: 'none' }}>
+            <button key={burst} className={'btn' + (burst ? ' pulse' : '')} data-tour="card-add" onAnimationEnd={(e) => e.currentTarget.classList.remove('pulse')} onClick={add} aria-label="Записать подход" style={{ width: 52, padding: 0, flex: 'none' }}>
               <Icon name="plus" />
             </button>
           </div>

@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { useLayoutEffect, useRef } from 'react';
 import { click } from '../sound';
 
 const ROW = 40;
@@ -17,17 +17,19 @@ export function Wheel({ values, value, onChange, format = String, label, width =
   const last = useRef(-1);
   const idx = Math.max(0, values.findIndex((v) => v >= value - 1e-9));
 
-  // Встать на значение при открытии и при смене снаружи (не во время прокрутки пальцем).
+  // Встать на значение при открытии, при возвращении на экран и при смене снаружи (не во время прокрутки пальцем).
   const touching = useRef(false);
-  useEffect(() => {
+  useLayoutEffect(() => {
     const el = ref.current;
     if (!el || touching.current) return;
     if (Math.round(el.scrollTop / ROW) !== idx) el.scrollTop = idx * ROW;
     last.current = idx;
   }, [idx]);
+  useLayoutEffect(() => () => { touching.current = false; }, []); // экран прячут — палец с барабана убран
 
   const onScroll = () => {
-    const el = ref.current!;
+    const el = ref.current;
+    if (!el?.clientHeight) return; // экран уже спрятан, а барабан ещё докручивался
     const i = Math.min(values.length - 1, Math.max(0, Math.round(el.scrollTop / ROW)));
     if (i !== last.current) {
       last.current = i;

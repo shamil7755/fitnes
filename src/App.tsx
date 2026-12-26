@@ -1,12 +1,12 @@
-import { Photos } from './screens/Photos';
+import { PhotoView, Photos } from './screens/Photos';
 import { Toasts } from './toast';
 import { Tour } from './tour/Tour';
 import { remaining, timer, useTimer } from './data/timer';
 import { show } from './components/Stopwatch';
 import { click } from './sound';
-import { useEffect, useMemo, useRef, useState, type RefObject } from 'react';
+import { Activity, memo, useEffect, useLayoutEffect, useMemo, useRef, useState, type Dispatch, type ReactNode, type RefObject, type SetStateAction } from 'react';
 import { useSettings } from './data/settings';
-import { Icon, NavContext, type Route, type Tab } from './nav';
+import { Icon, NavContext, type Nav, type Route, type Tab } from './nav';
 import { Home } from './screens/Home';
 import { ExerciseEdit, ExerciseLog, GroupList, Groups } from './screens/Exercises';
 import { DayPlan, PickExercise, ProgramDays, Programs } from './screens/Programs';
@@ -51,42 +51,100 @@ function render(r: Route) {
     case 'settings': return <SettingsScreen />;
     case 'backup': return <BackupScreen />;
     case 'photos': return <Photos />;
+    case 'photo': return <PhotoView id={r.id} />;
   }
 }
 
+/** Открытый экран: key — свой у каждого открытия, place — где остановилась прокрутка, again — см. Nav. */
+interface Entry { key: number; route: Route; place: { top: number }; again: number }
+/** Экраны каждого раздела, сверху — последний. Раздел, который ещё не открывали, пуст. */
+type Stacks = Record<Tab, Entry[]>;
+
+let opened = 0;
+const enter = (route: Route): Entry => ({ key: ++opened, route, place: { top: 0 }, again: 0 });
+/** Уходя с экрана, закончить ввод: клавиатура прячется, а поля, которые сохраняются при выходе из них, сохраняются. */
+function leave() {
+  const el = document.activeElement;
+  if (el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement) el.blur();
+}
+/** Переходы с экрана. «Назад» закрывает именно его: если он уже закрыт (стрелка и свайп разом, запись в базу закончилась позже), ничего не меняется. */
+const navOf = (tab: Tab, { key, again }: Entry, root: boolean, setStacks: Dispatch<SetStateAction<Stacks>>): Nav => ({
+  canBack: !root,
+  again,
+  push: (r) => { leave(); const next = enter(r); setStacks((s) => ({ ...s, [tab]: [...s[tab], next] })); },
+  back: () => { leave(); setStacks((s) => (s[tab].length > 1 && s[tab].at(-1)!.key === key ? { ...s, [tab]: s[tab].slice(0, -1) } : s)); },
+});
+
+/**
+ * Экран раздела. Когда поверх него открыли следующий или ушли в другой раздел, он не закрывается, а прячется, поэтому
+ * «Назад» возвращает его точно таким, каким он был: то же место, тот же запрос в поиске, столько же строк.
+ * Спрятанный экран ничего не делает: React снимает его таймеры, запросы к базе и 3D (всё, что в useEffect), а при показе
+ * запускает заново — поэтому данные свежие, а память телефона не занята фигурой.
+ */
+const Screen = memo(function Screen({ tab, entry, root, shown, setStacks }: {
+  tab: Tab; entry: Entry; root: boolean; shown: boolean; setStacks: Dispatch<SetStateAction<Stacks>>;
+}) {
+  const nav = useMemo(() => navOf(tab, entry, root, setStacks), [tab, entry, root, setStacks]);
+  return (
+    <Activity mode={shown ? 'visible' : 'hidden'}>
+      <NavContext.Provider value={nav}>
+        <Main place={entry.place} again={entry.again}><Content route={entry.route} shown={shown} /></Main>
+      </NavContext.Provider>
+    </Activity>
+  );
+});
+
+/** Место прокрутки запоминается, когда экран прячут, и возвращается раньше, чем он появится, — начало списка не мелькает. */
+function Main({ place, again, children }: { place: Entry['place']; again: number; children: ReactNode }) {
+  const ref = useRef<HTMLElement>(null), seen = useRef(again);
+  useLayoutEffect(() => {
+    const main = ref.current!, screen = () => main.querySelector('.screen'), el = screen();
+    main.style.transform = main.style.opacity = ''; // если экран увезли свайпом, а потом он понадобился снова
+    if (el) el.scrollTop = place.top;
+    return () => { place.top = screen()?.scrollTop ?? 0; };
+  }, [place]);
+  // Нажали на вкладку открытого раздела — плавно наверх. Уже после того, как стёрся запрос: Safari бросает прокрутку, если список под ней укоротился.
+  useEffect(() => {
+    if (seen.current === again) return;
+    seen.current = again;
+    ref.current!.querySelector('.screen')?.scrollTo({ top: 0, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+  }, [again]);
+  return <main ref={ref} style={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column' }}>{children}</main>;
+}
+
+/** Перерисовывается, только когда экран показывают: спрятанному новое ни к чему. */
+const Content = memo(function Content({ route }: { route: Route; shown: boolean }) { return render(route); }, (_, next) => !next.shown);
+
 export function App() {
   const [tab, setTab] = useState<Tab>('home');
-  const [stacks, setStacks] = useState<Record<Tab, Route[]>>(() => ({
-    home: [ROOTS.home], exercises: [ROOTS.exercises], programs: [ROOTS.programs], results: [ROOTS.results], more: [ROOTS.more],
-  }));
+  const [stacks, setStacks] = useState<Stacks>(() => ({ home: [enter(ROOTS.home)], exercises: [], programs: [], results: [], more: [] }));
   const stack = stacks[tab];
-  const top = stack[stack.length - 1];
-
-  const nav = useMemo(
-    () => ({
-      canBack: stack.length > 1,
-      push: (r: Route) => setStacks((s) => ({ ...s, [tab]: [...s[tab], r] })),
-      back: () => setStacks((s) => ({ ...s, [tab]: s[tab].length > 1 ? s[tab].slice(0, -1) : s[tab] })),
-    }),
-    [tab, stack.length],
-  );
+  const top = stack[stack.length - 1], { s: where } = top.route;
+  const nav = useMemo(() => navOf(tab, top, stack.length === 1, setStacks), [tab, top, stack.length]);
 
   const appRef = useRef<HTMLDivElement>(null);
   useSwipeBack(appRef, nav.canBack, nav.back);
   const s = useSettings();
 
-  const pickTab = (t: Tab) => {
-    if (t === tab) setStacks((s) => ({ ...s, [t]: [ROOTS[t]] }));
+  /** Открыть вкладку на том месте, где её оставили, а с start — с её начала. */
+  const pickTab = (t: Tab, start = t === tab) => {
+    leave();
+    const root = stacks[t][0] ?? enter(ROOTS[t]);
+    if (start) {
+      // Нажали на вкладку открытого раздела или её открывает обучение — к началу.
+      root.place.top = 0;
+      setStacks((s) => ({ ...s, [t]: [{ ...root, again: root.again + 1 }] }));
+    } else if (!stacks[t].length) setStacks((s) => ({ ...s, [t]: [root] }));
     setTab(t);
   };
 
   return (
     <NavContext.Provider value={nav}>
       <div className="app" ref={appRef}>
-        <main key={`${tab}-${stack.length}-${JSON.stringify(top)}`} style={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column' }}>
-          {render(top)}
-        </main>
-        <MiniTimer hidden={top.s === 'timer' || (top.s === 'exercise' && s.exTimer)} />
+        {/* Видимый экран — первый в разметке, спрятанные — за ним: querySelector('.screen') находит его, а не их. */}
+        {[tab, ...TABS.map((t) => t.id).filter((t) => t !== tab)].flatMap((t) =>
+          stacks[t].map((e, i) => <Screen key={e.key} tab={t} entry={e} root={i === 0} shown={e === top} setStacks={setStacks} />).reverse())}
+        <MiniTimer hidden={where === 'timer' || (where === 'exercise' && s.exTimer)} />
         <nav className="tabbar" aria-label="Разделы">
           {TABS.map((t) => (
             <button key={t.id} data-tour={`tab-${t.id}`} aria-current={tab === t.id ? 'page' : undefined} onClick={() => (click('tick'), pickTab(t.id))}>
@@ -98,7 +156,7 @@ export function App() {
       </div>
       <div className="top-edge" aria-hidden="true" />
       <Toasts />
-      <Tour go={(t) => (setStacks((s) => ({ ...s, [t]: [ROOTS[t]] })), setTab(t))} />
+      <Tour go={(t) => pickTab(t, true)} />
     </NavContext.Provider>
   );
 }
@@ -158,13 +216,13 @@ function useSwipeBack(ref: RefObject<HTMLDivElement | null>, canBack: boolean, b
     };
     const end = () => {
       if (!g?.dir) return void (g = null);
-      const { el, t } = g;
+      const { el, t } = g, { back } = latest.current; // закроется именно этот экран, даже если успели нажать на другую вкладку
       g = null;
       const go = dx > innerWidth * 0.3 || (dx > 40 && dx / (Date.now() - t) > 0.5);
       if (!go) return style(el, 0, true);
-      if (matchMedia('(prefers-reduced-motion: reduce)').matches) return latest.current.back();
+      if (matchMedia('(prefers-reduced-motion: reduce)').matches) return back();
       style(el, innerWidth, true);
-      setTimeout(() => latest.current.back(), 170);
+      setTimeout(back, 170);
     };
     app.addEventListener('touchstart', start, { passive: true });
     app.addEventListener('touchmove', move, { passive: false });

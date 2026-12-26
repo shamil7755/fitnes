@@ -1,5 +1,5 @@
 // Упражнения Кегеля: не подходы с весом, а программы «сжатие — отдых» под таймер с анимацией и звуком.
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { db, type Exercise, type WorkSet } from '../data/db';
 import { Bar, Icon } from '../nav';
@@ -137,6 +137,15 @@ function load(): Store {
   const programs = [...PRESETS.map(copy), own];
   const was = raw?.preset;
   return { v: 2, programs, selected: [was && programs.some((p) => p.id === was) ? was : 'start'] };
+}
+
+/** Программы — одни на всё приложение: карточка Кегеля бывает открыта сразу в двух разделах. */
+let saved = load();
+const ls = new Set<() => void>();
+function setStore(change: (s: Store) => Store) {
+  saved = change(saved);
+  ls.forEach((l) => l());
+  localStorage.setItem(KEY, JSON.stringify(saved));
 }
 
 const NEW_BLOCK = {
@@ -309,7 +318,7 @@ function Editor({ start, isNew, onSave, onDelete, onClose }: {
 
 /** Экран упражнения Кегеля: программы (можно отметить несколько — пойдут подряд), запуск, история. */
 export function KegelLog({ ex }: { ex: Exercise }) {
-  const [store, setStore] = useState(load);
+  const store = useSyncExternalStore((l) => (ls.add(l), () => ls.delete(l)), () => saved);
   const [run, setRun] = useState<{ phases: Phase[]; list: Program[] } | null>(null);
   const [help, setHelp] = useState(false);
   const [about, setAbout] = useState<Program | null>(null);
@@ -320,7 +329,6 @@ export function KegelLog({ ex }: { ex: Exercise }) {
   const closeAbout = useCallback(() => setAbout(null), []);
   const closeEdit = useCallback(() => setEdit(null), []);
   const sets = useLiveQuery(() => db.sets.where('exerciseId').equals(ex.id).toArray(), [ex.id]);
-  useEffect(() => localStorage.setItem(KEY, JSON.stringify(store)), [store]);
   useCardStart('kegel', true);
 
   const chosen = store.selected.map((id) => store.programs.find((p) => p.id === id)).filter((p): p is Program => !!p);
@@ -417,13 +425,12 @@ export function KegelLog({ ex }: { ex: Exercise }) {
   );
 }
 
+let quiet = 0;
 /** Сам подход: шар сжимается на сжатии и расходится до пунктирной границы на отдыхе, звук на каждой смене. */
 function KegelRun({ phases, names, onEnd }: { phases: Phase[]; names: string[]; onEnd: (done: number, all: boolean) => void }) {
   const [i, setI] = useState(0);
   const [left, setLeft] = useState(phases[0].sec);
   const [paused, setPaused] = useState(false);
-  const t0 = useRef(performance.now());
-  const pausedAt = useRef(0);
   const doneRef = useRef(0);
   const ended = useRef(false);
   const p = phases[i];
@@ -433,24 +440,24 @@ function KegelRun({ phases, names, onEnd }: { phases: Phase[]; names: string[]; 
     onEnd(doneRef.current, all);
   }, [onEnd]);
 
-  // Экран не гаснет во время подхода.
+  // Экран не гаснет во время подхода. Ушли в другой раздел — подход ждёт на паузе.
   useEffect(() => {
     const free = holdAwake();
+    clearTimeout(quiet);
     kegelSound(true);
-    return () => { free(); setTimeout(() => kegelSound(false), 1500); }; // дать дозвучать последнему сигналу
+    return () => { free(); setPaused(true); quiet = window.setTimeout(() => kegelSound(false), 1500); }; // дать дозвучать последнему сигналу
   }, []);
 
   useEffect(() => {
     if (paused) return;
+    const t0 = performance.now() - (phases[i].sec - left) * 1000; // после паузы — с того же места
     const id = setInterval(() => {
-      const el = (performance.now() - t0.current) / 1000;
-      const rest = phases[i].sec - el;
+      const rest = phases[i].sec - (performance.now() - t0) / 1000;
       setLeft(Math.max(0, rest));
       if (rest > 0) return;
       if (phases[i].kind === 'squeeze' && phases[i + 1]?.kind !== 'squeeze') doneRef.current++;
       const next = phases[i + 1];
       if (!next) { clearInterval(id); kegelCue('done'); end(true); return; }
-      t0.current = performance.now();
       // Подготовка между частями — без звука: следом прозвучит сигнал сжатия.
       if (next.kind === 'squeeze') kegelCue(phases[i].kind === 'squeeze' ? 'step' : 'squeeze');
       else if (next.kind === 'relax') kegelCue('relax');
@@ -458,12 +465,8 @@ function KegelRun({ phases, names, onEnd }: { phases: Phase[]; names: string[]; 
       setLeft(next.sec);
     }, 50);
     return () => clearInterval(id);
-  }, [i, paused, phases, end]);
+  }, [i, paused, phases, end]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const pause = () => {
-    if (paused) { t0.current += performance.now() - pausedAt.current; setPaused(false); }
-    else { pausedAt.current = performance.now(); setPaused(true); }
-  };
   // Масштаб шара: на сжатии — меньше (у «лифта» по ступеням), на отдыхе и подготовке — во весь круг.
   const scale = p.kind === 'squeeze' ? 1 - 0.42 * p.level : 1;
   const all = total(phases), passed = total(phases.slice(0, i)) + (p.sec - left);
@@ -486,7 +489,7 @@ function KegelRun({ phases, names, onEnd }: { phases: Phase[]; names: string[]; 
         </div>
         <div className="tm-bar" aria-hidden="true"><div style={{ width: `${(passed / all) * 100}%`, height: '100%', background: 'var(--accent)' }} /></div>
         <div style={{ display: 'flex', gap: 10 }}>
-          <button className="btn ghost" style={{ flex: 1 }} onClick={pause}>{paused ? 'Продолжить' : 'Пауза'}</button>
+          <button className="btn ghost" style={{ flex: 1 }} onClick={() => setPaused(!paused)}>{paused ? 'Продолжить' : 'Пауза'}</button>
           <button className="btn danger" style={{ flex: 1 }} onClick={() => end(false)}>Закончить</button>
         </div>
         <div className="faint" style={{ fontSize: 12, textAlign: 'center' }}>Сжатие — короткий восходящий звук, расслабление — мягкий нисходящий. Можно не смотреть на экран.</div>

@@ -14,6 +14,28 @@ import { click } from '../sound';
 // по нему линии рисуются прямо на поверхности и остаются гладкими при любом приближении.
 const MODEL = `${import.meta.env.BASE_URL}models/body.glb`;
 
+/** Фигура загружается и готовится один раз: главную прячут и показывают снова, и ждать её каждый раз незачем. */
+let figure: Promise<THREE.BufferGeometry[]> | null = null;
+const loadFigure = () => (figure ??= new Promise<THREE.BufferGeometry[]>((ok, fail) => {
+  const loader = new GLTFLoader();
+  loader.setMeshoptDecoder(MeshoptDecoder);
+  loader.load(MODEL, (gltf) => {
+    gltf.scene.updateMatrixWorld(true);
+    const srcs: THREE.Mesh[] = [];
+    gltf.scene.traverse((o) => (o as THREE.Mesh).isMesh && srcs.push(o as THREE.Mesh));
+    const v = new THREE.Vector3();
+    ok(srcs.map((src) => {
+      // Сжатая сетка хранит координаты целыми числами, а масштаб — в узле: переводим в обычные метры.
+      const g = src.geometry, p = g.attributes.position, world = new Float32Array(p.count * 3);
+      for (let i = 0; i < p.count; i++) v.fromBufferAttribute(p, i).applyMatrix4(src.matrixWorld).toArray(world, i * 3);
+      g.setAttribute('position', new THREE.BufferAttribute(world, 3));
+      g.computeBoundingSphere();
+      g.boundsTree = new MeshBVH(g); // быстрый поиск мышцы под пальцем
+      return g;
+    }));
+  }, undefined, fail);
+}).catch((e) => { figure = null; throw e; }));
+
 /**
  * Фигура из 3D-модели в цветах темы: вращать пальцем, приближать двумя пальцами, касание выбирает мышцу.
  * levels — нагрузка по частям 2D-фигуры (0…1), info — строка к подписи для части.
@@ -31,6 +53,8 @@ export default function Body3D({ levels, info, size = 360, onPick }: {
   onPickRef.current = onPick;
   const levelsRef = useRef(levels);
   levelsRef.current = levels;
+  /** Откуда смотрят на фигуру: экран прячут и показывают снова, а поворот остаётся. */
+  const eye = useRef(new THREE.Vector3(0, 0.84, 4));
 
   useEffect(() => {
     const el = box.current!;
@@ -44,7 +68,7 @@ export default function Body3D({ levels, info, size = 360, onPick }: {
 
     const scene = new THREE.Scene();
     const camera = new THREE.PerspectiveCamera(28, w / h, 0.05, 20);
-    camera.position.set(0, 0.84, 4);
+    camera.position.copy(eye.current);
     lightFigure(renderer, scene, camera);
 
     const controls = new OrbitControls(camera, renderer.domElement);
@@ -96,37 +120,25 @@ export default function Body3D({ levels, info, size = 360, onPick }: {
     api.current = { paint, view };
 
     const meshes: THREE.Mesh[] = [];
-    const loader = new GLTFLoader();
-    loader.setMeshoptDecoder(MeshoptDecoder);
     let dead = false;
-    loader.load(MODEL, (gltf) => {
+    let current: string | null = pick;
+    loadFigure().then((parts) => {
       if (dead) return;
-      gltf.scene.updateMatrixWorld(true);
-      const srcs: THREE.Mesh[] = [];
-      gltf.scene.traverse((o) => (o as THREE.Mesh).isMesh && srcs.push(o as THREE.Mesh));
       const mat = sculptMaterial(palette.texture, lineU, rimU);
-      const v = new THREE.Vector3();
-      for (const src of srcs) {
-        // Сжатая сетка хранит координаты целыми числами, а масштаб — в узле: переводим в обычные метры.
-        const g = src.geometry, p = g.attributes.position, world = new Float32Array(p.count * 3);
-        for (let i = 0; i < p.count; i++) v.fromBufferAttribute(p, i).applyMatrix4(src.matrixWorld).toArray(world, i * 3);
-        g.setAttribute('position', new THREE.BufferAttribute(world, 3));
-        g.computeBoundingSphere();
-        g.boundsTree = new MeshBVH(g); // быстрый поиск мышцы под пальцем
+      for (const g of parts) {
         const m = new THREE.Mesh(g, mat);
         m.raycast = acceleratedRaycast;
         scene.add(m);
         meshes.push(m);
       }
-      paint(null);
+      paint(current);
       setState('ok');
-    }, undefined, () => !dead && setState('fail'));
+    }, () => !dead && setState('fail'));
 
     // Касание без сдвига — выбрать мышцу; со сдвигом — вращение.
     const ray = new THREE.Raycaster();
     ray.firstHitOnly = true;
     let down: { x: number; y: number } | null = null;
-    let current: string | null = null;
     const pickAt = (e: PointerEvent) => {
       const r = renderer.domElement.getBoundingClientRect();
       ray.setFromCamera(new THREE.Vector2(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1), camera);
@@ -151,6 +163,7 @@ export default function Body3D({ levels, info, size = 360, onPick }: {
 
     const ro = new ResizeObserver(() => {
       const nw = el.clientWidth;
+      if (!nw) return;
       renderer.setSize(nw, h);
       camera.aspect = nw / h;
       camera.updateProjectionMatrix();
@@ -162,6 +175,7 @@ export default function Body3D({ levels, info, size = 360, onPick }: {
 
     return () => {
       dead = true;
+      eye.current.copy(camera.position);
       cancelAnimationFrame(frame);
       cancelAnimationFrame(anim);
       ro.disconnect();
@@ -169,6 +183,7 @@ export default function Body3D({ levels, info, size = 360, onPick }: {
       controls.dispose();
       scene.traverse((o) => (o as THREE.Mesh).geometry?.dispose());
       renderer.dispose();
+      renderer.forceContextLoss(); // память 3D-окна освободить сразу, не дожидаясь уборки
       palette.texture.dispose();
       renderer.domElement.remove();
       api.current = null;

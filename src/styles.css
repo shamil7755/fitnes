@@ -25,6 +25,7 @@
 :root { --pick: #ffd166; }
 [data-theme='day'] { --pick: #e08a00; }
 html, body, #root { height: 100%; margin: 0; }
+[hidden] { display: none !important; }
 /* Долгое нажатие ничего не выделяет и не открывает меню (кроме полей ввода). */
 * { -webkit-tap-highlight-color: transparent; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
 input, textarea, [contenteditable] { -webkit-user-select: text; user-select: text; -webkit-touch-callout: default; }
@@ -300,6 +301,15 @@ button { cursor: pointer; }
 @keyframes fade { from { opacity: 0; } }
 @keyframes pop { from { transform: scale(.94); opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .popup-back, .popup { animation: none; } }
+
+/* Поиск упражнений. На экране категорий строка держится под полосой у верхнего края: искать можно с любого места списка. */
+.search { position: relative; }
+.search .input { padding-right: 44px; }
+.search input::placeholder { color: var(--muted); opacity: 1; }
+.search input::-webkit-search-cancel-button { display: none; }
+.search-x { position: absolute; top: 0; right: 0; width: 44px; height: 44px; border: 0; background: none; color: var(--muted); font-size: 24px; line-height: 1; display: grid; place-items: center; }
+.search.top { position: sticky; top: calc(env(safe-area-inset-top) + 24px); z-index: 4; margin: 0 -16px -10px; padding: 0 16px 10px; background: var(--bg); }
+.search.top .search-x { right: 16px; }
 
 /* Популярные над чертой в списке категории */
 .sect-label { font-size: 13px; color: var(--muted, var(--faint)); margin: 4px 4px -4px; }
