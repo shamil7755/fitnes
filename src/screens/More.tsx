@@ -4,7 +4,7 @@ import { db, exportAll, importAll, type Measure } from '../data/db';
 import { MEASURE_RULES, MEASURES } from '../data/catalog';
 import { Bar, Icon, useNav, type Route } from '../nav';
 import { Stopwatch, TIMER_STYLES } from '../components/Stopwatch';
-import { SplitWheel, Wheel, range } from '../components/Wheel';
+import { doneTyping, SplitWheel, Wheel, range } from '../components/Wheel';
 import { toast } from '../toast';
 import { screenInfo } from '../screen';
 import { click, playSound, signal, soundError, startTrack, stopTrack, trackPlays } from '../sound';
@@ -117,6 +117,7 @@ export function MeasureDetail({ kind }: { kind: string }) {
   const v = value !== null ? Math.round(u.to(value) * 1000) / 1000 : Math.round((last ? u.to(last.value) : isMass ? u.to(70) : meta?.unit === 'percent' ? 20 : 40) / step) * step;
   const goal = s.goals[kind];
   const add = async () => {
+    doneTyping();
     const prev = last ? u.to(last.value) : null;
     await db.measures.add({ kind, date: day(), value: u.from(v) } as Measure);
     if (goal != null && prev != null) {
@@ -138,7 +139,7 @@ export function MeasureDetail({ kind }: { kind: string }) {
           <LineChart points={(list ?? []).map((m) => ({ date: m.date, value: u.to(m.value) }))} unit={u.label} />
         </div>
         <div className="card" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-          <SplitWheel label="Значение" value={v} onChange={(x) => setValue(u.from(x))} {...split} />
+          <SplitWheel label="Значение" value={v} onChange={(x) => setValue(u.from(x))} {...split} typed />
           <div style={{ display: 'flex', gap: 8 }}>
             <DateInput value={day()} onChange={setDay} />
             <button className="btn" onClick={add} aria-label="Записать замер" style={{ flex: 1 }}>Записать</button>
@@ -156,7 +157,7 @@ export function MeasureDetail({ kind }: { kind: string }) {
           )}
           {goalOpen && (
             <>
-              <SplitWheel label="Цель" value={goal != null ? Math.round(u.to(goal) * 10) / 10 : v} onChange={(x) => setSettings({ goals: { ...s.goals, [kind]: u.from(x) } })} {...split} />
+              <SplitWheel label="Цель" value={goal != null ? Math.round(u.to(goal) * 10) / 10 : v} onChange={(x) => setSettings({ goals: { ...s.goals, [kind]: u.from(x) } })} {...split} typed />
               {goal != null && <button className="link" onClick={() => { const g = { ...s.goals }; delete g[kind]; setSettings({ goals: g }); setGoalOpen(false); }}>Убрать цель</button>}
             </>
           )}

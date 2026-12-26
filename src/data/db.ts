@@ -12,6 +12,8 @@ export interface Exercise {
   catalogId?: number;
   /** Язык описания техники, если не русский. */
   howLang?: 'en';
+  /** Когда добавили в избранное; нет — не в избранном. */
+  fav?: number;
 }
 
 export interface WorkSet {

@@ -9,7 +9,7 @@ import { useSettings } from './data/settings';
 import { Icon, NavContext, type Nav, type Route, type Tab } from './nav';
 import { Home } from './screens/Home';
 import { ExerciseEdit, ExerciseLog, GroupList, Groups } from './screens/Exercises';
-import { DayPlan, PickExercise, ProgramDays, Programs } from './screens/Programs';
+import { DayPlan, PickExercise, PlanView, ProgramDays, Programs } from './screens/Programs';
 import { Calendar, ResultDay } from './screens/Results';
 import { BackupScreen, MeasureDetail, Measures, MoreMenu, NotifyScreen, Progress, SettingsScreen, TimerScreen } from './screens/More';
 
@@ -38,6 +38,7 @@ function render(r: Route) {
     case 'exerciseEdit': return <ExerciseEdit group={r.group} />;
     case 'programs': return <Programs />;
     case 'program': return <ProgramDays id={r.id} />;
+    case 'plan': return <PlanView id={r.id} />;
     case 'day': return <DayPlan id={r.id} />;
     case 'pick': return <PickExercise dayId={r.dayId} />;
     case 'calendar': return <Calendar />;

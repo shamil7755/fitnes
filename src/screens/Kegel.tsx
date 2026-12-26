@@ -1,4 +1,5 @@
 // Упражнения Кегеля: не подходы с весом, а программы «сжатие — отдых» под таймер с анимацией и звуком.
+import { FavButton } from '../components/Quick';
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { db, type Exercise, type WorkSet } from '../data/db';
@@ -360,7 +361,7 @@ export function KegelLog({ ex, strip }: { ex: Exercise; strip?: ReactNode }) {
   if (run) return <KegelRun phases={run.phases} names={run.list.map((p) => p.name)} onEnd={finish} />;
   return (
     <div className="screen">
-      <Bar title={ex.name} right={<button className="icon-btn" data-tour="card-how" aria-label="Как делать" onClick={() => setHelp(true)} style={{ fontWeight: 700, fontSize: 19 }}>?</button>} />
+      <Bar title={ex.name} right={<><FavButton ex={ex} /><button className="icon-btn" data-tour="card-how" aria-label="Как делать" onClick={() => setHelp(true)} style={{ fontWeight: 700, fontSize: 19 }}>?</button></>} />
       <div className="body">
         <div className="section-label">Программы</div>
         <div className="faint" style={{ fontSize: 13, margin: '0 4px -4px' }}>Можно отметить несколько — пройдут подряд, по порядку номеров.</div>

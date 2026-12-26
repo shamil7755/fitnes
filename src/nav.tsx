@@ -10,6 +10,7 @@ export type Route =
   | { s: 'exerciseEdit'; id?: number; group?: string }
   | { s: 'programs' }
   | { s: 'program'; id: number }
+  | { s: 'plan'; id: string }
   | { s: 'day'; id: number }
   | { s: 'pick'; dayId: number }
   | { s: 'calendar' }
@@ -52,6 +53,7 @@ export function Icon({ name, size = 24 }: { name: string; size?: number }) {
     back: <path d="M15 5l-7 7 7 7" />,
     chev: <path d="M9 5l7 7-7 7" />,
     plus: <path d="M12 5v14M5 12h14" />,
+    star: <path d="M12 3.6l2.6 5.3 5.8.8-4.2 4.1 1 5.8-5.2-2.7-5.2 2.7 1-5.8L3.6 9.7l5.8-.8z" />,
     pencil: <path d="M4 20h4L19 9l-4-4L4 16v4zM13.5 6.5l4 4" />,
     swap: <path d="M7 4L3 8l4 4M3 8h14M17 20l4-4-4-4M21 16H7" />,
     trash: <path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13" />,

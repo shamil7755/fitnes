@@ -389,3 +389,20 @@ button { cursor: pointer; }
 .move-works .main { color: var(--text); font-weight: 600; }
 .move-works .main::before { background: var(--accent); }
 .move-tips { margin: 0; padding-left: 20px; display: flex; flex-direction: column; gap: 6px; font-size: 14px; line-height: 1.45; color: var(--muted); }
+
+/* Ввод цифрами поверх барабана */
+.wheels.split { position: relative; }
+.wheel-type { position: absolute; left: 0; right: 0; top: 40px; height: 40px; }
+.wheel-type input { width: 100%; height: 100%; border: 2px solid var(--accent); border-radius: 10px; background: var(--card); color: var(--text); text-align: center; font: 600 22px var(--body); font-variant-numeric: tabular-nums; padding: 0 4px; outline: none; }
+
+/* Недавние и избранное */
+.quick { display: flex; flex-direction: column; gap: 8px; }
+.quick-row { display: flex; gap: 8px; overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none; margin: 0 -16px; padding: 0 16px; scroll-snap-type: x proximity; scroll-padding: 16px; }
+.quick-row::-webkit-scrollbar { display: none; }
+.quick-ex { flex: none; width: 112px; padding: 6px 6px 8px; border: 1px solid var(--line); border-radius: 14px; background: var(--card); color: var(--text); font-size: 12.5px; font-weight: 600; line-height: 1.25; text-align: center; display: flex; flex-direction: column; align-items: center; gap: 4px; scroll-snap-align: start; }
+.quick-ex > span:last-child { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; }
+.quick-ex .group-pic { width: 96px; height: 96px; margin: 0; }
+.quick-none { font-size: 13px; padding: 4px; }
+.star.on { background: none; }
+.star.on svg { fill: currentColor; }
+.bar.bar-ex .right .icon-btn { width: 40px; }

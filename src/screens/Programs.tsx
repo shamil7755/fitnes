@@ -1,4 +1,4 @@
-import { useDeferredValue, useMemo, useState } from 'react';
+import { Fragment, useDeferredValue, useMemo, useRef, useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { db, type Day, type DayItem, type Program } from '../data/db';
 import { Bar, Icon, useAgain, useNav } from '../nav';
@@ -9,6 +9,11 @@ import { click } from '../sound';
 import { finishWorkout, minutesOf, nextTask, startWorkout, useMinute, useTasks, useWorkout, type Task } from '../data/workout';
 import { Dots } from '../components/WorkoutStrip';
 import { ExercisePicture, listClass, SearchField } from './Exercises';
+import { addPlan, finder, PLANS } from '../data/plans';
+import { Quick } from '../components/Quick';
+import { toast } from '../toast';
+
+const daysText = (n: number) => `${n} ${n === 1 ? 'день' : n < 5 ? 'дня' : 'дней'}`;
 
 function AddRow({ placeholder, onAdd }: { placeholder: string; onAdd: (v: string) => void }) {
   const [v, setV] = useState('');
@@ -69,6 +74,58 @@ export function Programs() {
         )}
         {list?.length === 0 && <div className="empty" data-tour="pr-empty">Программ пока нет. Добавьте первую — например, «Верх / низ».</div>}
         <AddRow placeholder="Новая программа" onAdd={(name) => db.programs.add({ name, order: Date.now() } as Program)} />
+        <div className="sect-label">Готовые программы</div>
+        <div className="card flush list" data-tour="pr-ready">
+          {PLANS.map((p) => (
+            <button className="item" key={p.id} onClick={() => nav.push({ s: 'plan', id: p.id })}>
+              <span className="grow">{p.name}<div className="sub">{p.where}, {daysText(p.days.length)} в неделю</div></span>
+              <span className="chev"><Icon name="chev" size={18} /></span>
+            </button>
+          ))}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/** Готовая программа: что в ней по дням и кнопка «Добавить к себе». */
+export function PlanView({ id }: { id: string }) {
+  const nav = useNav(), all = useExercises(), p = PLANS.find((x) => x.id === id)!;
+  const find = useMemo(() => finder(all ?? []), [all]);
+  const mine = useLiveQuery(() => db.programs.filter((x) => x.name === p.name).first(), [p]);
+  const ready = p.days.every((d) => d.items.every(([ref]) => find(ref))), busy = useRef(false);
+  const add = async () => {
+    if (busy.current) return;
+    busy.current = true;
+    click('tap');
+    const programId = await addPlan(p, find);
+    toast('Программа добавлена', 'Откройте день и нажмите «Начать тренировку».', 'info', 3500, false);
+    nav.replace({ s: 'program', id: programId });
+  };
+  return (
+    <div className="screen">
+      <Bar title={p.name} />
+      <div className="body">
+        <div className="muted" style={{ fontSize: 14, lineHeight: 1.5 }}>{p.about}</div>
+        {mine ? <button className="btn ghost" onClick={() => nav.replace({ s: 'program', id: mine.id })}>Уже добавлена, открыть</button>
+          : <button className="btn" disabled={!ready} onClick={add}>{ready ? <><Icon name="plus" size={20} /> Добавить к себе</> : 'Загружаем упражнения…'}</button>}
+        {p.days.map((d) => (
+          <Fragment key={d.name}>
+            <div className="sect-label">{d.name}</div>
+            <div className="card flush list pics">
+              {d.items.map(([ref, plan]) => {
+                const ex = find(ref);
+                return ex && (
+                  <button className="item" key={ref} onClick={() => nav.push({ s: 'exercise', id: ex.id })}>
+                    <ExercisePicture ex={ex} />
+                    <span className="grow">{ex.name}<div className="sub">{plan}</div></span>
+                    <span className="chev"><Icon name="chev" size={18} /></span>
+                  </button>
+                );
+              })}
+            </div>
+          </Fragment>
+        ))}
       </div>
     </div>
   );
@@ -220,6 +277,7 @@ export function PickExercise({ dayId }: { dayId: number }) {
       <Bar title="Выберите упражнение" />
       <div className="body">
         <SearchField value={q} onChange={setQ} />
+        {!q.trim() && <Quick onPick={pick} />}
         {near && matched.length > 0 && <div className="sect-label">Точного совпадения нет, вот похожие</div>}
         {all && matched.length === 0 && <div className="card empty">Ничего не нашлось. Попробуйте другое слово.</div>}
         <div className={listClass(shown)} hidden={matched.length === 0}>

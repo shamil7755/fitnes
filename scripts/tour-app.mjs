@@ -22,7 +22,7 @@ await tour('Главная новичка', 2);
 must(!(await p.getByText('Тоннаж по неделям').count()), 'пустого графика у новичка нет');
 await p.getByText('Начать первую тренировку').tap(); await p.locator('[data-tour=dy-items]').waitFor({ timeout: 40000 }); await wait(); must(await p.getByText('Приседания со штангой на плечах').count() > 0, 'кнопка открывает первый день');
 must(await p.locator('.ex-pic img:visible').count() === 3, 'в дне картинки упражнений'); await tour("День", 4);
-await tab('Тренировки'); await tour('Тренировки', 3); await item('Всё тело'); await tour('Программа', 3);
+await tab('Тренировки'); await tour('Тренировки', 4); await item('Всё тело'); await tour('Программа', 3);
 await tab('Упражнения'); await p.locator('[data-tour=ex-all] .faint', { hasText: /\d{4}/ }).waitFor({ timeout: 60000 }); await tour('Упражнения', 4);
 await item('Внутренняя и внешняя'); await tour('Группа', 4);
 await tab('Результаты'); await tour('Результаты', 3); must(!/Г\./.test(await p.locator('[data-tour=res-month]').innerText()), await p.locator('[data-tour=res-month]').innerText());

@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import { reader } from './moves/lib/vite.mjs';
 
 const server = await reader();
-const [S, { CONCEPTS }, { TWINS }, { EXTRA }, { SEED_EXERCISES, GROUPS }, { moveOf }, { stillOf }] = await Promise.all(['data/search', 'data/words', 'data/twins', 'data/extra', 'data/catalog', 'body/moves/index', 'body/stills'].map((f) => server.ssrLoadModule(`/src/${f}.ts`)));
+const [S, { CONCEPTS }, { TWINS }, { EXTRA }, { SEED_EXERCISES, GROUPS }, { moveOf }, { stillOf }, { PLANS, finder }] = await Promise.all(['data/search', 'data/words', 'data/twins', 'data/extra', 'data/catalog', 'body/moves/index', 'body/stills', 'data/plans'].map((f) => server.ssrLoadModule(`/src/${f}.ts`)));
 await server.close();
 const rows = [...SEED_EXERCISES.map((e) => [undefined, e.name, e.groups, e.equipment]), ...JSON.parse(fs.readFileSync('src/data/exercises.json', 'utf8')), ...EXTRA.map((r, i) => [90000 + i, ...r])];
 rows.push([99000, 'Упражнения Кегеля', ['pelvic'], 'Без снаряда']);
@@ -19,6 +19,14 @@ if (process.argv.length > 2) {
   }
   process.exit();
 }
+
+// Готовые программы: каждое упражнение есть, не спрятано как повтор и с картинкой, в дне не повторяется.
+const inPlan = finder(list);
+for (const p of PLANS) for (const d of p.days) {
+  must(new Set(d.items.map((x) => x[0])).size === d.items.length, `${p.name}, ${d.name}: упражнение дважды`);
+  for (const [ref] of d.items) { const e = inPlan(ref); must(e, `${p.name}: нет упражнения ${ref}`); if (e) { must(!(ref in TWINS), `${p.name}: ${e.name} — повтор`); must(moveOf(e) || stillOf(e), `${p.name}: у «${e.name}» нет картинки`); } }
+}
+if (process.env.PLANS) for (const p of PLANS) for (const d of p.days) console.log(`${p.name} / ${d.name}: ${d.items.map(([r, t]) => inPlan(r)?.name + ' — ' + t).join('; ')}`);
 
 for (const [a, b] of Object.entries(TWINS)) {
   const x = by.get(+a), y = by.get(b);

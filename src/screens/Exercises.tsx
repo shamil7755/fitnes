@@ -8,12 +8,13 @@ import { stillOf, stillPicture } from '../body/stills';
 import { MoveView } from '../body/MoveView';
 import { Bar, Icon, useAgain, useNav } from '../nav';
 import { Stopwatch } from '../components/Stopwatch';
-import { SplitWheel, Wheel, range } from '../components/Wheel';
+import { doneTyping, SplitWheel, Wheel, range } from '../components/Wheel';
 import { click, signal } from '../sound';
 import { toast } from '../toast';
 import { timer } from '../data/timer';
 import { alsoCalled, countIn, hints, search, useExercises } from '../data/search';
 import { WorkoutStrip } from '../components/WorkoutStrip';
+import { FavButton, Quick } from '../components/Quick';
 import { KegelLog } from './Kegel';
 import { TourButton, TourLink } from '../tour/Tour';
 import { useCardStart, useLook } from '../tour/look';
@@ -62,15 +63,15 @@ function SetWheels({ reps, setReps, weight, setWeight, rpe, setRpe }: {
   return (
     <div className="wheels set-wheels">
       <div className="wheels set-wheels" data-tour="card-wheels">
-      <Wheel label="Повторения" values={REPS} value={reps} onChange={setReps} suffix="повт" width={74} />
+      <Wheel label="Повторения" values={REPS} value={reps} onChange={setReps} suffix="повт" width={74} typed />
       <span className="x">×</span>
       <SplitWheel label="Вес" value={weight} onChange={setWeight} min={0} max={s.mass === 'kg' ? 400 : 880} frac={s.mass === 'kg' ? 0.25 : 0.5} intWidth={66} fracWidth={56}
-        intSuffix={massLabel(s)} fracFormat={(f) => (s.mass === 'kg' ? String(Math.round(f * 1000)) : f ? ',5' : ',0')} fracSuffix={s.mass === 'kg' ? 'г' : undefined} />
+        intSuffix={massLabel(s)} fracFormat={(f) => (s.mass === 'kg' ? String(Math.round(f * 1000)) : f ? ',5' : ',0')} fracSuffix={s.mass === 'kg' ? 'г' : undefined} typed />
       </div>
       <span className="wheel-sep" aria-hidden="true" />
       <div className="rpe-col" data-tour="card-rpe">
         <button className="rpe-q" data-tour="card-rpe" aria-label="Что такое RPE" onClick={() => setHelp(true)}>RPE <b>?</b></button>
-        <Wheel label="RPE" values={RPES} value={rpe} onChange={setRpe} format={rpeText} width={58} />
+        <Wheel label="RPE" values={RPES} value={rpe} onChange={setRpe} format={rpeText} width={58} typed />
       </div>
       {help && <RpeHelp value={rpe} onClose={() => setHelp(false)} />}
     </div>
@@ -153,6 +154,7 @@ export function Groups() {
       <div className="body" ref={body}>
         <SearchField className="top" tour="ex-search" label="Поиск по всем упражнениям" value={q} onChange={type} />
         {found && <Found id="all" q={late} />}
+        {!found && <Quick />}
         {/* Категории не рисуются заново на каждую букву запроса. */}
         <div className="card flush list" data-tour="ex-list" hidden={found}>{useMemo(() => <>
           <button className="item" data-tour="ex-all" onClick={() => nav.push({ s: 'group', id: 'all' })}>
@@ -355,7 +357,7 @@ export function SetEditor({ set, sets = [set], onClose, kegel }: { set: WorkSet;
         {kegel ? (
           <div className="wheels">
             <span className="muted" style={{ marginRight: 10 }}>Сжатий</span>
-            <Wheel key={cur.id} label="Сжатий" values={SQUEEZES} value={reps} onChange={(v) => put({ reps: v })} width={96} />
+            <Wheel key={cur.id} label="Сжатий" values={SQUEEZES} value={reps} onChange={(v) => put({ reps: v })} width={96} typed />
           </div>
         ) : (
           <SetWheels key={cur.id} reps={reps} setReps={(v) => put({ reps: v })} weight={weight} setWeight={(v) => put({ weight: v })} rpe={rpe} setRpe={(v) => put({ rpe: v })} />
@@ -421,6 +423,7 @@ export function ExerciseLog({ id, dayId, itemId }: { id: number; dayId?: number;
   const w = Math.round(toMass(weight ?? lastSet?.weight ?? 0, s) / step) * step;
 
   const add = async () => {
+    doneTyping();
     const kg = fromMass(w, s), date = day();
     const firstToday = date === today() && (await db.sets.where('date').equals(date).count()) === 0;
     await db.sets.add({ exerciseId: id, date, reps: r, weight: kg, rpe, comment: comment.trim(), createdAt: Date.now() } as WorkSet);
@@ -443,6 +446,7 @@ export function ExerciseLog({ id, dayId, itemId }: { id: number; dayId?: number;
         title={ex.name}
         right={
           <>
+            <FavButton ex={ex} />
             <button className={'icon-btn' + (s.exTimer ? ' on' : '')} data-tour="card-clock" aria-label="Таймер отдыха и секундомер" aria-expanded={s.exTimer}
               onClick={() => (click('tap'), setSettings({ exTimer: !s.exTimer }))}>
               <Icon name="clock" size={23} />
