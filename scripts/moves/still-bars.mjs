@@ -1,6 +1,6 @@
 // Неподвижные картинки: турник, брусья, кольца, петли, канат и силовые элементы с весом тела. Вид и описание — src/body/stills/bars.ts.
 import { lerp, tempo } from './lib/kit.mjs';
-import {  } from './lib/grip.mjs';
+import { gripFor } from './lib/grip.mjs';
 import { NEUTRAL, OVER, UNDER, legs, pullUp } from './lib/hang.mjs';
 import { frameAt, freeze } from './lib/still.mjs';
 import { root } from './lib/solve.mjs';
