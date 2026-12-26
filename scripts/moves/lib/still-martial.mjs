@@ -29,7 +29,7 @@ export function fighter(fig, hands = 'fist') {
  * point — насколько вытянут носок (0 — стопа под прямым углом к голени).
  */
 export function swing(b, s, { u, bend, m, point = 45, toes = 0 }) {
-  b.step('r', { x: 0.1, z: 0 }, 0); // размеры стопы
+  if (!b.fig._sole) b.step('r', { x: 0.1, z: 0 }, 0); // размеры стопы; второй раз нельзя: сбросит уже поставленную правую ногу
   const yaw = b.fig._sole.yaw, H = b.joint('thigh_' + s), d = u.clone().normalize(), n = m.clone().addScaledVector(d, -m.dot(d)).normalize(), c = Math.cos(rad(bend)), k = Math.sin(rad(bend));
   const shin = d.clone().multiplyScalar(c).addScaledVector(n, k), front = d.clone().multiplyScalar(k).addScaledVector(n, -c), p = H.clone().addScaledVector(d, THIGH).addScaledVector(shin, SHIN);
   const t = front.clone().multiplyScalar(Math.cos(rad(point))).addScaledVector(shin, Math.sin(rad(point))), up = front.clone().multiplyScalar(Math.sin(rad(point))).addScaledVector(shin, -Math.cos(rad(point)));
