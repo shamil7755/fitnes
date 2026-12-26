@@ -10,6 +10,7 @@ import { Icon, NavContext, type Nav, type Route, type Tab } from './nav';
 import { Home } from './screens/Home';
 import { ExerciseEdit, ExerciseLog, GroupList, Groups } from './screens/Exercises';
 import { DayPlan, PickExercise, PlanView, ProgramDays, Programs } from './screens/Programs';
+import { BuildStep } from './screens/Build';
 import { Calendar, ResultDay } from './screens/Results';
 import { BackupScreen, MeasureDetail, Measures, MoreMenu, NotifyScreen, Progress, SettingsScreen, TimerScreen } from './screens/More';
 
@@ -39,6 +40,7 @@ function render(r: Route) {
     case 'programs': return <Programs />;
     case 'program': return <ProgramDays id={r.id} />;
     case 'plan': return <PlanView id={r.id} />;
+    case 'build': return <BuildStep step={r.step} />;
     case 'day': return <DayPlan id={r.id} />;
     case 'pick': return <PickExercise dayId={r.dayId} />;
     case 'calendar': return <Calendar />;
@@ -74,6 +76,7 @@ const navOf = (tab: Tab, { key, again }: Entry, root: boolean, setStacks: Dispat
   again,
   push: (r) => { leave(); const next = enter(r); setStacks((s) => ({ ...s, [tab]: [...s[tab], next] })); },
   replace: (r) => { leave(); const next = enter(r); setStacks((s) => (s[tab].at(-1)?.key === key ? { ...s, [tab]: [...s[tab].slice(0, -1), next] } : s)); },
+  reset: (r) => { leave(); const next = enter(r); setStacks((s) => ({ ...s, [tab]: [s[tab][0], next] })); },
   back: () => { leave(); setStacks((s) => (s[tab].length > 1 && s[tab].at(-1)!.key === key ? { ...s, [tab]: s[tab].slice(0, -1) } : s)); },
 });
 

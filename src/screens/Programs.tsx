@@ -73,6 +73,7 @@ export function Programs() {
           </div>
         )}
         {list?.length === 0 && <div className="empty" data-tour="pr-empty">Программ пока нет. Добавьте первую — например, «Верх / низ».</div>}
+        <button className="btn" data-tour="pr-build" onClick={() => (click('tap'), nav.push({ s: 'build', step: 'where' }))}>Собрать программу</button>
         <AddRow placeholder="Новая программа" onAdd={(name) => db.programs.add({ name, order: Date.now() } as Program)} />
         <div className="sect-label">Готовые программы</div>
         <div className="card flush list" data-tour="pr-ready">

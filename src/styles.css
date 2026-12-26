@@ -406,3 +406,34 @@ button { cursor: pointer; }
 .star.on { background: none; }
 .star.on svg { fill: currentColor; }
 .bar.bar-ex .right .icon-btn { width: 40px; }
+
+/* Собрать программу */
+.screen.build { display: flex; flex-direction: column; }
+.build > .body { flex: 1 0 auto; }
+.build-bar { margin: 0 16px 14px; flex: none; }
+.build-q { margin: 0; font: 700 21px/1.25 var(--body); text-wrap: balance; }
+.build-hint { font-size: 14px; line-height: 1.45; margin-top: 6px; }
+.build-kit { display: flex; flex-direction: column; gap: 10px; }
+.build-kit .muted { font-size: 13px; line-height: 1.45; margin-top: -4px; }
+.build-sum { font-size: 14px; line-height: 1.5; }
+.build-auto { align-self: center; text-align: center; }
+.build-foot { position: sticky; bottom: 0; z-index: 4; flex: none; padding: 10px 16px 12px; background: var(--bg); border-top: 1px solid var(--line); }
+.build-foot .btn { width: 100%; }
+.build-day { display: flex; flex-direction: column; gap: 8px; }
+.build-day .row-between { padding: 0 4px; gap: 12px; }
+.build-day .faint { font-size: 13px; white-space: nowrap; }
+.tick { flex: none; width: 24px; height: 24px; border: 2px solid var(--faint); border-radius: 8px; display: grid; place-items: center; }
+.tick.round { border-radius: 50%; }
+.tick.on { border-color: var(--accent); background: var(--accent); }
+.tick.on::after { content: ''; width: 6px; height: 11px; border: solid var(--accent-ink); border-width: 0 2.5px 2.5px 0; transform: translateY(-1.5px) rotate(45deg); }
+.build-muscles { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.build-muscles button { display: flex; flex-direction: column; align-items: center; justify-content: flex-start; gap: 4px; padding: 8px 4px 10px; border: 2px solid var(--line); border-radius: 14px; background: var(--card); color: var(--text); font-size: 12.5px; font-weight: 600; line-height: 1.2; text-align: center; }
+.build-muscles button[aria-pressed='true'] { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 12%, var(--card)); }
+.count { display: flex; flex-wrap: wrap; gap: 8px; align-items: stretch; }
+.count .chip { min-width: 48px; min-height: 44px; display: inline-flex; flex-direction: column; align-items: center; justify-content: center; line-height: 1.15; }
+.count .chip small { font-size: 10.5px; font-weight: 600; opacity: .8; }
+.count .own { width: 76px; text-align: center; border-radius: 99px; padding: 8px; }
+.count .own.on { border-color: var(--accent); font-weight: 700; }
+.pick-row, .pics .pick-row { padding: 0 4px 0 0; gap: 0; }
+.pick-main { flex: 1; min-width: 0; display: flex; align-items: center; gap: 12px; background: none; border: 0; color: inherit; text-align: left; padding: 4px 0 4px 8px; }
+.pick-row > .icon-btn { width: 40px; flex: none; }
