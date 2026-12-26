@@ -10,7 +10,7 @@ import { LOOSE, crossArms } from './lib/posterior-arms.mjs';
 import { minimize, root } from './lib/solve.mjs';
 
 /** Коврик: толщина — как у отжиманий, длина — по росту лежащего. */
-const MAT = { width: 0.78, length: 1.74, thick: 0.012 };
+export const MAT = { width: 0.78, length: 1.74, thick: 0.012 };
 const mix = (a, b, k) => a.map((v, i) => lerp(v, b[i], k));
 const say = (p) => p.toArray().map(cm).join(' ');
 /** Корень возрастающей функции между lo и hi: делением пополам, поэтому не срывается. */
@@ -48,7 +48,7 @@ function bridge(fig, log, b, { feet, spine, sink = { back: 0.004, head: 0.003, h
 }
 
 /** Ладони лежат на коврике, руки вдоль тела: кисть не двигается, локоть опирается на коврик. Возвращает hands для bridge. */
-function palms(b, H, { x, z, pole }) {
+export function palms(b, H, { x, z, pole }) {
   const p = V(-x, MAT.thick + H.lift, z), q = H.turn(Y, V(0.06, 0, 1)), arm = b.patch('elbow', /^(forearm|radius)(_ease\d)?_r/);
   let first = true;
   const hands = () => {
@@ -80,7 +80,7 @@ function barOnHips(b, { half, pad, sink, place, pole, wrist = 0 }) {
   return hands;
 }
 
-const BRIDGE = [{ id: 'top', dur: 0.7 }, { id: 'down', dur: 1.9 }, { id: 'touch', dur: 0.3 }, { id: 'up', dur: 1.3 }]; // начинается с поднятого таза
+export const BRIDGE = [{ id: 'top', dur: 0.7 }, { id: 'down', dur: 1.9 }, { id: 'touch', dur: 0.3 }, { id: 'up', dur: 1.3 }]; // начинается с поднятого таза
 
 export const moves = {
   'glute-bridge': (fig, log) => {
