@@ -33,6 +33,57 @@ import { ellipse } from './ellipse';
 import { kick } from './kick';
 import { bands } from './bands';
 import { SAME } from './same';
+import { pushups } from './pushups';
+import { presses } from './presses';
+import { cablefly } from './cablefly';
+import { pushdowns } from './pushdowns';
+import { skulls } from './skulls';
+import { freecurls } from './freecurls';
+import { cablecurls } from './cablecurls';
+import { trx } from './trx';
+import { hangs } from './hangs';
+import { muscleup } from './muscleup';
+import { pulldowns } from './pulldowns';
+import { rows } from './rows';
+import { smith } from './smith';
+import { overhead } from './overhead';
+import { raises } from './raises';
+import { rotators } from './rotators';
+import { situps } from './situps';
+import { deadbug } from './deadbug';
+import { absgear } from './absgear';
+import { bridges } from './bridges';
+import { quadruped } from './quadruped';
+import { sidelying } from './sidelying';
+import { lunges2 } from './lunges2';
+import { lunges3 } from './lunges3';
+import { squats2 } from './squats2';
+import { deads2 } from './deads2';
+import { deads3 } from './deads3';
+import { swings } from './swings';
+import { legs2 } from './legs2';
+import { posterior2 } from './posterior2';
+import { calves2 } from './calves2';
+import { wrists2 } from './wrists2';
+import { grips } from './grips';
+import { neck2 } from './neck2';
+import { neck3 } from './neck3';
+import { yoga2 } from './yoga2';
+import { yoga3 } from './yoga3';
+import { yoga4 } from './yoga4';
+import { pilates3 } from './pilates3';
+import { pilates4 } from './pilates4';
+import { stretch3 } from './stretch3';
+import { stretch4 } from './stretch4';
+import { rollers } from './rollers';
+import { walks } from './walks';
+import { cardio3 } from './cardio3';
+import { boxing } from './boxing';
+import { outdoor } from './outdoor';
+import { balls } from './balls';
+import { plyo } from './plyo';
+import { dance } from './dance';
+import { sidesteps } from './sidesteps';
 import type { MoveInfo, Moves } from './types';
 
 export type { MoveInfo } from './types';
@@ -77,6 +128,57 @@ export const MOVES: Moves = {
   ...ellipse,
   ...kick,
   ...bands,
+  ...pushups,
+  ...presses,
+  ...cablefly,
+  ...pushdowns,
+  ...skulls,
+  ...freecurls,
+  ...cablecurls,
+  ...trx,
+  ...hangs,
+  ...muscleup,
+  ...pulldowns,
+  ...rows,
+  ...smith,
+  ...overhead,
+  ...raises,
+  ...rotators,
+  ...situps,
+  ...deadbug,
+  ...absgear,
+  ...bridges,
+  ...quadruped,
+  ...sidelying,
+  ...lunges2,
+  ...lunges3,
+  ...squats2,
+  ...deads2,
+  ...deads3,
+  ...swings,
+  ...legs2,
+  ...posterior2,
+  ...calves2,
+  ...wrists2,
+  ...grips,
+  ...neck2,
+  ...neck3,
+  ...yoga2,
+  ...yoga3,
+  ...yoga4,
+  ...pilates3,
+  ...pilates4,
+  ...stretch3,
+  ...stretch4,
+  ...rollers,
+  ...walks,
+  ...cardio3,
+  ...boxing,
+  ...outdoor,
+  ...balls,
+  ...plyo,
+  ...dance,
+  ...sidesteps,
 };
 
 /** Показ упражнения: свой или — если в каталоге это то же самое под другим названием — общий. */
