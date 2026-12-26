@@ -61,6 +61,15 @@ export function Home() {
     timer.reset();
     toast('Тренировка завершена', `${minutes} мин, упражнений: ${exerciseCount(todaySets)}, тоннаж ${w(tonnage(todaySets))} ${unit}. Восстанавливайтесь: белок и сон.`, 'win', 7000);
   };
+  /** Первый день первой программы; программ нет — их список. */
+  const begin = async () => {
+    click('tap');
+    for (const p of await db.programs.orderBy('order').toArray()) {
+      const [day] = await db.days.where('programId').equals(p.id).sortBy('order');
+      if (day) return nav.push({ s: 'day', id: day.id });
+    }
+    nav.push({ s: 'programs' });
+  };
   const periods = [7, 30, 365].map((d) => ({ d, sets: sinceDays(sets, d) }));
   const hits = (p: string) => (x: (typeof sets)[number]) => musclesOf(byId.get(x.exerciseId)?.groups ?? []).includes(p);
   const muscle = part && PART_IS_MUSCLE(part) ? part : null;
@@ -151,7 +160,9 @@ export function Home() {
         ) : (
           <div className="card empty" style={{ display: 'flex', flexDirection: 'column', gap: 12, alignItems: 'center' }}>
             <Figure />
-            Здесь появится карта мышц и итоги тренировок. Откройте «Упражнения» и запишите первый подход.
+            Запишите первый подход — и здесь подсветятся мышцы, которые работали, появятся итоги и графики.
+            <button className="btn" data-tour="home-begin" style={{ alignSelf: 'stretch' }} onClick={begin}>Начать первую тренировку</button>
+            <button className="link" onClick={() => nav.push({ s: 'group', id: 'all' })}>Выбрать упражнение самому</button>
           </div>
         )}
 
@@ -162,6 +173,7 @@ export function Home() {
             <div className="muted" style={{ fontSize: 14 }}>{tip.text}</div>
           </section>
         )}
+        {last && <>
         <section className="card" data-tour="home-weeks" aria-label="Тоннаж по неделям">
           <div className="row-between">
             <span className="muted" style={{ fontSize: 14 }}>Тоннаж по неделям, {unit}</span>
@@ -208,6 +220,7 @@ export function Home() {
             </div>
           ))}
         </div>
+        </>}
       </div>
     </div>
   );

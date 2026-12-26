@@ -15,6 +15,7 @@ import { DateInput, useDay } from '../components/DateInput';
 import { fmt, fromLength, fromMass, lengthLabel, massLabel, setSettings, SOUND_EVENTS, SOUNDS, THEMES, type SoundId, toLength, toMass, useSettings, type Settings } from '../data/settings';
 import { fullDate, today } from '../data/dates';
 import { known, resetTours } from '../tour/state';
+import { TourButton } from '../tour/Tour';
 
 const MENU: { icon: string; title: string; sub: string; to: Route }[] = [
   { icon: 'camera', title: 'Мои фото', sub: 'Фото формы по датам, до и после', to: { s: 'photos' } },
@@ -31,11 +32,11 @@ export function MoreMenu() {
   return (
     <div className="screen">
       <div className="top-pad" />
-      <h1 className="big-title">Ещё</h1>
+      <div className="title-row"><h1 className="big-title">Ещё</h1><TourButton id="more" /></div>
       <div className="body">
         <div className="card flush list">
           {MENU.map((m) => (
-            <button className="item" key={m.title} onClick={() => nav.push(m.to)}>
+            <button className="item" key={m.title} data-tour={`more-${m.icon}`} onClick={() => nav.push(m.to)}>
               <span style={{ color: 'var(--accent)' }}><Icon name={m.icon} /></span>
               <span className="grow">
                 {m.title}

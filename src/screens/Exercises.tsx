@@ -233,14 +233,14 @@ const Found = memo(function Found({ id, q }: { id: string; q: string }) {
       {pop.length > 0 && (
         <>
           <div className="sect-label">Популярные</div>
-          <div className={listClass(pop)}>
+          <div className={listClass(pop)} data-tour="gr-pop">
             {pop.map((e) => <Row key={e.id} e={e} as={as.get(e.id)} />)}
           </div>
         </>
       )}
       {pop.length > 0 && list.length > 0 && <div className="divider"><span>Остальные упражнения</span></div>}
       {list.length > 0 && (
-        <div className={listClass(list)}>
+        <div className={listClass(list)} data-tour="gr-rest">
           {list.map((e, i) => (
             <Fragment key={e.id}>
             {i === firstHelper && <div className="date-head" style={{ borderTop: i ? '1px solid var(--line)' : 0 }}>Также задействуют: {groupById(id)?.name.toLowerCase()}</div>}
@@ -264,9 +264,9 @@ export function GroupList({ id }: { id: string }) {
   const late = useDeferredValue(q);
   return (
     <div className="screen">
-      <Bar title={id === 'all' ? 'Все упражнения' : groupById(id)?.name} right={<button className="icon-btn" aria-label="Добавить упражнение" onClick={() => nav.push({ s: 'exerciseEdit', group: id === 'all' ? undefined : id })}><Icon name="plus" /></button>} />
+      <Bar className="bar-ex" title={id === 'all' ? 'Все упражнения' : groupById(id)?.name} right={<><TourButton id="group" /><button className="icon-btn" data-tour="gr-add" aria-label="Добавить упражнение" onClick={() => nav.push({ s: 'exerciseEdit', group: id === 'all' ? undefined : id })}><Icon name="plus" /></button></>} />
       <div className="body">
-        <SearchField id={id} value={q} onChange={setQ} />
+        <SearchField id={id} tour="gr-search" value={q} onChange={setQ} />
         <Found id={id} q={late} />
       </div>
     </div>

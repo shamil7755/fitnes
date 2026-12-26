@@ -1,8 +1,6 @@
 import { useDeferredValue, useMemo, useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { db, type Day, type DayItem, type Program } from '../data/db';
-import { iconGroup } from '../data/catalog';
-import { GroupPicture } from '../body/MusclePicture';
 import { Bar, Icon, useAgain, useNav } from '../nav';
 import { TourButton } from '../tour/Tour';
 import { search, useExercises } from '../data/search';
@@ -49,7 +47,8 @@ export function Programs() {
   };
   return (
     <div className="screen">
-      <Bar title="Тренировки" after={<TourButton id="programs" />} right={<EditToggle on={edit} set={setEdit} />} />
+      <div className="top-pad" />
+      <div className="title-row"><h1 className="big-title">Тренировки</h1><TourButton id="programs" /><span className="title-end"><EditToggle on={edit} set={setEdit} /></span></div>
       <div className="body">
         {list && list.length > 0 && (
           <div className="card flush list" data-tour="pr-list">
@@ -78,7 +77,7 @@ export function ProgramDays({ id }: { id: number }) {
   const days = useLiveQuery(() => db.days.where('programId').equals(id).sortBy('order'), [id]);
   return (
     <div className="screen">
-      <Bar title={program?.name} right={<EditToggle on={edit} set={setEdit} />} />
+      <Bar className="bar-ex" title={program?.name} right={<><TourButton id="program" /><EditToggle on={edit} set={setEdit} /></>} />
       <div className="body">
         {edit && program && (
           <label className="field">
@@ -87,7 +86,7 @@ export function ProgramDays({ id }: { id: number }) {
           </label>
         )}
         {days && days.length > 0 && (
-          <div className="card flush list">
+          <div className="card flush list" data-tour="pg-days">
             {days.map((d) => (
               <div className="item" key={d.id} style={{ padding: 0 }}>
                 <button className="item" style={{ borderTop: 0 }} onClick={() => nav.push({ s: 'day', id: d.id })}>
@@ -130,7 +129,7 @@ export function DayPlan({ id }: { id: number }) {
   };
   return (
     <div className="screen">
-      <Bar title={day?.name} right={<EditToggle on={edit} set={setEdit} />} />
+      <Bar className="bar-ex" title={day?.name} right={<><TourButton id="day" /><EditToggle on={edit} set={setEdit} /></>} />
       <div className="body">
         {edit && day ? (
           <>
@@ -146,8 +145,9 @@ export function DayPlan({ id }: { id: number }) {
         ) : (
           day?.note && <div className="muted" style={{ fontSize: 14 }}>{day.note}</div>
         )}
+        {!items && <div className="empty soon" role="status">Загружаем упражнения…</div>}
         {items && items.length > 0 && (
-          <div className="card flush list">
+          <div className={edit ? 'card flush list' : listClass(items.flatMap((x) => x.ex ?? []))} data-tour="dy-items">
             {items.map(({ it, ex }, idx) => (
               <div className="item" key={it.id} style={{ padding: edit ? '8px 8px 8px 16px' : 0 }}>
                 {edit ? (
@@ -164,7 +164,7 @@ export function DayPlan({ id }: { id: number }) {
                   </>
                 ) : (
                   <button className="item" style={{ borderTop: 0 }} onClick={() => ex && nav.push({ s: 'exercise', id: ex.id })}>
-                    <GroupPicture id={iconGroup(ex?.groups ?? [])} />
+                    {ex && <ExercisePicture ex={ex} />}
                     <span className="grow">
                       {ex?.name ?? 'Упражнение удалено'}
                       <div className="sub">{it.plan}</div>
@@ -177,7 +177,7 @@ export function DayPlan({ id }: { id: number }) {
           </div>
         )}
         {items?.length === 0 && <div className="empty">В этом дне пока нет упражнений.</div>}
-        <button className="btn ghost" onClick={() => nav.push({ s: 'pick', dayId: id })}>
+        <button className="btn ghost" data-tour="dy-add" onClick={() => nav.push({ s: 'pick', dayId: id })}>
           <Icon name="plus" size={20} /> Добавить упражнение
         </button>
       </div>

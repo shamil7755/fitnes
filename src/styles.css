@@ -309,6 +309,9 @@ button { cursor: pointer; }
 @keyframes pop { from { transform: scale(.94); opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .popup-back, .popup { animation: none; } }
 
+/* Надпись о загрузке — только если ждать приходится дольше мига. */
+.soon { animation: fade .3s .4s backwards; }
+
 /* Поиск упражнений. На экране категорий строка держится под полосой у верхнего края: искать можно с любого места списка. */
 .search { position: relative; }
 .search .input { padding-right: 44px; }

@@ -22,13 +22,15 @@
 /* «?» рядом с названием вкладки: область касания 44 px, сам кружок меньше */
 .title-row { display: flex; align-items: center; margin: 4px 16px 14px; }
 .title-row .big-title { margin: 0; }
+.title-row .title-end { margin: -10px 0 -10px auto; }
 .tour-q { flex: none; width: 44px; height: 44px; margin: -7px 0; padding: 0; border: 0; background: none; display: grid; place-items: center; }
 .tour-q span { width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center; background: var(--dim); color: var(--text); font-size: 14px; font-weight: 700; line-height: 1; }
 .tour-q:active span { background: var(--accent); color: var(--accent-ink); }
 /* В шапке название остаётся посередине, кружок стоит за ним. */
 .bar .title-row { position: relative; margin: 0; }
-.bar .tour-q { position: absolute; left: 100%; top: 50%; margin: -22px 0 0; }
-@media (max-width: 350px) { .bar .tour-q { position: static; margin: -7px 0; } .title-row .big-title { font-size: 22px; } }
+.bar .side .tour-q { margin: 0; }
+.bar .title-row .tour-q { position: absolute; left: 100%; top: 50%; margin: -22px 0 0; }
+@media (max-width: 350px) { .bar .title-row .tour-q { position: static; margin: -7px 0; } .title-row .big-title { font-size: 22px; } }
 
 /* Ссылка внизу карточки упражнения */
 .tour-link { align-self: center; font-size: 13px; color: var(--muted); }

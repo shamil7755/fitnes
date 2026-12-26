@@ -28,13 +28,13 @@ export function Calendar() {
     d.setMonth(d.getMonth() + n);
     setMonth(iso(d).slice(0, 7));
   };
-  const title = first.toLocaleDateString('ru-RU', { month: 'long', year: 'numeric' });
+  const title = `${first.toLocaleDateString('ru-RU', { month: 'long' })} ${first.getFullYear()}`;
   const t = today();
   const lastDay = cells.filter((d) => dates?.has(d)).at(-1);
   return (
     <div className="screen">
-      <Bar right={<button className="link" data-tour="res-today" onClick={() => setMonth('')}>Сегодня</button>} />
-      <div className="title-row"><h1 className="big-title">Результаты</h1><TourButton id="results" /></div>
+      <div className="top-pad" />
+      <div className="title-row"><h1 className="big-title">Результаты</h1><TourButton id="results" /><button className="link title-end" data-tour="res-today" onClick={() => setMonth('')}>Сегодня</button></div>
       <div className="body">
         <div className="card">
           <div className="row-between" data-tour="res-month" style={{ alignItems: 'center', marginBottom: 10 }}>
