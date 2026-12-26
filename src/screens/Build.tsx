@@ -297,7 +297,7 @@ function ResultStep() {
               <div className="card flush list pics">
                 {d.items.map((x) => (
                   <button className="item" key={x.e.id} onClick={() => nav.push({ s: 'exercise', id: x.e.id })}>
-                    <ExercisePicture ex={x.e} /><span className="grow">{x.e.name}<div className="sub">{planOf(x.e, a)}</div></span><span className="chev"><Icon name="chev" size={18} /></span>
+                    <ExercisePicture ex={x.e} /><span className="grow">{x.e.name}<div className="sub">{planOf(x.e, a)}</div>{lacks(x.e, a).length > 0 && <div className="sub">Нужно: {lacks(x.e, a).map((n) => n[0].toLowerCase() + n.slice(1)).join(', ')}</div>}</span><span className="chev"><Icon name="chev" size={18} /></span>
                   </button>
                 ))}
               </div>

@@ -19,6 +19,25 @@ for (const [name, c] of Object.entries(cases)) for (const m of base.muscles) {
 }
 for (const m of ['yoga', 'pilates', 'stretch']) { const l = B.offers(all, m, { ...base, where: 'home', goal: m, kit: ['mat'] }); must(l.length >= 40, `${m}: ${l.length}`); if (process.argv[2]) console.log(`\n${m} (${l.length}): ${l.slice(0, 12).map((e) => e.name).join('; ')}`); }
 
+// Снаряд нарисован в анимации — он должен быть и в требованиях: подписи каталога бывают неверны («Сгибание одной ноги» — «свой вес», а это тренажёр).
+const DRAWN = [[/^(bench|decline|incline|curlincline|curlseat|upright|stepbox|squatbox|toeboard|curlpreacher)$/, ['bench', 'scott', 'chair', 'sofa', 'armchair', 'step', 'hyper']], [/dumbbell/, ['dumbbells']], [/^gripplates$/, ['hyper', 'barbell']], [/^curlmachine$/, ['scott', 'other']], [/barbell|bodybar|ezbar|plate|landmine|sidebar|shortbar|smith/, ['barbell', 'smith', 'dumbbells', 'backpack', 'table']], [/bell$/, ['kettlebell', 'dumbbells', 'barbell']], [/band|strip/, ['band', 'mini', 'tube']], [/^(post)$/, ['door', 'table', 'chair', 'band', 'mini']],
+  [/pullup|widebar|neutralbar|lowbar/, ['bar']], [/dipbars|crossbars|captainschair/, ['dips']], [/^ball$/, ['ball']], [/straps|rings/, ['trx']], [/abwheel/, ['roller']], [/column|cable|pulley|pulldown|latpull|lowrow|crossover/, ['cable']], [/legbench|legcurl|legext|press$|sled|pendulum|hack|thigh|seated|calfm|donkey|gravitron|pecdeck|lever|machine/, ['legcurl', 'legext', 'legpress', 'hack', 'thigh', 'calf', 'glute', 'gravitron', 'peck', 'hammer', 'smith', 'tbar', 'hyper', 'other', 'gym']]];
+const FREE = new Set([362, 363, 1132, 1123, 1125, 1129, 100613, 100147, 1224, 545]); // шея: стул нарисован для удобства, можно стоя
+const drawn = new Map();
+for (const e of all) {
+  const m = B.MUSCLES.some((x) => e.groups.includes(x.id)) && !FREE.has(e.catalogId) && moveOf(e); if (!m || e.catalogId in TWINS) continue;
+  if (!drawn.has(m.id)) drawn.set(m.id, [...new Set((JSON.parse(fs.readFileSync(`src/body/moves/${m.id}.json`, 'utf8')).gear ?? []).map((g) => g.kind))]);
+  const kinds = drawn.get(m.id), n = B.needs(e).flat();
+  for (const k of kinds) { const row = DRAWN.find(([r]) => r.test(k)); if (row) must(row[1].some((x) => n.includes(x)) || n.includes('gym'), `${e.catalogId ?? ''} ${e.name}: нарисовано ${k}, а нужно [${n}]`); }
+}
+
+// Дома без всего и дома с мебелью: ни одного упражнения, где в первых фразах описания стоит тренажёр, а в требованиях его нет.
+const TEXT = new Map(JSON.parse(fs.readFileSync('src/data/exercises.json', 'utf8')).map((r) => [r[0], r[4]]));
+for (const kit of [[], ['chair', 'sofa', 'armchair', 'table', 'door', 'mat', 'mattress'], ['dumbbells', 'bench', 'band', 'mini', 'tube', 'mat']]) for (const m of B.MUSCLES) for (const e of B.offers(all, m.id, { ...base, where: 'home', kit })) {
+  const t = (TEXT.get(e.catalogId) ?? '').split(/(?<=[.!?])\s/).slice(0, 2).join(' ');
+  must(!/в тренаж[её]р|на тренаж[её]р|в смите|капитанский стул/i.test(t) || [351, 352, 353, 349, 1403].includes(e.catalogId), `дома предлагается ${e.catalogId} ${e.name}: ${t.slice(0, 120)}`);
+}
+
 // Каждый тренажёр: снят — его упражнений нет; что именно он убирает.
 for (const id of B.kitFor('gym')) { const full = { ...base, where: 'gym', kit: B.kitFor('gym') }, less = { ...full, kit: full.kit.filter((x) => x !== id) }, gone = all.filter((e) => !(e.catalogId in TWINS) && !B.lacks(e, full).length && B.lacks(e, less).length); if (process.argv[2]) console.log(`\nнет «${id}» (${gone.length}): ${gone.slice(0, 14).map((e) => e.name).join('; ')}`); must(gone.length || ['band', 'mini', 'tube'].includes(id), `${id}: ничего не убирает`); }
 
