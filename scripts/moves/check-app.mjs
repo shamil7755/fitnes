@@ -8,7 +8,7 @@ import { mkdirSync, readFileSync, readdirSync } from 'node:fs';
 const [, , OUT, theme = 'night', engine = 'chrome', group = 'Грудь', name = 'Жим штанги лёжа', times = 14] = process.argv;
 mkdirSync(OUT, { recursive: true });
 const safari = engine === 'webkit';
-await turn('draw');
+await turn('check');
 const b = safari ? await webkit.launch() : await chromium.launch({ channel: 'chrome', args: ['--use-angle=d3d11', '--enable-gpu', '--ignore-gpu-blocklist'] });
 const ctx = await b.newContext({ viewport: { width: 402, height: 874 }, deviceScaleFactor: 2, hasTouch: true, isMobile: true, serviceWorkers: 'block' });
 const p = await ctx.newPage(), errors = [];

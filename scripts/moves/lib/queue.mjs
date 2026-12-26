@@ -3,8 +3,8 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 
-/** Сколько мест: draw — браузеры, которые рисуют; count — расчёты движений и проверки столкновений. */
-const PLACES = { draw: 5, count: 7 };
+/** Сколько мест: draw — браузеры, которые рисуют; count — расчёты движений и проверки столкновений; check — проверка готового приложения. */
+const PLACES = { draw: 5, count: 7, check: 4 };
 const OLD = 20 * 60e3; // дольше ни одна из этих программ не работает: место забыто
 const alive = (pid) => { try { process.kill(pid, 0); return true; } catch (e) { return e.code === 'EPERM'; } };
 
