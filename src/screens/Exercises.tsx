@@ -13,6 +13,8 @@ import { toast } from '../toast';
 import { timer } from '../data/timer';
 import { POPULAR } from '../data/popular';
 import { KegelLog } from './Kegel';
+import { TourButton, TourLink } from '../tour/Tour';
+import { useCardStart, useLook } from '../tour/look';
 
 const REPS = range(1, 100, 1);
 const SQUEEZES = range(1, 400, 1);
@@ -57,13 +59,15 @@ function SetWheels({ reps, setReps, weight, setWeight, rpe, setRpe }: {
   const [help, setHelp] = useState(false);
   return (
     <div className="wheels set-wheels">
+      <div className="wheels set-wheels" data-tour="card-wheels">
       <Wheel label="Повторения" values={REPS} value={reps} onChange={setReps} suffix="повт" width={74} />
       <span className="x">×</span>
       <SplitWheel label="Вес" value={weight} onChange={setWeight} min={0} max={s.mass === 'kg' ? 400 : 880} frac={s.mass === 'kg' ? 0.25 : 0.5} intWidth={66} fracWidth={56}
         intSuffix={massLabel(s)} fracFormat={(f) => (s.mass === 'kg' ? String(Math.round(f * 1000)) : f ? ',5' : ',0')} fracSuffix={s.mass === 'kg' ? 'г' : undefined} />
+      </div>
       <span className="wheel-sep" aria-hidden="true" />
-      <div className="rpe-col">
-        <button className="rpe-q" aria-label="Что такое RPE" onClick={() => setHelp(true)}>RPE <b>?</b></button>
+      <div className="rpe-col" data-tour="card-rpe">
+        <button className="rpe-q" data-tour="card-rpe" aria-label="Что такое RPE" onClick={() => setHelp(true)}>RPE <b>?</b></button>
         <Wheel label="RPE" values={RPES} value={rpe} onChange={setRpe} format={rpeText} width={58} />
       </div>
       {help && <RpeHelp value={rpe} onClose={() => setHelp(false)} />}
@@ -84,14 +88,14 @@ export function Groups() {
     <div className="screen">
       <div className="top-pad" />
       <div className="row-between" style={{ paddingRight: 8 }}>
-        <h1 className="big-title">Упражнения</h1>
-        <button className="icon-btn" aria-label="Своё упражнение" onClick={() => nav.push({ s: 'exerciseEdit' })}>
+        <div className="title-row"><h1 className="big-title">Упражнения</h1><TourButton id="exercises" /></div>
+        <button className="icon-btn" data-tour="ex-add" aria-label="Своё упражнение" onClick={() => nav.push({ s: 'exerciseEdit' })}>
           <Icon name="plus" />
         </button>
       </div>
       <div className="body">
-        <div className="card flush list">
-          <button className="item" onClick={() => nav.push({ s: 'group', id: 'all' })}>
+        <div className="card flush list" data-tour="ex-list">
+          <button className="item" data-tour="ex-all" onClick={() => nav.push({ s: 'group', id: 'all' })}>
             <GroupPicture id="all" category />
             <span className="grow">Все упражнения</span>
             <span className="faint">{counts?.total || ''}</span>
@@ -326,6 +330,7 @@ export function ExerciseLog({ id }: { id: number }) {
   const [picked, setPicked] = useState<WorkSet | null>(null);
   const [showHow, setShowHow] = useState(false);
   const closePicked = useCallback(() => setPicked(null), []);
+  const start = useCardStart('card', !!ex && ex.catalogId !== KEGEL_CATALOG_ID, ex && moveOf(ex)?.id, () => setShowHow(true));
 
   if (!ex) return <div className="screen"><Bar /></div>;
   if (ex.catalogId === KEGEL_CATALOG_ID) return <KegelLog ex={ex} />;
@@ -363,17 +368,17 @@ export function ExerciseLog({ id }: { id: number }) {
         title={ex.name}
         right={
           <>
-            <button className={'icon-btn' + (s.exTimer ? ' on' : '')} aria-label="Таймер отдыха и секундомер" aria-expanded={s.exTimer}
+            <button className={'icon-btn' + (s.exTimer ? ' on' : '')} data-tour="card-clock" aria-label="Таймер отдыха и секундомер" aria-expanded={s.exTimer}
               onClick={() => (click('tap'), setSettings({ exTimer: !s.exTimer }))}>
               <Icon name="clock" size={23} />
             </button>
-            <button className="icon-btn" aria-label="Как выполнять" aria-haspopup="dialog" onClick={() => setShowHow(true)} style={{ fontWeight: 700, fontSize: 19 }}>?</button>
+            <button className="icon-btn" data-tour={moveOf(ex) ? 'card-move' : 'card-how'} aria-label="Как выполнять" aria-haspopup="dialog" onClick={() => setShowHow(true)} style={{ fontWeight: 700, fontSize: 19 }}>?</button>
           </>
         }
       />
       <div className="body">
         {s.exTimer && <Stopwatch compact />}
-        {showHow && <HowPopup ex={ex} record={best > 0 ? `${fmt(toMass(best, s))} ${massLabel(s)}` : undefined} onClose={() => setShowHow(false)} />}
+        {showHow && <HowPopup ex={ex} record={best > 0 ? `${fmt(toMass(best, s))} ${massLabel(s)}` : undefined} first={start.look} onClose={() => (setShowHow(false), start.closed())} />}
 
         <div className="card" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
           <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
@@ -382,8 +387,8 @@ export function ExerciseLog({ id }: { id: number }) {
           </div>
           <SetWheels reps={r} setReps={setReps} weight={w} setWeight={setWeight} rpe={rpe} setRpe={setRpe} />
           <div style={{ display: 'flex', gap: 8 }}>
-            <input className="input" placeholder="Комментарий" aria-label="Комментарий" value={comment} onChange={(e) => setComment(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && add()} />
-            <button key={burst} className={'btn' + (burst ? ' pulse' : '')} onClick={add} aria-label="Записать подход" style={{ width: 52, padding: 0, flex: 'none' }}>
+            <input className="input" data-tour="card-comment" placeholder="Комментарий" aria-label="Комментарий" value={comment} onChange={(e) => setComment(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && add()} />
+            <button key={burst} className={'btn' + (burst ? ' pulse' : '')} data-tour="card-add" onClick={add} aria-label="Записать подход" style={{ width: 52, padding: 0, flex: 'none' }}>
               <Icon name="plus" />
             </button>
           </div>
@@ -392,9 +397,9 @@ export function ExerciseLog({ id }: { id: number }) {
         {picked && <SetEditor set={picked} sets={byDate.get(picked.date)} onClose={closePicked} />}
 
         {byDate.size === 0 ? (
-          <div className="empty">Подходов пока нет. Введите повторения и вес и нажмите «+».</div>
+          <div className="empty" data-tour="card-empty">Подходов пока нет. Введите повторения и вес и нажмите «+».</div>
         ) : (
-          <div className="card flush">
+          <div className="card flush" data-tour="card-history">
             {[...byDate.entries()].map(([d, list]) => (
               <div key={d}>
                 <DayHead date={d} onEdit={() => setPicked(list.at(-1)!)} />
@@ -403,6 +408,7 @@ export function ExerciseLog({ id }: { id: number }) {
             ))}
           </div>
         )}
+        <TourLink id="card" />
       </div>
     </div>
   );
@@ -452,12 +458,14 @@ export function ExerciseEdit({ group }: { group?: string }) {
 /**
  * Окно с техникой. Если у упражнения есть показ в 3D, окно остаётся, пока его не закроют крестиком или нажатием рядом:
  * фигуру вращают пальцем. Без показа — само закрывается через 20 секунд, нажатие закрывает раньше.
+ * first — окно открылось само (первые упражнения нового человека): побудет и улетит в «?».
  */
-function HowPopup({ ex, record, onClose }: { ex: Exercise; record?: string; onClose: () => void }) {
+function HowPopup({ ex, record, first = false, onClose }: { ex: Exercise; record?: string; first?: boolean; onClose: () => void }) {
   const move = moveOf(ex);
+  const look = useLook(first, move?.id, onClose);
   // Ссылка, чтобы перерисовка экрана не перезапускала 20 секунд.
-  const close = useRef(onClose);
-  close.current = onClose;
+  const close = useRef(look.leave);
+  close.current = look.leave;
   useEffect(() => {
     const t = move ? 0 : window.setTimeout(() => close.current(), 20000);
     const esc = (e: KeyboardEvent) => e.key === 'Escape' && close.current();
@@ -466,13 +474,16 @@ function HowPopup({ ex, record, onClose }: { ex: Exercise; record?: string; onCl
   }, [move]);
   const muscles = ex.groups.map((g) => groupById(g)?.name).filter(Boolean).join(', ');
   return (
-    <div className="popup-back" onClick={onClose}>
-      <div className={'popup' + (move ? ' popup-move' : '')} role="dialog" aria-modal="true" aria-label={`Техника: ${ex.name}`} onClick={move && ((e) => e.stopPropagation())}>
+    <div className="popup-back" onClick={look.leave}>
+      <div className={'popup' + (move ? ' popup-move' : '')} role="dialog" aria-modal="true" aria-label={`Техника: ${ex.name}`} onClick={move && ((e) => e.stopPropagation())}
+        ref={look.box} onPointerDownCapture={look.touch} onWheelCapture={look.touch}>
         {!move && <div className="popup-timer" aria-hidden="true" />}
-        <PopupClose onClose={onClose} />
+        {look.counting && <div className="popup-timer" ref={look.line} style={{ animation: 'none' }} aria-hidden="true" />}
+        <PopupClose onClose={look.leave} />
         <div style={{ fontWeight: 700, fontSize: 17, lineHeight: 1.25, paddingRight: 30 }}>{ex.name}</div>
+        {first && <div className="look-note">{look.auto ? 'Окно само свернётся в кнопку «?» — анимация всегда будет там.' : 'Эта анимация всегда открывается кнопкой «?» вверху карточки.'}</div>}
         {move ? (
-          <MoveView info={move} />
+          <MoveView info={move} onPlay={look.play} onFail={look.fail} />
         ) : (
           <div className="how-figure">
             <MusclePair muscles={musclesOf(ex.groups)} size={150} />

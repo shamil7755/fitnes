@@ -9,6 +9,7 @@ const page = await browser.newPage({ viewport: { width: 390, height: 844 }, devi
 const errors = [];
 page.on('pageerror', (e) => errors.push(e.message));
 const t0 = Date.now();
+await page.addInitScript(() => localStorage.setItem('fitnes.tour', '{"auto":false}')); // обучение нового человека само не откроется
 await page.goto(URL);
 await page.locator('nav.tabbar >> text=Упражнения').click();
 await page.waitForFunction(() => /\d{4}/.test(document.querySelector('.item .faint')?.textContent ?? ''), null, { timeout: 15000 });

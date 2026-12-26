@@ -6,6 +6,7 @@ const browser = await chromium.launch({ channel: 'chrome', args: ['--use-angle=d
 const page = await browser.newPage({ viewport: { width: 430, height: 932 }, deviceScaleFactor: 2 });
 page.on('pageerror', (e) => console.log('PERR', e.message));
 page.on('console', (m) => m.type() === 'error' && console.log('ERR', m.text()));
+await page.addInitScript(() => localStorage.setItem('fitnes.tour', '{"auto":false}')); // обучение нового человека само не откроется
 await page.goto('http://localhost:5181/');
 await page.waitForTimeout(1200);
 if (theme) await page.evaluate((t) => document.documentElement.setAttribute('data-theme', t), theme);

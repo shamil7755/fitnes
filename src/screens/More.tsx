@@ -14,6 +14,7 @@ import { LineChart } from '../components/LineChart';
 import { DateInput } from '../components/DateInput';
 import { fmt, fromLength, fromMass, lengthLabel, massLabel, setSettings, SOUND_EVENTS, SOUNDS, THEMES, type SoundId, toLength, toMass, useSettings, type Settings } from '../data/settings';
 import { fullDate, today } from '../data/dates';
+import { known, resetTours } from '../tour/state';
 
 const MENU: { icon: string; title: string; sub: string; to: Route }[] = [
   { icon: 'camera', title: 'Мои фото', sub: 'Фото формы по датам, до и после', to: { s: 'photos' } },
@@ -21,7 +22,7 @@ const MENU: { icon: string; title: string; sub: string; to: Route }[] = [
   { icon: 'trend', title: 'Графики результатов', sub: 'Рабочий вес и тоннаж по упражнениям', to: { s: 'progress' } },
   { icon: 'clock', title: 'Таймер и секундомер', sub: 'Отдых между подходами', to: { s: 'timer' } },
   { icon: 'bell', title: 'Звуки и уведомления', sub: 'Свой звук на каждое событие, предупреждение', to: { s: 'notify' } },
-  { icon: 'gear', title: 'Настройки', sub: 'Оформление, единицы, звук', to: { s: 'settings' } },
+  { icon: 'gear', title: 'Настройки', sub: 'Оформление, единицы, звук, обучение', to: { s: 'settings' } },
   { icon: 'save', title: 'Резервная копия', sub: 'Сохранить и восстановить данные', to: { s: 'backup' } },
 ];
 
@@ -461,6 +462,11 @@ export function SettingsScreen() {
           <Toggle label="Звуковые сигналы" on={s.sound} set={(v) => setSettings({ sound: v })} />
           <Toggle label="Вибрация" on={s.vibrate} set={(v) => setSettings({ vibrate: v })} />
         </div>
+        <div className="section-label">Обучение</div>
+        <div className="card" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+          <button className="btn ghost" onClick={resetTours}>Показать обучение заново</button>
+          <div className="muted" style={{ fontSize: 13 }}>Знакомство, подсказки в карточке и первые анимации появятся снова. Ваши записи не изменятся.</div>
+        </div>
         <VersionInfo />
         <div className="faint" style={{ fontSize: 12, textAlign: 'center', lineHeight: 1.6 }}>
           Данные хранятся только на этом устройстве.
@@ -487,6 +493,7 @@ export function BackupScreen() {
   const load = async (f: File) => {
     try {
       await importAll(JSON.parse(await f.text()));
+      known();
       setMsg('Данные восстановлены из файла.');
     } catch (e) {
       setMsg(`Не получилось восстановить: ${(e as Error).message}`);

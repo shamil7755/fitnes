@@ -32,24 +32,30 @@ function follow(info: MoveInfo, move: Move, bars: (HTMLElement | null)[]) {
   };
 }
 
-/** Показ упражнения: движение по кругу, пауза, замедление, ракурсы. Пока фигура грузится, видна картинка из списка. */
-export function MoveView({ info }: { info: MoveInfo }) {
+/**
+ * Показ упражнения: движение по кругу, пауза, замедление, ракурсы. Пока фигура грузится, видна картинка из списка.
+ * onPlay — фигура впервые пошла, onFail — показ не загрузился.
+ */
+export function MoveView({ info, onPlay, onFail }: { info: MoveInfo; onPlay?: () => void; onFail?: () => void }) {
   const { theme } = useSettings();
   const box = useRef<HTMLDivElement>(null), stage = useRef<Stage | null>(null), bars = useRef<(HTMLDivElement | null)[]>([]);
   const [state, setState] = useState<'load' | 'ok' | 'fail'>('load');
   const [playing, setPlaying] = useState(true);
   const [slow, setSlow] = useState(false);
   const [view, setView] = useState(0);
+  const on = useRef({ onPlay, onFail });
+  on.current = { onPlay, onFail };
 
   useEffect(() => {
-    let dead = false;
+    let dead = false, moving = false;
     // Трёхмерная часть большая, поэтому загружается только при открытии окна.
     Promise.all([loadMove(info), import('./stage')]).then(([move, { createStage }]) => {
       if (dead) return;
-      const s = createStage(box.current!, move, { view: info.views[0].view, onTime: follow(info, move, bars.current) });
+      const mark = follow(info, move, bars.current), onTime = (t: number) => { mark(t); if (!moving) { moving = true; on.current.onPlay?.(); } };
+      const s = createStage(box.current!, move, { view: info.views[0].view, onTime });
       stage.current = s;
       return s.ready.then(() => { if (!dead) { setState('ok'); s.play(); } });
-    }).catch((e) => { console.error('Показ упражнения не загрузился', e); if (!dead) setState('fail'); });
+    }).catch((e) => { console.error('Показ упражнения не загрузился', e); if (!dead) { setState('fail'); on.current.onFail?.(); } });
     return () => { dead = true; stage.current?.dispose(); stage.current = null; };
   }, [info]);
 

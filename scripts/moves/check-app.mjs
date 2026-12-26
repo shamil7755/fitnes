@@ -22,7 +22,8 @@ if (safari) {
   const some = [...all.filter((r) => ids.includes(r[0])), ...all.filter((r) => r[2][0] === own && !ids.includes(r[0])).slice(0, 2)];
   await p.route('**/assets/exercises-*.js', (r) => r.fulfill({ contentType: 'text/javascript', body: `var e=${JSON.stringify(some)};export{e as default};` }));
 }
-await p.addInitScript((t) => localStorage.setItem('fitnes.settings', JSON.stringify({ theme: t })), theme);
+// fitnes.tour: обучение нового человека уже показано — само не откроется и не закроет экран
+await p.addInitScript((t) => { localStorage.setItem('fitnes.settings', JSON.stringify({ theme: t })); localStorage.setItem('fitnes.tour', '{"auto":false}'); }, theme);
 await p.goto(process.env.FITNES_URL ?? 'http://localhost:5181/');
 await p.waitForTimeout(900);
 const shot = (n) => p.screenshot({ path: `${OUT}/${theme}-${n}.png` });

@@ -72,8 +72,8 @@ export function Icon({ name, size = 24 }: { name: string; size?: number }) {
   );
 }
 
-/** Шапка экрана: стрелка «назад» слева (или свайп слева направо), заголовок по центру, действия справа. */
-export function Bar({ title, right, className }: { title?: string; right?: ReactNode; className?: string }) {
+/** Шапка экрана: стрелка «назад» слева (или свайп слева направо), заголовок по центру, действия справа; after — кнопка сразу за заголовком. */
+export function Bar({ title, right, className, after }: { title?: string; right?: ReactNode; className?: string; after?: ReactNode }) {
   const nav = useNav();
   return (
     <header className={'bar' + (className ? ` ${className}` : '')}>
@@ -84,7 +84,7 @@ export function Bar({ title, right, className }: { title?: string; right?: React
           </button>
         )}
       </div>
-      {title ? <h1 className="title">{title}</h1> : <div />}
+      {!title ? <div /> : after ? <div className="title-row"><h1 className="title">{title}</h1>{after}</div> : <h1 className="title">{title}</h1>}
       <div className="side right">{right}</div>
     </header>
   );

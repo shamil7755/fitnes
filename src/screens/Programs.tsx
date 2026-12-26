@@ -4,6 +4,7 @@ import { db, type Day, type DayItem, type Program } from '../data/db';
 import { iconGroup } from '../data/catalog';
 import { GroupPicture } from '../body/MusclePicture';
 import { Bar, Icon, useNav } from '../nav';
+import { TourButton } from '../tour/Tour';
 
 function AddRow({ placeholder, onAdd }: { placeholder: string; onAdd: (v: string) => void }) {
   const [v, setV] = useState('');
@@ -12,7 +13,7 @@ function AddRow({ placeholder, onAdd }: { placeholder: string; onAdd: (v: string
     setV('');
   };
   return (
-    <div style={{ display: 'flex', gap: 8 }}>
+    <div data-tour="pr-new" style={{ display: 'flex', gap: 8 }}>
       <input className="input" placeholder={placeholder} value={v} onChange={(e) => setV(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && go()} />
       <button className="btn" onClick={go} disabled={!v.trim()} aria-label="Добавить" style={{ width: 52, padding: 0, flex: 'none' }}>
         <Icon name="plus" />
@@ -22,7 +23,7 @@ function AddRow({ placeholder, onAdd }: { placeholder: string; onAdd: (v: string
 }
 
 function EditToggle({ on, set }: { on: boolean; set: (v: boolean) => void }) {
-  return <button className="link" onClick={() => set(!on)}>{on ? 'Готово' : 'Изменить'}</button>;
+  return <button className="link" data-tour="pr-edit" onClick={() => set(!on)}>{on ? 'Готово' : 'Изменить'}</button>;
 }
 
 function DelBtn({ label, onClick }: { label: string; onClick: () => void }) {
@@ -45,10 +46,10 @@ export function Programs() {
   };
   return (
     <div className="screen">
-      <Bar title="Тренировки" right={<EditToggle on={edit} set={setEdit} />} />
+      <Bar title="Тренировки" after={<TourButton id="programs" />} right={<EditToggle on={edit} set={setEdit} />} />
       <div className="body">
         {list && list.length > 0 && (
-          <div className="card flush list">
+          <div className="card flush list" data-tour="pr-list">
             {list.map((p) => (
               <div className="item" key={p.id} style={{ padding: 0 }}>
                 <button className="item" style={{ borderTop: 0 }} onClick={() => nav.push({ s: 'program', id: p.id })}>
@@ -60,7 +61,7 @@ export function Programs() {
             ))}
           </div>
         )}
-        {list?.length === 0 && <div className="empty">Программ пока нет. Добавьте первую — например, «Верх / низ».</div>}
+        {list?.length === 0 && <div className="empty" data-tour="pr-empty">Программ пока нет. Добавьте первую — например, «Верх / низ».</div>}
         <AddRow placeholder="Новая программа" onAdd={(name) => db.programs.add({ name, order: Date.now() } as Program)} />
       </div>
     </div>

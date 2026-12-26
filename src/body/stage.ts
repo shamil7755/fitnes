@@ -64,6 +64,8 @@ const loadFigure = () => (figure ??= new Promise<THREE.Group>((ok, fail) => {
   loader.setMeshoptDecoder(MeshoptDecoder);
   loader.load(MODEL, (g) => ok(g.scene), undefined, fail);
 }).catch((e) => { figure = null; throw e; }));
+/** Загрузить фигуру заранее, чтобы первый показ открылся сразу. */
+export const warmUp = () => loadFigure().then(() => {});
 
 export function createStage(el: HTMLElement, move: Move, { view, still = false, pixelRatio, margin = 0.04, onTime }: {
   view: View; still?: boolean; pixelRatio?: number; margin?: number;

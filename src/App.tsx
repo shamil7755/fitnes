@@ -1,5 +1,6 @@
 import { Photos } from './screens/Photos';
 import { Toasts } from './toast';
+import { Tour } from './tour/Tour';
 import { remaining, timer, useTimer } from './data/timer';
 import { show } from './components/Stopwatch';
 import { click } from './sound';
@@ -88,7 +89,7 @@ export function App() {
         <MiniTimer hidden={top.s === 'timer' || (top.s === 'exercise' && s.exTimer)} />
         <nav className="tabbar" aria-label="Разделы">
           {TABS.map((t) => (
-            <button key={t.id} aria-current={tab === t.id ? 'page' : undefined} onClick={() => (click('tick'), pickTab(t.id))}>
+            <button key={t.id} data-tour={`tab-${t.id}`} aria-current={tab === t.id ? 'page' : undefined} onClick={() => (click('tick'), pickTab(t.id))}>
               <Icon name={t.icon} />
               {t.label}
             </button>
@@ -97,6 +98,7 @@ export function App() {
       </div>
       <div className="top-edge" aria-hidden="true" />
       <Toasts />
+      <Tour go={(t) => (setStacks((s) => ({ ...s, [t]: [ROOTS[t]] })), setTab(t))} />
     </NavContext.Provider>
   );
 }
@@ -115,7 +117,7 @@ function MiniTimer({ hidden }: { hidden: boolean }) {
 }
 
 /** Элементы, на которых горизонтальное движение пальца — не «назад». */
-const NO_SWIPE = '.wheel, input, textarea, select, .tabbar, .mini-timer, .popup-back, [data-noswipe]';
+const NO_SWIPE = '.wheel, input, textarea, select, .tabbar, .mini-timer, .popup-back, .tour, [data-noswipe]';
 
 /** Свайп слева направо — назад, как в приложениях iPhone: экран едет за пальцем. */
 function useSwipeBack(ref: RefObject<HTMLDivElement | null>, canBack: boolean, back: () => void) {

@@ -150,12 +150,26 @@ export async function ensureExtra() {
   await db.exercises.bulkAdd(EXTRA.map(([name, groups, equipment, howTo], i) => ({ name, groups, equipment, howTo, custom: false, catalogId: 90000 + i }) as Exercise));
 }
 
+const FIRST_PROGRAM = 'Всё тело: начало';
+
+/** Есть ли у человека свои записи: подходы, замеры, фото, свои упражнения, новые или изменённые программы. */
+export async function hasOwnData() {
+  const [sets, measures, photos, programs, days, items] = await Promise.all([
+    db.sets.count(), db.measures.count(), db.photos.count(), db.programs.toArray(), db.days.toArray(), db.dayItems.toArray(),
+  ]);
+  // Готовая программа — два дня и пять упражнений; порядок у них 0, 1, 2, а у добавленного человеком — время добавления.
+  const untouched = programs.length === 1 && programs[0].name === FIRST_PROGRAM && days.length === 2 && items.length === 5 && [...programs, ...days, ...items].every((x) => x.order < 10);
+  if (sets || measures || photos || !untouched) return true;
+  // Каталог ещё не загружен — это самый первый запуск, своих упражнений быть не может.
+  return !!localStorage.getItem(CATALOG_KEY) && (await db.exercises.filter((e) => e.custom).count()) > 0;
+}
+
 db.on('populate', async (tx) => {
   const ids = (await tx.table('exercises').bulkAdd(
     SEED_EXERCISES.map(({ slug: _s, ...e }) => ({ ...e, custom: false })),
     { allKeys: true },
   )) as number[];
-  const programId = (await tx.table('programs').add({ name: 'Всё тело: начало', order: 0 })) as number;
+  const programId = (await tx.table('programs').add({ name: FIRST_PROGRAM, order: 0 })) as number;
   const dayA = (await tx.table('days').add({ programId, name: 'День А', note: 'Разминка 5–10 минут перед первым упражнением.', order: 0 })) as number;
   const dayB = (await tx.table('days').add({ programId, name: 'День Б', note: 'Отдых между подходами 1,5–2 минуты.', order: 1 })) as number;
   const plan = '3 подхода по 8–12 повторений';

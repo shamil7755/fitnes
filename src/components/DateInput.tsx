@@ -7,7 +7,7 @@ import { Icon } from '../nav';
  */
 export function DateInput({ value, onChange }: { value: string; onChange: (v: string) => void }) {
   return (
-    <span className="input date-input">
+    <span className="input date-input" data-tour="card-date">
       {fullDate(value)}
       <Icon name="calendar" size={17} />
       <input type="date" aria-label="Дата" value={value} max={today()} onChange={(e) => onChange(e.target.value)}

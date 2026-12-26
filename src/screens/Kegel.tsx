@@ -8,6 +8,8 @@ import { kegelCue, kegelSound } from '../sound';
 import { holdAwake } from '../awake';
 import { toast } from '../toast';
 import { DayHead, PopupClose, SetEditor, SetList } from './Exercises';
+import { TourLink } from '../tour/Tour';
+import { useCardStart } from '../tour/look';
 
 /**
  * Часть программы. hold — секунды сжатия (у лесенки — самое долгое сжатие, у лифта — секунды на ступень),
@@ -319,6 +321,7 @@ export function KegelLog({ ex }: { ex: Exercise }) {
   const closeEdit = useCallback(() => setEdit(null), []);
   const sets = useLiveQuery(() => db.sets.where('exerciseId').equals(ex.id).toArray(), [ex.id]);
   useEffect(() => localStorage.setItem(KEY, JSON.stringify(store)), [store]);
+  useCardStart('kegel', true);
 
   const chosen = store.selected.map((id) => store.programs.find((p) => p.id === id)).filter((p): p is Program => !!p);
   const ph = phasesOf(chosen);
@@ -349,12 +352,12 @@ export function KegelLog({ ex }: { ex: Exercise }) {
   if (run) return <KegelRun phases={run.phases} names={run.list.map((p) => p.name)} onEnd={finish} />;
   return (
     <div className="screen">
-      <Bar title={ex.name} right={<button className="icon-btn" aria-label="Как делать" onClick={() => setHelp(true)} style={{ fontWeight: 700, fontSize: 19 }}>?</button>} />
+      <Bar title={ex.name} right={<button className="icon-btn" data-tour="card-how" aria-label="Как делать" onClick={() => setHelp(true)} style={{ fontWeight: 700, fontSize: 19 }}>?</button>} />
       <div className="body">
         <div className="section-label">Программы</div>
         <div className="faint" style={{ fontSize: 13, margin: '0 4px -4px' }}>Можно отметить несколько — пройдут подряд, по порядку номеров.</div>
-        <div className="card flush list">
-          {store.programs.map((p) => {
+        <div className="card flush list" data-tour="kg-list">
+          {store.programs.map((p, i) => {
             const pos = store.selected.indexOf(p.id);
             return (
               <div key={p.id} className={'item kegel-prog' + (pos >= 0 ? ' on' : '')}>
@@ -365,12 +368,12 @@ export function KegelLog({ ex }: { ex: Exercise }) {
                     <div className="sub">{describe(p)}</div>
                   </span>
                 </button>
-                <button className="icon-btn kegel-q" aria-label={`О программе «${p.name}»`} onClick={() => setAbout(p)}>?</button>
-                <button className="icon-btn" aria-label={`Изменить программу «${p.name}»`} onClick={() => setEdit({ p, isNew: false })}><Icon name="pencil" size={19} /></button>
+                <button className="icon-btn kegel-q" data-tour={i ? undefined : 'kg-tools'} aria-label={`О программе «${p.name}»`} onClick={() => setAbout(p)}>?</button>
+                <button className="icon-btn" data-tour={i ? undefined : 'kg-tools'} aria-label={`Изменить программу «${p.name}»`} onClick={() => setEdit({ p, isNew: false })}><Icon name="pencil" size={19} /></button>
               </div>
             );
           })}
-          <button className="item kegel-add" onClick={() => setEdit({ p: newProgram(), isNew: true })}>
+          <button className="item kegel-add" data-tour="kg-new" onClick={() => setEdit({ p: newProgram(), isNew: true })}>
             <Icon name="plus" size={20} />
             <span className="grow">Новая программа</span>
           </button>
@@ -384,10 +387,10 @@ export function KegelLog({ ex }: { ex: Exercise }) {
           )}
           {chosen.length ? summary(ph) : 'Отметьте хотя бы одну программу'}
         </div>
-        <button className="btn" disabled={!chosen.length} onClick={() => (kegelSound(true), kegelCue('relax'), setRun({ phases: ph, list: chosen }))}>Начать подход</button>
+        <button className="btn" data-tour="kg-start" disabled={!chosen.length} onClick={() => (kegelSound(true), kegelCue('relax'), setRun({ phases: ph, list: chosen }))}>Начать подход</button>
 
         {byDate.size > 0 && (
-          <div className="card flush">
+          <div className="card flush" data-tour="card-history">
             {[...byDate.entries()].map(([d, list]) => (
               <div key={d}>
                 <DayHead date={d} onEdit={() => setPicked(list.at(-1)!)} />
@@ -396,6 +399,7 @@ export function KegelLog({ ex }: { ex: Exercise }) {
             ))}
           </div>
         )}
+        <TourLink id="kegel" />
         {picked && <SetEditor set={picked} sets={byDate.get(picked.date)} onClose={closePicked} kegel />}
         {help && <Help onClose={closeHelp} />}
         {about && <About p={about} onClose={closeAbout} />}

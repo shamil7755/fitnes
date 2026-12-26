@@ -10,6 +10,7 @@ import { fmt, massLabel, toMass, useSettings } from '../data/settings';
 import { SetEditor, SetList } from './Exercises';
 import { PART_NAMES } from '../body/BodyMap';
 import { musclesOf } from '../data/catalog';
+import { TourButton } from '../tour/Tour';
 
 const WD = ['пн', 'вт', 'ср', 'чт', 'пт', 'сб', 'вс'];
 
@@ -27,18 +28,19 @@ export function Calendar() {
   };
   const title = first.toLocaleDateString('ru-RU', { month: 'long', year: 'numeric' });
   const t = today();
+  const lastDay = cells.filter((d) => dates?.has(d)).at(-1);
   return (
     <div className="screen">
-      <Bar right={<button className="link" onClick={() => setMonth(t.slice(0, 7))}>Сегодня</button>} />
-      <h1 className="big-title">Результаты</h1>
+      <Bar right={<button className="link" data-tour="res-today" onClick={() => setMonth(t.slice(0, 7))}>Сегодня</button>} />
+      <div className="title-row"><h1 className="big-title">Результаты</h1><TourButton id="results" /></div>
       <div className="body">
         <div className="card">
-          <div className="row-between" style={{ alignItems: 'center', marginBottom: 10 }}>
+          <div className="row-between" data-tour="res-month" style={{ alignItems: 'center', marginBottom: 10 }}>
             <button className="icon-btn" aria-label="Предыдущий месяц" onClick={() => shift(-1)}><Icon name="back" /></button>
             <span style={{ fontWeight: 700, textTransform: 'capitalize' }}>{title}</span>
             <button className="icon-btn" aria-label="Следующий месяц" onClick={() => shift(1)}><Icon name="chev" /></button>
           </div>
-          <div className="cal">
+          <div className="cal" data-tour="res-cal">
             {WD.map((d, i) => (
               <div className="wd" key={d} style={i === 6 ? { color: 'var(--danger)' } : undefined}>{d}</div>
             ))}
@@ -47,6 +49,7 @@ export function Calendar() {
               return (
                 <button
                   key={d}
+                  data-tour={d === lastDay ? 'res-day' : undefined}
                   className={`${d.slice(0, 7) !== month ? 'out' : ''} ${d === t ? 'today' : ''}`}
                   onClick={() => has && nav.push({ s: 'resultDay', date: d })}
                   aria-label={`${fullDate(d)}${has ? ', есть тренировка' : ''}`}

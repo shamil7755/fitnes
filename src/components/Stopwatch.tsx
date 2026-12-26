@@ -86,7 +86,7 @@ export function Stopwatch({ compact = false, style: forced }: { compact?: boolea
   })();
 
   return (
-    <div className="card tm" style={{ borderColor: t.running ? 'var(--accent)' : undefined }}>
+    <div className="card tm" data-tour="card-timer" style={{ borderColor: t.running ? 'var(--accent)' : undefined }}>
       <div className="seg" style={{ alignSelf: 'stretch' }}>
         <button aria-pressed={isTimer} onClick={() => (click('tap'), timer.mode('timer'))}>Отдых</button>
         <button aria-pressed={!isTimer} onClick={() => (click('tap'), timer.mode('watch'))}>Секундомер</button>

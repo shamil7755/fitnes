@@ -16,6 +16,7 @@ const wheel = async (label, i) => {
 };
 const tap = (sel) => page.locator(sel).first().click({ timeout: 10000 });
 
+await page.addInitScript(() => localStorage.setItem('fitnes.tour', '{"auto":false}')); // обучение нового человека само не откроется
 await page.goto(URL);
 await page.waitForTimeout(800);
 await shot('01-home-empty');

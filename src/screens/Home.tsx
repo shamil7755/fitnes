@@ -11,6 +11,7 @@ import { fullDate, today } from '../data/dates';
 import { useNav } from '../nav';
 import { groupById, musclesOf } from '../data/catalog';
 import { lazy, Suspense, useState } from 'react';
+import { TourButton } from '../tour/Tour';
 
 const SPANS = [['last', 'Последняя'], ['7', 'Неделя'], ['30', 'Месяц'], ['all', 'Всё время']] as const;
 type Span = (typeof SPANS)[number][0];
@@ -21,7 +22,7 @@ const Body3D = lazy(() => import('../body/Body3D'));
 /** Фигура на главной — объёмная, из 3D-модели. */
 function Figure({ levels, info, onPick }: { levels?: Record<string, number>; info?: (part: string) => string | undefined; onPick?: (part: string | null) => void }) {
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 8, alignSelf: 'stretch' }}>
+    <div data-tour={levels ? 'home-figure' : 'home-empty'} style={{ display: 'flex', flexDirection: 'column', gap: 8, alignSelf: 'stretch' }}>
       {/* Пока грузится модель — прежняя нарисованная фигура. */}
       <Suspense fallback={<BodyMap muscles={[]} levels={levels} size={300} interactive info={info} />}>
         <Body3D levels={levels} info={info} onPick={onPick} size={400} />
@@ -72,16 +73,16 @@ export function Home() {
   return (
     <div className="screen">
       <div className="top-pad" />
-      <h1 className="big-title">Главная</h1>
+      <div className="title-row"><h1 className="big-title">Главная</h1><TourButton id="home" /></div>
       <div className="body">
         {s.remindDays.includes((new Date().getDay() + 6) % 7) && !sets.some((x) => x.date === today()) && (
-          <button className="card" style={{ textAlign: 'left', borderColor: 'var(--accent)' }} onClick={() => nav.push({ s: 'programs' })}>
+          <button className="card" data-tour="home-remind" style={{ textAlign: 'left', borderColor: 'var(--accent)' }} onClick={() => nav.push({ s: 'programs' })}>
             <div style={{ fontWeight: 700 }}>Сегодня день тренировки</div>
             <div className="muted" style={{ fontSize: 13 }}>Откройте программу и запишите первый подход.</div>
           </button>
         )}
         {todaySets.length > 0 && finished !== today() && (
-          <section className="card live" aria-label="Тренировка идёт">
+          <section className="card live" data-tour="home-live" aria-label="Тренировка идёт">
             <div className="row-between">
               <b>Тренировка идёт</b>
               <span className="faint" style={{ fontSize: 13 }}>{minutes} мин</span>
@@ -94,7 +95,7 @@ export function Home() {
         )}
         {last ? (
           <section className="card avatar" aria-label="Какие мышцы работали">
-            <div className="seg">
+            <div className="seg" data-tour="home-spans">
               {SPANS.map(([id, name]) => (
                 <button key={id} aria-pressed={span === id} onClick={() => (click('tick'), setSpan(id))}>
                   {name}
@@ -132,19 +133,19 @@ export function Home() {
                 )}
               </div>
             ) : (
-              <div className="row-between" style={{ fontSize: 13 }}>
+              <div className="row-between" data-tour="home-sum" style={{ fontSize: 13 }}>
                 <span className="muted">{span === 'last' ? fullDate(last) : `Тренировок: ${workoutDates(spanSets).length}`}, упражнений: {exerciseCount(spanSets)}</span>
                 <span className="num" style={{ color: 'var(--accent)' }}>{w(tonnage(spanSets))} {unit}</span>
               </div>
             )}
-            <div className="chips">
+            <div className="chips" data-tour="home-share">
               {groupShare(spanSets, byId).slice(0, 5).map(({ group, share }) => (
                 <span className="chip" key={group}>{groupById(group)?.name ?? group} · {Math.round(share * 100)}%</span>
               ))}
             </div>
             <div className="faint" style={{ fontSize: 12 }}>Чем ярче мышца, тем больше на неё пришлось нагрузки.</div>
             {span === 'last' && (
-              <button className="link" onClick={() => nav.push({ s: 'resultDay', date: last })}>Открыть тренировку</button>
+              <button className="link" data-tour="home-open" onClick={() => nav.push({ s: 'resultDay', date: last })}>Открыть тренировку</button>
             )}
           </section>
         ) : (
@@ -155,13 +156,13 @@ export function Home() {
         )}
 
         {s.homeTip && (
-          <section className="card tip-card" aria-label="Совет дня">
+          <section className="card tip-card" data-tour="home-tip" aria-label="Совет дня">
             <div className="faint" style={{ fontSize: 12 }}>Совет дня</div>
             <b>{tip.title}</b>
             <div className="muted" style={{ fontSize: 14 }}>{tip.text}</div>
           </section>
         )}
-        <section className="card" aria-label="Тоннаж по неделям">
+        <section className="card" data-tour="home-weeks" aria-label="Тоннаж по неделям">
           <div className="row-between">
             <span className="muted" style={{ fontSize: 14 }}>Тоннаж по неделям, {unit}</span>
             <span className="num" style={{ fontSize: 18 }}>{w(tonnage(sets))}</span>
@@ -178,8 +179,8 @@ export function Home() {
           </div>
         </section>
 
-        <div className="section-label">Проведено тренировок</div>
-        <div className="grid3">
+        <div className="section-label" data-tour="home-days">Проведено тренировок</div>
+        <div className="grid3" data-tour="home-days">
           {periods.map(({ d, sets: p }) => (
             <div className="stat" key={d}>
               <div className="num">{workoutDates(p).length}</div>
@@ -188,8 +189,8 @@ export function Home() {
           ))}
         </div>
 
-        <div className="section-label">Выполнено упражнений</div>
-        <div className="card flush list">
+        <div className="section-label" data-tour="home-done">Выполнено упражнений</div>
+        <div className="card flush list" data-tour="home-done">
           {[...periods, { d: 0, sets }].map(({ d, sets: p }) => (
             <div className="item" key={d}>
               <span className="grow">{d ? `За ${d} дней` : 'Всего'}</span>
@@ -198,8 +199,8 @@ export function Home() {
           ))}
         </div>
 
-        <div className="section-label">Суммарный тоннаж, {unit}</div>
-        <div className="card flush list">
+        <div className="section-label" data-tour="home-total">Суммарный тоннаж, {unit}</div>
+        <div className="card flush list" data-tour="home-total">
           {[...periods, { d: 0, sets }].map(({ d, sets: p }) => (
             <div className="item" key={d}>
               <span className="grow">{d ? `За ${d} дней` : 'Всего'}</span>
