@@ -7,7 +7,7 @@ import { db } from '../data/db';
 import { BodyMap, PART_NAMES } from '../body/BodyMap';
 import { exerciseCount, groupShare, muscleLevels, sinceDays, tonnage, weeklyTonnage, workoutDates } from '../data/stats';
 import { fmt, massLabel, toMass, useSettings } from '../data/settings';
-import { shortDate, today } from '../data/dates';
+import { fullDate, today } from '../data/dates';
 import { useNav } from '../nav';
 import { groupById, musclesOf } from '../data/catalog';
 import { lazy, Suspense, useState } from 'react';
@@ -127,13 +127,13 @@ export function Home() {
                 <div className="faint" style={{ fontSize: 12 }}>Тоннаж всех упражнений, где работала эта мышца{span === 'last' ? '' : ', за период'}.</div>
                 {muscleLast && (
                   <button className="btn ghost" onClick={() => nav.push({ s: 'resultDay', date: span === 'last' ? last : muscleLast, muscle })}>
-                    Открыть результаты{span === 'last' ? '' : ` за ${shortDate(muscleLast)}`}
+                    Открыть результаты{span === 'last' ? '' : ` за ${fullDate(muscleLast)}`}
                   </button>
                 )}
               </div>
             ) : (
               <div className="row-between" style={{ fontSize: 13 }}>
-                <span className="muted">{span === 'last' ? shortDate(last) : `Тренировок: ${workoutDates(spanSets).length}`}, упражнений: {exerciseCount(spanSets)}</span>
+                <span className="muted">{span === 'last' ? fullDate(last) : `Тренировок: ${workoutDates(spanSets).length}`}, упражнений: {exerciseCount(spanSets)}</span>
                 <span className="num" style={{ color: 'var(--accent)' }}>{w(tonnage(spanSets))} {unit}</span>
               </div>
             )}

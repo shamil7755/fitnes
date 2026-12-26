@@ -11,8 +11,9 @@ import { click, playSound, signal, soundError, startTrack, stopTrack, trackPlays
 import { awakeInfo } from '../awake';
 import { timer, useTimer } from '../data/timer';
 import { LineChart } from '../components/LineChart';
+import { DateInput } from '../components/DateInput';
 import { fmt, fromLength, fromMass, lengthLabel, massLabel, setSettings, SOUND_EVENTS, SOUNDS, THEMES, type SoundId, toLength, toMass, useSettings, type Settings } from '../data/settings';
-import { longDate, today } from '../data/dates';
+import { fullDate, today } from '../data/dates';
 
 const MENU: { icon: string; title: string; sub: string; to: Route }[] = [
   { icon: 'camera', title: 'Мои фото', sub: 'Фото формы по датам, до и после', to: { s: 'photos' } },
@@ -78,7 +79,7 @@ export function Measures() {
               <button className="item" key={m.id} onClick={() => nav.push({ s: 'measure', kind: m.id })}>
                 <span className="grow">
                   {m.name}
-                  {last && <div className="sub">{longDate(last.date)}{delta ? `, с начала ${delta > 0 ? '+' : ''}${fmt(delta)} ${u.label}` : ''}</div>}
+                  {last && <div className="sub">{fullDate(last.date)}{delta ? `, с начала ${delta > 0 ? '+' : ''}${fmt(delta)} ${u.label}` : ''}</div>}
                 </span>
                 <span className="num">{last ? `${fmt(u.to(last.value))}` : '—'}</span>
                 <span className="faint" style={{ fontSize: 13 }}>{u.label}</span>
@@ -137,8 +138,8 @@ export function MeasureDetail({ kind }: { kind: string }) {
         <div className="card" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
           <SplitWheel label="Значение" value={v} onChange={setValue} {...split} />
           <div style={{ display: 'flex', gap: 8 }}>
-            <input className="input" type="date" aria-label="Дата" value={date} max={today()} onChange={(e) => setDate(e.target.value || today())} />
-            <button className="btn" onClick={add} aria-label="Записать замер" style={{ flex: 'none', padding: '0 18px' }}>Записать</button>
+            <DateInput value={date} onChange={(v) => setDate(v || today())} />
+            <button className="btn" onClick={add} aria-label="Записать замер" style={{ flex: 1 }}>Записать</button>
           </div>
         </div>
         <div className="card" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
@@ -168,7 +169,7 @@ export function MeasureDetail({ kind }: { kind: string }) {
           <div className="card flush list">
             {[...list].reverse().map((m) => (
               <div className="item" key={m.id}>
-                <span className="grow">{longDate(m.date)}</span>
+                <span className="grow">{fullDate(m.date)}</span>
                 <span className="num">{fmt(u.to(m.value))}</span>
                 <span className="faint" style={{ fontSize: 13 }}>{u.label}</span>
                 <button className="icon-btn" style={{ color: 'var(--faint)' }} aria-label="Удалить замер" onClick={() => db.measures.delete(m.id)}>
@@ -478,7 +479,7 @@ export function BackupScreen() {
     const blob = new Blob([JSON.stringify(await exportAll())], { type: 'application/json' });
     const a = document.createElement('a');
     a.href = URL.createObjectURL(blob);
-    a.download = `дневник-тренировок-${today()}.json`;
+    a.download = `дневник-тренировок-${fullDate(today())}.json`;
     a.click();
     URL.revokeObjectURL(a.href);
     setMsg('Файл сохранён. Храните его в «Файлах» или iCloud.');

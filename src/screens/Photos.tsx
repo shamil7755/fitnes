@@ -2,7 +2,8 @@ import { useEffect, useRef, useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { db, type Photo } from '../data/db';
 import { Bar, Icon } from '../nav';
-import { shortDate, today } from '../data/dates';
+import { DateInput } from '../components/DateInput';
+import { fullDate, today } from '../data/dates';
 
 /** Уменьшает фото до 1600 px по большей стороне, чтобы не забивать память телефона. */
 async function shrink(file: File): Promise<Blob> {
@@ -29,9 +30,9 @@ function useUrl(blob?: Blob) {
 function Thumb({ p, picked, onClick }: { p: Photo; picked: boolean; onClick: () => void }) {
   const url = useUrl(p.blob);
   return (
-    <button className={'thumb' + (picked ? ' picked' : '')} onClick={onClick} aria-label={`Фото от ${shortDate(p.date)}`}>
+    <button className={'thumb' + (picked ? ' picked' : '')} onClick={onClick} aria-label={`Фото от ${fullDate(p.date)}`}>
       {url && <img src={url} alt="" />}
-      <span>{shortDate(p.date)}</span>
+      <span>{fullDate(p.date)}</span>
     </button>
   );
 }
@@ -40,8 +41,8 @@ function Big({ p }: { p: Photo }) {
   const url = useUrl(p.blob);
   return (
     <figure className="big-photo">
-      {url && <img src={url} alt={`Фото от ${shortDate(p.date)}`} />}
-      <figcaption>{shortDate(p.date)}{p.note ? ` — ${p.note}` : ''}</figcaption>
+      {url && <img src={url} alt={`Фото от ${fullDate(p.date)}`} />}
+      <figcaption>{fullDate(p.date)}{p.note ? ` — ${p.note}` : ''}</figcaption>
     </figure>
   );
 }
@@ -68,7 +69,7 @@ export function Photos() {
       <div className="screen">
         <header className="bar">
           <div className="side"><button className="link" onClick={() => setOpen(null)}><Icon name="back" size={20} />Фото</button></div>
-          <div className="title">{shortDate(open.date)}</div>
+          <div className="title">{fullDate(open.date)}</div>
           <div className="side right">
             <button className="icon-btn" aria-label="Удалить фото" onClick={async () => { if (confirm('Удалить это фото?')) { await db.photos.delete(open.id); setOpen(null); } }}>
               <Icon name="trash" />
@@ -92,7 +93,7 @@ export function Photos() {
         <div className="card" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
           <div className="row-between">
             <span className="muted">Дата снимка</span>
-            <input type="date" value={date} max={today()} onChange={(e) => setDate(e.target.value || today())} />
+            <DateInput value={date} onChange={(v) => setDate(v || today())} />
           </div>
           <button className="btn" disabled={busy} onClick={() => input.current?.click()}>
             {busy ? 'Сохраняю…' : 'Добавить фото'}

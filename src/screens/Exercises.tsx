@@ -69,7 +69,8 @@ function SetWheels({ reps, setReps, weight, setWeight, rpe, setRpe }: {
   );
 }
 import { fmt, fromMass, massLabel, setSettings, toMass, useSettings } from '../data/settings';
-import { digitDate, longDate, today } from '../data/dates';
+import { fullDate, today } from '../data/dates';
+import { DateInput } from '../components/DateInput';
 
 export function Groups() {
   const nav = useNav();
@@ -188,8 +189,8 @@ export function PopupClose({ onClose }: { onClose: () => void }) {
 export function DayHead({ date, onEdit }: { date: string; onEdit: () => void }) {
   return (
     <div className="day-head">
-      <span>{digitDate(date)}</span>
-      <button className="icon-btn" aria-label={`Изменить подходы: ${longDate(date)}`} onClick={() => (click('tick'), onEdit())}><Icon name="pencil" size={19} /></button>
+      <span>{fullDate(date)}</span>
+      <button className="icon-btn" aria-label={`Изменить подходы: ${fullDate(date)}`} onClick={() => (click('tick'), onEdit())}><Icon name="pencil" size={19} /></button>
     </div>
   );
 }
@@ -246,7 +247,7 @@ export function SetEditor({ set, sets = [set], onClose, kegel }: { set: WorkSet;
     <div className="popup-back" onClick={onClose}>
       <div className="popup" role="dialog" aria-modal="true" aria-label="Изменить подход" onClick={(e) => e.stopPropagation()}>
         <PopupClose onClose={onClose} />
-        <div style={{ fontWeight: 700, fontSize: 17, lineHeight: 1.25, paddingRight: 30 }}>{sets.length > 1 ? `Подходы ${digitDate(set.date)}` : 'Изменить подход'}</div>
+        <div style={{ fontWeight: 700, fontSize: 17, lineHeight: 1.25, paddingRight: 30 }}>{sets.length > 1 ? `Подходы ${fullDate(set.date)}` : 'Изменить подход'}</div>
         {ex && <div className="muted" style={{ fontSize: 14, marginTop: -6 }}>{ex.name}</div>}
         {sets.length > 1 && (
           <div className="chips set-tabs" role="group" aria-label="Какой подход менять">
@@ -267,7 +268,7 @@ export function SetEditor({ set, sets = [set], onClose, kegel }: { set: WorkSet;
         )}
         <input className="input" placeholder="Комментарий" aria-label="Комментарий" value={comment} onChange={(e) => put({ comment: e.target.value })} />
         <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
-          <input className="input" type="date" aria-label="Дата" value={date} max={today()} onChange={(e) => put({ date: e.target.value || cur.date })} style={{ width: 140, flex: 'none', padding: '11px 6px' }} />
+          <DateInput value={date} onChange={(v) => put({ date: v || cur.date })} />
           <span className="faint" style={{ fontSize: 13 }}>Дата подхода</span>
         </div>
         <button className="btn" onClick={save}>Сохранить</button>
@@ -361,7 +362,7 @@ export function ExerciseLog({ id }: { id: number }) {
 
         <div className="card" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
           <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
-            <input className="input" type="date" aria-label="Дата" value={date} max={today()} onChange={(e) => setDate(e.target.value || today())} style={{ width: 128, flex: 'none', padding: '11px 6px' }} />
+            <DateInput value={date} onChange={(v) => setDate(v || today())} />
             <span className="faint" style={{ fontSize: 13 }}>Дата подхода</span>
           </div>
           <SetWheels reps={r} setReps={setReps} weight={w} setWeight={setWeight} rpe={rpe} setRpe={setRpe} />

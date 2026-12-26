@@ -4,7 +4,7 @@ import { db, KEGEL_CATALOG_ID, type WorkSet } from '../data/db';
 import { groupById, iconMuscles } from '../data/catalog';
 import { BodyMap } from '../body/BodyMap';
 import { Bar, Icon, useNav } from '../nav';
-import { addDays, dayMonth, iso, longDate, parseIso, today } from '../data/dates';
+import { addDays, fullDate, iso, parseIso, today } from '../data/dates';
 import { groupShare, musclesFor, tonnage } from '../data/stats';
 import { fmt, massLabel, toMass, useSettings } from '../data/settings';
 import { SetEditor, SetList } from './Exercises';
@@ -49,7 +49,7 @@ export function Calendar() {
                   key={d}
                   className={`${d.slice(0, 7) !== month ? 'out' : ''} ${d === t ? 'today' : ''}`}
                   onClick={() => has && nav.push({ s: 'resultDay', date: d })}
-                  aria-label={`${longDate(d)}${has ? ', есть тренировка' : ''}`}
+                  aria-label={`${fullDate(d)}${has ? ', есть тренировка' : ''}`}
                 >
                   {parseIso(d).getDate()}
                   <span className={`dot ${has ? '' : 'none'}`} />
@@ -86,7 +86,7 @@ export function ResultDay({ date, muscle }: { date: string; muscle?: string }) {
   const share = groupShare(data.sets, byId);
 
   const shareText = () => {
-    const lines = [`Тренировка ${longDate(date)}`];
+    const lines = [`Тренировка ${fullDate(date)}`];
     for (const [exId, list] of groups) {
       lines.push('', byId.get(exId)?.name ?? '');
       const kegel = byId.get(exId)?.catalogId === KEGEL_CATALOG_ID;
@@ -100,7 +100,7 @@ export function ResultDay({ date, muscle }: { date: string; muscle?: string }) {
   return (
     <div className="screen">
       <Bar
-        title={dayMonth(date)}
+        title={fullDate(date)}
         right={
           <>
             <button className="icon-btn" aria-label="Обратный порядок" onClick={() => setDesc(!desc)}><Icon name="swap" size={20} /></button>

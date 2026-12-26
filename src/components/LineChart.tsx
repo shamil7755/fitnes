@@ -1,5 +1,5 @@
 import { fmt } from '../data/settings';
-import { shortDate } from '../data/dates';
+import { fullDate } from '../data/dates';
 
 /** Линия по точкам (дата → значение) в стиле приложения. */
 export function LineChart({ points, unit }: { points: { date: string; value: number }[]; unit: string }) {
@@ -42,8 +42,8 @@ export function LineChart({ points, unit }: { points: { date: string; value: num
         ))}
       </svg>
       <div className="row-between faint" style={{ fontSize: 12, marginTop: 4 }}>
-        <span>{shortDate(first.date)}</span>
-        <span>{shortDate(last.date)}</span>
+        <span>{fullDate(first.date)}</span>
+        <span>{fullDate(last.date)}</span>
       </div>
     </div>
   );

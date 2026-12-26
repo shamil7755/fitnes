@@ -14,18 +14,8 @@ export const addDays = (s: string, n: number) => {
   return iso(d);
 };
 
-export const longDate = (s: string) =>
-  parseIso(s).toLocaleDateString('ru-RU', { day: 'numeric', month: 'long', year: 'numeric' });
-
-export const shortDate = (s: string) => parseIso(s).toLocaleDateString('ru-RU', { day: 'numeric', month: 'short' });
-
-export const dayMonth = (s: string) => parseIso(s).toLocaleDateString('ru-RU', { day: 'numeric', month: 'long' });
-
-/** Дата цифрами: 24-12, а если год не текущий — 24-12-2025. */
-export const digitDate = (s: string) => {
-  const [y, m, d] = s.split('-');
-  return y === today().slice(0, 4) ? `${d}-${m}` : `${d}-${m}-${y}`;
-};
+/** Единственный вид даты во всём приложении: 21.12.2026 — всегда с годом и через точку. */
+export const fullDate = (s: string) => s.split('-').reverse().join('.');
 
 export const weekday = (s: string) => parseIso(s).toLocaleDateString('ru-RU', { weekday: 'long' });
 
