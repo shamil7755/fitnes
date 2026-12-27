@@ -123,7 +123,7 @@ db.version(3).stores({ photos: '++id, date' });
 db.version(4).stores({ workouts: '++id, date' });
 
 /** Версия каталога: при смене обновляем названия и технику по catalogId, добавляем новые упражнения. */
-const CATALOG_VERSION = 13;
+const CATALOG_VERSION = 15;
 const CATALOG_KEY = 'fitnes.catalog';
 
 type Row = [number, string, string[], string, string, number];

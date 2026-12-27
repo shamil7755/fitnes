@@ -137,7 +137,9 @@ export const moves = {
     body(1); b.aimAt('r', b.joint('upper_arm_r').addScaledVector(armLine(36, 0).dir, 0.5), V(-1, 0, 0), -90); arms(1, 150);
     const pose = (u) => { body(u); return arms(u, 50); };
     for (const u of [1, 0.75, 0.5, 0.25, 0]) { const r = pose(u), w = b.world(); log(`u ${u}: таз ${(b.pitch + 90).toFixed(0)}°, грудь ${(b.pitch + 90 + sum(b.spine.flexion)).toFixed(0)}°, ${liftsText(b, F)}; таз z ${cm(b.hips(w).z)}, кисть ${say(b.joint('hand_r', w))}, стопа ${say(b.joint('foot_r', w))}, ошибка ${r.error.toFixed(1)}, ${b.text()}`); }
-    return report(b, cycle(b, log, { rhythm: fromTop(0.7, 2.3, 0.35, 1.8), pose, levels: { ...ABS, external_oblique: 0.5 }, gear: () => [matGear(-0.16, { length: 2.2 })] }), log);
+    const res = cycle(b, log, { rhythm: fromTop(0.7, 2.3, 0.35, 1.8), pose, levels: { ...ABS, external_oblique: 0.5 }, gear: () => [matGear(-0.16, { length: 2.2 })] });
+    res.extra.fit = [1.7]; // выше всего руки не в комке, а на пути назад
+    return report(b, res, log);
   },
 
   // Пятки лежат на мяче, носки чуть внутрь; поясница прижата, плечи поднимаются сантиметров на десять
