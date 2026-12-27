@@ -171,7 +171,9 @@ export const moves = {
   // Две гири: одну вдавливают в пол, вторую тянут к боку
   'n19': (fig, log) => {
     const one = (side) => [{ id: 'hold', dur: 0.5, side }, { id: 'lower', dur: 1.5, side }, { id: 'rest', dur: 0.45 }, { id: 'pull', dur: 1.3, side: side === 'r' ? 'l' : 'r' }];
-    return renegade(fig, log, { seq: [...one('r'), ...one('l')], y: 0.253, r: BELL, hand: 0.15, foot: 0.38, near: [-0.275, 0.56, 0.02, 0.02], sway: 0.065, mass: 0.2, levels: { ...LATS, abs: 0.6, obliques: 0.5, triceps: 0.35 }, gear: () => [{ kind: 'dbrbells', kg: 16 }] });
+    const res = renegade(fig, log, { seq: [...one('r'), ...one('l')], y: 0.253, r: BELL, hand: 0.15, foot: 0.38, near: [-0.275, 0.56, 0.02, 0.02], sway: 0.065, mass: 0.2, levels: { ...LATS, abs: 0.6, obliques: 0.5, triceps: 0.35 }, gear: () => [{ kind: 'dbrbells', kg: 16 }] });
+    res.extra.fit = [2.4, 6.1]; // обе гири на полу: ниже всего
+    return res;
   },
 };
 
