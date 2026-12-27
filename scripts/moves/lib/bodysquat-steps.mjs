@@ -1,5 +1,5 @@
 // Приседания с шагами по полу: место каждой стопы — функция времени, стопа может поворачиваться на подушечке; центр тяжести идёт по своей кривой.
-import { V, deg, rad } from './kit.mjs';
+import { V, deg } from './kit.mjs';
 import { SIDES, Y, cm, flip, flipQ, spin } from './body.mjs';
 import { balance, onBall } from './jumps-air.mjs';
 
@@ -33,4 +33,3 @@ export function stepper(b, { feet, com, posture, load }) {
 export const step = (t, off, on) => Math.min(1, Math.max(0, (t - off) / (on - off)));
 /** Подъём стопы за шаг: 0 → 1 → 0, у пола плавно. */
 export const arc = (k) => 16 * (k * (1 - k)) ** 2;
-export { V, rad };

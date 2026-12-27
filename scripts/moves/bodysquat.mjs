@@ -3,17 +3,18 @@ import { V, lerp, rad, round, tempo } from './lib/kit.mjs';
 import { Body, SIDES, X, Y, along, at, cm, elbowTo, spin, xyz } from './lib/body.mjs';
 import { cycle } from './lib/cycle.mjs';
 import { gripFor } from './lib/grip.mjs';
-import { curve, loop } from './lib/jumps-air.mjs';
+import { FPS, balance, curve, foot as standing, hopper, leap, legText, loop, rise } from './lib/jumps-air.mjs';
 import { headClasp } from './lib/posterior2-prone.mjs';
-import { LOOSE as SOFT } from './lib/posterior-arms.mjs';
 import { openHand } from './lib/hands.mjs';
 import { apart, barOnBack, squatting, stance, tell } from './lib/squat-body.mjs';
-import { BACK, LEVELS, LOOSE, QUADS, armsAhead, mix, quads } from './lib/squats2.mjs';
+import { BACK, LEVELS, LOOSE, mix, quads } from './lib/squats2.mjs';
 import { akimbo, bisect, together } from './lib/still-glutes.mjs';
 import { ahead, oneLeg, onRight, rolling, smooth, stay, support, swing, swingTo } from './lib/bodysquat.mjs';
 import { under } from './lib/barsquat.mjs';
 import { lay, touch } from './lib/stretch-touch.mjs';
 import { arc, step, stepper } from './lib/bodysquat-steps.mjs';
+import { thrust } from './lib/bodysquat-thrust.mjs';
+import { sitOut } from './lib/bodysquat-sitout.mjs';
 import { ease, hullOf, swingArm, tracks, trunk } from './lib/plyo-body.mjs';
 import { KNURL } from './lib/elbow.mjs';
 import { sway } from './lib/lunge-kit.mjs';
@@ -212,7 +213,7 @@ export const moves = {
     const posture = (t) => {
       const d = deep(t);
       b.pitch = lerp(3, 30, d); b.neck = { flexion: lerp(-1, -7, d) }; b.arm.l = hip.arm; b.fingers.l = hip.fingers;
-      const s = b.joint('upper_arm_r'), p = V(b.hips().x - 0.012, s.y - 0.568, s.z + lerp(0.165, 0.05, d));
+      const s = b.joint('upper_arm_r'), p = V(b.hips().x - 0.012 + 0.03 * arc(step(t, 0.3, 1.1)), s.y - 0.568, s.z + lerp(0.165, 0.05, d) + 0.02 * arc(step(t, 0.3, 1.1)));
       b.reach('r', (h) => [at(h.hold, p, 2000), along(h.dir, V(-1, 0, -0.12).normalize()), elbowTo(h, pole, 100)], { iters: first ? 200 : 50 });
       first = false;
     };
@@ -274,4 +275,37 @@ export const moves = {
     res.extra.hull = hullOf(b, res.frames);
     return res;
   },
+
+  // Прыжки из приседа: широко — узко; полёт короткий, приземление гасят колени
+  'n1038': (fig, log) => {
+    const T = 52 / FPS, AIR = 8 / FPS, half = T / 2, b = new Body(fig), WIDE = { x: 0.33, yaw: 26, out: 14 }, NEAR = { x: 0.115, yaw: 8, out: 4 };
+    b.spine = BACK; b.hipsAt(V(0, 0.87, 0)); b.pitch = 2;
+    together(b, log, { down: 0.13, out: 0.27 });
+    // t = 0 — самый низ широкого приседа; полёты — посередине между приседами
+    const flights = [{ off: (half - AIR) / 2, on: (half + AIR) / 2, heel: [30, 34, 30], low: 0, knee: 40, late: 2.2, settle: { heel: 0.1, knee: 0.1 } }, { off: half + (half - AIR) / 2, on: half + (half + AIR) / 2, heel: [30, 34, 30], low: 0, knee: 40, late: 2.2, settle: { heel: 0.1, knee: 0.1 } }];
+    const wide = (t) => { const x = ((t % T) + T) % T, k = (f) => ease((x - f.off) / AIR); return x < half ? 1 - k(flights[0]) : k(flights[1]); };
+    const place = (t) => { const k = wide(t), yaw = lerp(NEAR.yaw, WIDE.yaw, k), out = rad(yaw + lerp(NEAR.out, WIDE.out, k)); return { x: lerp(NEAR.x, WIDE.x, k), z: 0, yaw, pole: V(-Math.sin(out), 0, Math.cos(out)) }; };
+    const lean = curve([[0, 27, 0], [half / 2, 20, 0], [half, 32, 0], [half * 1.5, 20, 0]], T), neck = curve([[0, -6, 0], [half / 2, -4, 0], [half, -7, 0], [half * 1.5, -4, 0]], T), mid = b.arch({ z: 0, yaw: 8 });
+    const z = curve([[0, mid + 0.004, 0], [flights[0].off, mid + 0.035], [flights[0].on, mid + 0.035], [half, mid + 0.004, 0], [flights[1].off, mid + 0.035], [flights[1].on, mid + 0.035]], T);
+    const posture = (t) => { b.pitch = lean(t); b.neck = { flexion: neck(t) }; };
+    /** Высота центра тяжести, при которой колени согнуты на knee °. */
+    const height = (t, heel, knee) => { posture(t); let lo = 0.45, hi = 1.2; for (let i = 0; i < 24; i++) { const y = (lo + hi) / 2, r = balance(b, V(0, y, z(t)), () => { const f = standing(b, 'r', { ...place(t), heel }); b.mirror('r', ['leg']); return f; }); if (r.knee > knee) lo = y; else hi = y; } return lo; };
+    const e = 1e-6, [off0, on0, off1, on1] = [height(flights[0].off - e, 30, 48), height(flights[0].on + e, 30, 54), height(flights[1].off - e, 30, 48), height(flights[1].on + e, 30, 54)], low = height(0, 0, 97), deep = height(half, 0, 97);
+    const y = curve([[0, low, 0, 4], ...leap(flights[0].off, AIR, off0, on0), [half, deep, 0, 4], ...leap(flights[1].off, AIR, off1, on1)], T);
+    log(`центр тяжести: низ врозь ${cm(low)}, вместе ${cm(deep)}; отрыв ${cm(off0)} и ${cm(off1)}, касание ${cm(on0)} и ${cm(on1)}; полёт ${AIR.toFixed(2)} с, прыжок на ${cm(rise(AIR))} см`);
+    const jump = hopper(b, { period: T, flights, com: (t) => V(0, y(t), z(t)), place, posture });
+    const rows = [], res = loop(b, log, {
+      rhythm: tempo([{ id: 'wide', dur: half / 2 }, { id: 'near', dur: half }, { id: 'wide', dur: half / 2 }]), levels: { ...quads(1), gluteus_maximus: 0.8, abductors: 0.6, gluteus_medius: 0.5, calves: 0.6, soleus: 0.6 }, gear: () => [],
+      pose: (t) => { const r = jump(t); rows.push(`${t.toFixed(3)} ${legText(b, r)}, стопа x ${cm(place(t).x)}, низ ${cm(b.gap(b.patch('sole', /^(foot|toes)_r/), Y, 0))}, корпус ${b.pitch.toFixed(0)}°`); return {}; },
+    });
+    rows.slice(-Math.round(T * FPS)).filter((_, i) => i % 2 === 0).forEach((r) => log(r));
+    res.extra.hull = hullOf(b, res.frames);
+    return res;
+  },
+
+  // Четыре счёта: упор присев — упор лёжа — упор присев — встать
+  'n1040': (fig, log) => thrust(fig, log, LOOSE),
+
+  // Из высокой планки: разворот на одну руку, согнутая нога — на пол за спину, другая рука вверх; стороны чередуются
+  'n945': (fig, log) => sitOut(fig, log),
 };

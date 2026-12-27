@@ -1,7 +1,6 @@
 // Приседания с собственным весом: удержания, индийский присед (пятки отрываются, руки ходят по дуге), присед на одной ноге.
-import * as THREE from 'three';
 import { V, lerp, rad, tempo } from './kit.mjs';
-import { SIDES, X, Y, Z, at, cm, spin } from './body.mjs';
+import { X, spin } from './body.mjs';
 import { root } from './solve.mjs';
 import { sink } from './squat-body.mjs';
 import { legSpan } from './stretch-pose.mjs';
@@ -46,7 +45,6 @@ export function swingTo(b, p) {
   const bend = Math.acos(Math.min(1, Math.max(-1, (r * r - L1 * L1 - L2 * L2) / (2 * L1 * L2)))) * 180 / Math.PI;
   return { up: Math.atan2(d.z, -d.y) * 180 / Math.PI, side: Math.asin(-d.x / r) * 180 / Math.PI, bend };
 }
-export { SIDES, THREE, V, X, Y, Z, at, cm, lerp, rad, spin };
 
 const val = (p, u) => (typeof p === 'function' ? p(u) : Array.isArray(p) ? lerp(p[0], p[1], u) : p ?? 0);
 /**
