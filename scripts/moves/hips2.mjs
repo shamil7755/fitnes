@@ -10,11 +10,18 @@ import { gripFor } from './lib/grip.mjs';
 import { dress, openHand, planted } from './lib/hands.mjs';
 import { crossArms } from './lib/posterior-arms.mjs';
 import { bellOnHip, belt, heldBridge, onBall } from './lib/hips2-bridges.mjs';
+import { circling, lifting, onBench, reaching, thigh } from './lib/hips2-fours.mjs';
+import { proneRest } from './lib/legmach-curls.mjs';
+import { MAT as YMAT } from './lib/yoga-floor.mjs';
 import { BRIDGE, MAT, palms } from './posterior.mjs';
 
 /** Куда смотрит колено правой ноги, стоящей на полу: вверх и чуть наружу. */
 const KNEE = V(-0.08, 1, 0.6), kneeOf = (s) => (s === 'r' ? KNEE : flip(KNEE));
 const mat = (more = {}) => ({ kind: 'mat', ...MAT, z: 0.39, ...more });
+/** Коврик под четвереньками: голова — к +z. */
+const under = (more = {}) => ({ kind: 'mat', ...YMAT, z: -0.12, ...more });
+/** Удержание, выход, пауза, вход; breath — ровное дыхание, пока держим: 0…1. */
+const HOLDS = (hold = 4, way = 2) => tempo([{ id: 'hold', dur: hold }, { id: 'down', dur: way }, { id: 'touch', dur: 0.5 }, { id: 'up', dur: way }]), breath = (t, hold = 4) => (t < hold ? (1 - Math.cos((4 * Math.PI * t) / hold)) / 2 : 0);
 /** Ладони на коврике вдоль тела. */
 const flat = (fig, b, log, at = { x: 0.295, z: 0.482, pole: V(-1, -0.2, 0) }) => { const H = openHand(fig, { spread: 3 }, log); dress(b, H); return palms(b, H, at); };
 /** Руки, скрещённые на груди: как в хип-трасте на одной ноге. */
@@ -98,11 +105,70 @@ export const moves = {
 
   // Медленно вверх, таз держится чуть выше прямой линии, дыхание ровное
   'n954': (fig, log) => {
-    const b = new Body(fig), hands = flat(fig, b, log), HOLD = tempo([{ id: 'hold', dur: 4 }, { id: 'down', dur: 2 }, { id: 'touch', dur: 0.5 }, { id: 'up', dur: 2 }]);
+    const b = new Body(fig), hands = flat(fig, b, log);
     return heldBridge(fig, log, b, {
-      hands, rhythm: HOLD, more: 5, air: (t) => (t < 4 ? (1 - Math.cos(Math.PI * t)) / 2 : 0),
+      hands, rhythm: HOLDS(), more: 5, air: breath,
       legs: () => SIDES.map((s) => b.step(s, { x: 0.12, z: 0.83, yaw: 6, y: T, pole: kneeOf(s) })),
       levels: { gluteal: 1, hamstring: 0.6, lower_back: 0.35, abs: 0.3 }, gear: () => [mat()],
+    });
+  },
+
+  // ---------- на четвереньках ----------
+  // Нога выпрямляется назад до уровня спины и держится секунду; ноги чередуются
+  'n1110': (fig, log) => {
+    const { b, place } = lifting(fig, log, { end: { turn: thigh({ back: 89, side: 2 }), knee: 3, ankle: 66, toes: 60 }, x: 0.016 });
+    const rhythm = taking([{ id: 'up', dur: 1.4 }, { id: 'top', dur: 1 }, { id: 'down', dur: 1.5 }, { id: 'touch', dur: 0.3 }], { first: 1 });
+    return cycle(b, log, {
+      rhythm, pose: (_, t) => { const [r, l] = SIDES.map((s) => rhythm.u(t, s)); place(Math.max(r, l), l > r ? 'l' : 'r'); },
+      levels: { gluteus_maximus: 1, hamstring: 0.6, lower_back: 0.35, abs: 0.3 }, gear: () => [under({ length: 2, z: -0.3 })],
+    });
+  },
+
+  // Правая нога и левая рука вытянуты и подняты, поза держится
+  'n1562': (fig, log) => {
+    const { b, pose } = reaching(fig, log, {
+      arm: { upper: V(-0.1, 0.27, 1), fore: V(0.03, 0.26, 1), back: V(-1, 0.3, 0), dir: V(0, 0.22, 1), pole: V(-0.7, -0.7, 0) },
+      leg: { turn: thigh({ back: 101, side: 3 }), knee: 3, ankle: 84, toes: 80 }, spine: [-1, -1.5, -1, -0.5, 0],
+    });
+    return cycle(b, log, {
+      rhythm: HOLDS(4, 1.8), pose: (u, t) => { pose(u, breath(t)); }, gear: () => [under({ length: 2.05, z: -0.2 })],
+      levels: { 'gluteus_maximus@r': 1, lower_back: 0.9, 'hamstring@r': 0.6, 'deltoid_anterior@l': 0.5, 'deltoid_lateral@l': 0.4, trapezius: 0.4, abs: 0.5, 'gluteus_medius@l': 0.4 },
+    });
+  },
+
+  // Колено поднято в сторону и рисует круги: сначала вперёд, потом назад; корпус стоит на месте
+  'n1593': (fig, log) => {
+    const { b, pose } = circling(fig, log, { side: 63, cone: 17 }), D = 4.2, STOP = 0.4, rhythm = tempo([{ id: 'down', dur: D }, { id: 'touch', dur: STOP }, { id: 'up', dur: D }, { id: 'top', dur: STOP }]), ease = 0.7;
+    // два круга с плавным разгоном и остановкой: доля пути за время x
+    const way = (x) => { const v = 1 / (D - ease), s = Math.min(x, ease), e = Math.max(0, x - (D - ease)); return Math.min(1, v * ((s * s) / (2 * ease) + Math.max(0, Math.min(x, D - ease) - ease) + e - (e * e) / (2 * ease))); };
+    const at = (t) => (t < D ? way(t) : t < D + STOP ? 1 : t < 2 * D + STOP ? 1 - way(t - D - STOP) : 0);
+    return cycle(b, log, {
+      rhythm, pose: (_, t) => { pose(90 - 720 * at(t)); }, gear: () => [under()],
+      levels: { 'gluteus_medius@r': 1, 'gluteus_minimus@r': 0.8, 'gluteus_maximus@r': 0.7, 'deep_hip_rotators@r': 0.6, 'tensor_fasciae_latae@r': 0.4, 'gluteus_medius@l': 0.3, abs: 0.25 },
+    });
+  },
+
+  // ---------- лёжа на животе ----------
+  // Лоб на кистях, обе прямые ноги поднимаются за счёт ягодиц; грудь и таз лежат
+  'n1723': (fig, log) => {
+    const b = new Body(fig), low = proneRest(b, log, { T, foot: -56 }), sole = b.patch('стопы', /^(foot|toes)/), knees = b.patch('колени', /^(thigh|shin)(_ease\d)?_[rl]/, (p, n) => n[2] > 0.3 && p[1] > 0.3 && p[1] < 0.6);
+    const legs = (u) => { for (const s of SIDES) b.leg[s] = { thigh: { flexion: lerp(low.thigh, -14, u), abduction: 3 }, shin: { flexion: lerp(low.shin, 2, Math.min(1, u * 2)) }, foot: { dorsiflexion: -56 }, toes: { extension: -5 } }; };
+    for (const u of [0, 0.25, 0.5, 1]) { legs(u); log(`${u}: колени над ковриком ${cm(b.gap(knees, Y, T))}, стопы ${cm(b.gap(sole, Y, T))} см`); }
+    return cycle(b, log, {
+      rhythm: tempo([{ id: 'top', dur: 0.8 }, { id: 'down', dur: 2 }, { id: 'touch', dur: 0.4 }, { id: 'up', dur: 1.8 }]), pose: legs, gear: () => [{ kind: 'mat', width: 0.72, length: 1.95, thick: T, z: round(b.hips().z - 0.05) }],
+      levels: { gluteal: 1, lower_back: 0.8, hamstring: 0.6 },
+    });
+  },
+
+  // Таз на краю скамьи, кисти держат передний край; прямые ноги по очереди поднимаются, как при плавании кролем
+  'n279': (fig, log) => {
+    const b = new Body(fig), pad = { top: 0.45, width: 0.29, thick: 0.06, length: 1.1 };
+    onBench(b, log, { pad, hands: { x: 0.08, curl: [40, 20, 10], back: 0.066 } });
+    const legs = (u) => { for (const s of SIDES) { const k = s === 'r' ? u : 1 - u; b.leg[s] = { thigh: { flexion: b.pitch - 90 - lerp(-9, 12, k), abduction: 1.5 }, shin: { flexion: 3 }, foot: { dorsiflexion: -48 }, toes: { extension: -5 } }; } };
+    for (const u of [0, 0.5, 1]) { legs(u); log(`${u}: голеностопы ${b.joint('foot_r').toArray().map(cm).join(' ')} | ${b.joint('foot_l').toArray().map(cm).join(' ')}`); }
+    return cycle(b, log, {
+      rhythm: tempo([{ id: 'top', dur: 0.15 }, { id: 'down', dur: 1.25 }, { id: 'touch', dur: 0.15 }, { id: 'up', dur: 1.25 }]), pose: legs, gear: () => [{ kind: 'bench', ...pad, from: 0, alone: true }],
+      levels: { gluteal: 1, lower_back: 0.8, hamstring: 0.6 },
     });
   },
 };
