@@ -1,13 +1,13 @@
 import { lazy, Suspense, useMemo, useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { BodyMap, FlatFigure, PART_NAMES } from '../body/BodyMap';
-import { partsOf, usesPart, type Levels } from '../body/works';
+import { partsOf, shareOf, usesPart, type Levels } from '../body/works';
 import { useBook, type Book } from '../data/book';
 import { GROUPS, groupShort } from '../data/catalog';
 import { addDays, fullDate, parseIso, today, weekStart } from '../data/dates';
 import { db } from '../data/db';
 import { daysAgo, dueLevels, dueOf, ready, DUE_GROUPS } from '../data/due';
-import { groupSets, kgOf, trained, type Trained } from '../data/history';
+import { kgOf, loadOn, partLoad, trained, usualWeek, type Trained } from '../data/history';
 import { isLight, lightDue, lightLater, startLight, stopLight, useLight, weeksInRow } from '../data/light';
 import { nextDate, useCourses, type Course } from '../data/next';
 import { liftedText, setsText, some, timesText } from '../data/say';
@@ -15,6 +15,7 @@ import { fmt, massLabel, toMass, useSettings } from '../data/settings';
 import { exerciseCount, muscleLevels, sinceDays, weekly, workoutDates } from '../data/stats';
 import { tipOfDay } from '../data/tips';
 import { current, finishWorkout, minutesOf, startWorkout, useMinute, useTasks, useWorkout, type Workout } from '../data/workout';
+import { LoadView } from '../components/Load';
 import { Icon, useNav } from '../nav';
 import { click } from '../sound';
 import { TourButton } from '../tour/Tour';
@@ -129,13 +130,14 @@ function Muscles({ book, last }: { book: Book; last: string }) {
   const info = (p: string) => {
     if (!isMuscle(p)) return undefined;
     if (rest) { const d = lastOf(p); return d ? `Последний раз: ${ago(d)}` : 'Ещё не тренировали'; }
-    const n = sets.filter(on(p)).length, when = span === 'last' ? 'в последней тренировке' : 'за период';
-    return n ? `${setsText(n)} ${when}` : `Нет подходов ${when}`;
+    const n = partLoad(book, sets, p).sets, when = span === 'last' ? 'в последней тренировке' : 'за период';
+    return n ? `${setsText(n)} ${when}` : sets.some(on(p)) ? 'Работала, но не в силовых упражнениях' : `Нет подходов ${when}`;
   };
   const muscle = part && isMuscle(part) ? part : null, mine = muscle && !rest ? sets.filter(on(muscle)) : [], mineLast = mine.at(-1)?.date;
-  const exs = [...new Set(mine.map((x) => x.exerciseId))].map((id) => ({ id, name: book.byId.get(id)?.name ?? 'Упражнение', sets: mine.filter((x) => x.exerciseId === id) }));
+  const got = partLoad(book, mine, muscle ?? '');
+  const exs = [...new Set(mine.map((x) => x.exerciseId))].map((id) => { const ex = book.byId.get(id), n = partLoad(book, mine.filter((x) => x.exerciseId === id), muscle!).sets; return { id, name: ex?.name ?? 'Упражнение', n, help: !!ex && shareOf(ex, muscle!) < 1 }; }).sort((a, b) => b.n - a.n);
   const group = muscle && GROUPS.find((g) => g.muscles.includes(muscle)), worked = muscle && rest ? lastOf(muscle) : undefined;
-  const all = groupSets(sets, book.byId), total = all.reduce((n, g) => n + g.sets, 0) || 1, idle = due.filter((d) => ready(d) > 0);
+  const all = useMemo(() => { const strong = loadOn(book, sets); return strong.length ? strong : loadOn(book, sets, true); }, [book, sets]), total = all.reduce((n, g) => n + g.sets, 0) || 1, idle = due.filter((d) => ready(d) > 0);
   return (
     <section className="card avatar" aria-label={rest ? 'Что пора тренировать' : 'Какие мышцы работали'}>
       <div className="seg" data-tour="home-spans">
@@ -151,13 +153,13 @@ function Muscles({ book, last }: { book: Book; last: string }) {
             <div className="muted" style={{ fontSize: 14 }}>{PART_NAMES[muscle] ?? 'Мышца'}: {worked ? <>последний раз {fullDate(worked)}, <span style={{ whiteSpace: 'nowrap' }}>{ago(worked)}</span></> : 'ещё не тренировали'}</div>
           ) : (
             <div className="row-between" style={{ fontSize: 13 }}>
-              <span className="muted">{PART_NAMES[muscle] ?? 'Мышца'}: {mine.length ? `${timesText(exs.length)}, ${setsText(mine.length)}` : 'нет подходов'}</span>
-              {mine.length > 0 && <span className="num" style={{ color: 'var(--pick)', whiteSpace: 'nowrap' }}>{lifted(mine)}</span>}
+              <span className="muted">{PART_NAMES[muscle] ?? 'Мышца'}: {mine.length ? `${timesText(exs.length)}${got.sets ? `, ${setsText(got.sets)}` : ''}` : 'нет подходов'}</span>
+              {got.kg >= 1 && <span className="num" style={{ color: 'var(--pick)', whiteSpace: 'nowrap' }}>{liftedText(got.kg, s)}</span>}
             </div>
           )}
           {exs.length > 0 && (
             <div className="list" style={{ fontSize: 14 }}>
-              {exs.map((e) => <div className="row-between" key={e.id}><span>{e.name}</span><span className="muted num" style={{ fontSize: 13, whiteSpace: 'nowrap' }}>{setsText(e.sets.length)}</span></div>)}
+              {exs.map((e) => <div className="row-between" key={e.id}><span>{e.name}</span><span className="muted" style={{ fontSize: 13, whiteSpace: 'nowrap' }}>{e.n ? `${e.help ? 'помогает, ' : ''}${setsText(e.n)}` : 'не силовое'}</span></div>)}
             </div>
           )}
           {mineLast && <button className="btn ghost" onClick={() => nav.push({ s: 'resultDay', date: mineLast, muscle })}>Открыть итоги за {fullDate(mineLast)}</button>}
@@ -184,22 +186,14 @@ function Muscles({ book, last }: { book: Book; last: string }) {
   );
 }
 
-/** Сколько подходов досталось каждой мышце за семь дней и хватает ли этого для роста. */
+/** Сколько нагрузки досталось каждой мышце за семь дней: в подходах, по весу или в процентах. */
 function Volume({ book }: { book: Book }) {
-  const list = groupSets(sinceDays(book.sets, 7), book.byId);
+  const day = today(), list = useMemo(() => loadOn(book, sinceDays(book.sets, 7)), [book, day]), usual = useMemo(() => usualWeek(book), [book, day]);
   if (!list.length) return null;
-  const rows = [...list, ...DUE_GROUPS.filter((g) => !list.some((x) => x.group === g)).map((group) => ({ group, sets: 0 }))], max = Math.max(24, ...rows.map((r) => r.sets)), at = (n: number) => `${(n / max) * 100}%`;
   return (
-    <section className="card" data-tour="home-volume" aria-label="Подходы на мышцу за неделю">
-      <b>Подходы на мышцу за 7 дней</b>
-      <div className="muted" style={{ fontSize: 13, marginTop: 2 }}>Рамка — ориентир для роста, 10–20 подходов. Помогающим мышцам засчитана половина.</div>
-      <div className="volume">
-        {rows.map((r) => [
-          <span key={r.group} className={r.sets ? '' : 'none'}>{groupShort(r.group)}</span>,
-          <span key={r.group + '-b'} className="b">{r.sets > 0 && <i style={{ width: at(r.sets) }} />}<u style={{ left: at(10), width: at(10) }} /></span>,
-          <b key={r.group + '-n'} className={r.sets ? '' : 'none'}>{fmt(r.sets, 1)}</b>,
-        ])}
-      </div>
+    <section className="card" data-tour="home-volume" aria-label="Нагрузка на мышцы за неделю">
+      <b>Нагрузка на мышцы за 7 дней</b>
+      <LoadView week usual={usual} weighed={book.measures.some((m) => m.kind === 'weight')} list={[...list, ...DUE_GROUPS.filter((g) => !list.some((x) => x.group === g)).map((group) => ({ group, sets: 0, kg: 0 }))]} />
     </section>
   );
 }

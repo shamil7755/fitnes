@@ -32,14 +32,6 @@
 .avatar button.chip { min-height: 38px; padding: 5px 12px; font-size: 13px; }
 .avatar .figure .chip { min-height: 32px; padding: 5px 11px; font-size: 12.5px; }
 
-/* Подходы на мышцу: рамка — ориентир */
-.volume { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 9px 10px; align-items: center; margin-top: 14px; font-size: 14px; }
-.volume .b { position: relative; height: 10px; border-radius: 5px; background: var(--dim); }
-.volume .b i { position: absolute; inset: 0 auto 0 0; border-radius: 5px; background: var(--accent); }
-.volume .b u { position: absolute; top: -3px; bottom: -3px; border: 1.5px solid color-mix(in srgb, var(--accent) 65%, transparent); border-radius: 5px; }
-.volume b { min-width: 26px; text-align: right; font-variant-numeric: tabular-nums; }
-.volume .none { color: var(--muted); }
-
 .weeks-bars { display: block; margin-top: 12px; }
 .weeks-bars path { fill: color-mix(in srgb, var(--accent) 30%, var(--card)); transition: fill .15s; }
 .weeks-bars path.on { fill: var(--accent); }

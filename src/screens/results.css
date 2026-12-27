@@ -36,10 +36,6 @@
 .res-card { display: flex; align-items: center; justify-content: space-between; width: 100%; min-height: 46px; padding: 0 16px; border: 0; border-top: 1px solid var(--line); background: none; color: var(--accent); font-weight: 600; text-align: left; }
 
 .res-head { display: block; margin: 14px 0 10px; }
-.res-bars { display: grid; grid-template-columns: fit-content(46%) 1fr auto; gap: 9px 10px; align-items: center; font-size: 14px; line-height: 1.25; }
-.res-bars b { text-align: right; font-variant-numeric: tabular-nums; }
-.res-bar { height: 8px; border-radius: 4px; background: var(--dim); overflow: hidden; }
-.res-bar i { display: block; height: 100%; border-radius: 4px; background: var(--accent); }
 
 /* Окно «Поделиться» */
 .res-send > .empty { display: grid; place-items: center; min-height: min(40vh, 420px); }

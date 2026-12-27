@@ -1,0 +1,16 @@
+/* Нагрузка на мышцы: подходы, вес, проценты */
+.load-seg { margin-top: 12px; }
+.load-about { margin-top: 10px; font-size: 13px; line-height: 1.45; }
+.load-rows { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 9px 10px; align-items: center; margin-top: 14px; font-size: 14px; }
+.load-rows.vs { grid-template-columns: auto minmax(0, 1fr) auto auto; }
+.load-rows .b { position: relative; height: 10px; border-radius: 5px; background: var(--dim); }
+.load-rows .b i { position: absolute; inset: 0 auto 0 0; min-width: 4px; border-radius: 5px; background: var(--accent); transition: width .25s; }
+.load-rows .b i.new { background: color-mix(in srgb, var(--accent) 45%, var(--dim)); }
+/* Рамка — ориентир, черта — обычная неделя */
+.load-rows .b u { position: absolute; top: -3px; bottom: -3px; border: 1.5px solid color-mix(in srgb, var(--accent) 65%, transparent); border-radius: 5px; }
+.load-rows .b u.mark { width: 2px; border: 0; border-radius: 1px; background: var(--text); }
+.load-rows b { min-width: 26px; text-align: right; font-variant-numeric: tabular-nums; }
+.load-rows small { min-width: 42px; text-align: right; font-size: 12.5px; font-variant-numeric: tabular-nums; color: var(--muted); }
+.load-rows small.up { color: var(--accent); }
+.load-rows .none { color: var(--muted); }
+@media (max-width: 359px) { .load-rows.vs { gap: 9px 7px; } .load-rows small { min-width: 38px; font-size: 12px; } }

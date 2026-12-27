@@ -1,6 +1,6 @@
 // Разминка под день: минута ходьбы на месте, чтобы согреться, и пять плавных движений для тех суставов, которые сегодня нагрузят
 // больше всего. Движения отобраны вручную по описаниям и картинкам: без прыжков, рывков и долгой растяжки — перед силовой она ни к чему.
-import { sharesOf } from '../body/works';
+import { rolesOf } from '../body/works';
 import type { Exercise } from './db';
 import { loadOf, trackOf } from './kind';
 
@@ -46,7 +46,7 @@ const COUNT = 5, SPARE = [90005, 663, 770, 100195, 293];
 export function warmFor(list: { ex: Exercise; sets: number }[]): Warm[] {
   const work = list.filter(({ ex }) => !['stretch', 'mobility', 'yoga', 'pelvic'].includes(ex.groups[0]));
   if (!work.length) return [];
-  const load = (by: By) => Math.sqrt(work.reduce((sum, { ex, sets }) => { const w = sharesOf(ex); return sum + sets * Math.max(0, ...Object.entries(by).map(([g, k]) => (w[g] ?? 0) * k)); }, 0));
+  const load = (by: By) => Math.sqrt(work.reduce((sum, { ex, sets }) => { const w = rolesOf(ex); return sum + sets * Math.max(0, ...Object.entries(by).map(([g, k]) => (w[g] ?? 0) * k)); }, 0));
   const areas = [{ by: TOP.by, ids: load(PUSH) >= load(PULL) ? TOP.push : TOP.pull }, ...AREAS].map(({ by, ids }) => ({ load: load(by), ids, taken: 0 })).filter((a) => a.load);
   // Движения делятся между частями тела по нагрузке, но не напрямую: иначе к двум жимам и приседаниям вышло бы четыре движения для плеч и одно для ног.
   const got = new Set<number>(), free = (ids: number[]) => ids.find((x) => !got.has(x));

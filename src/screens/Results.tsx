@@ -4,7 +4,7 @@ import { useBook, type Book } from '../data/book';
 import { groupById } from '../data/catalog';
 import { addDays, fullDate, iso, parseIso, today, weekday } from '../data/dates';
 import type { Exercise, WorkSet } from '../data/db';
-import { groupSets, kgOf, mainGroups, trained, type Trained } from '../data/history';
+import { kgOf, loadOn, mainGroups, partLoad, trained, type Load, type Trained } from '../data/history';
 import { forTime, loadOf } from '../data/kind';
 import { bestsOf, judge, power, type Feat } from '../data/records';
 import { distText, lasts, liftedText, lineOf, madeBy, massText, repsText, setsText, setText, some } from '../data/say';
@@ -13,6 +13,7 @@ import { useWorkout } from '../data/workout';
 import { PART_NAMES } from '../body/BodyMap';
 import { GroupPicture, MusclePair } from '../body/MusclePicture';
 import { partsOf, usesPart, worksOf } from '../body/works';
+import { LoadView } from '../components/Load';
 import { Popup } from '../components/Popup';
 import { SetEditor, SetList } from '../components/Sets';
 import { Bar, Icon, useAgain, useNav } from '../nav';
@@ -215,7 +216,7 @@ interface Day extends Shared {
   feats: { name: string; text: string }[];
   /** Упражнения, где за одну тренировку поднято больше, чем когда-либо. */
   sums: string[];
-  groups: { group: string; sets: number }[];
+  load: Load[];
   kegel?: Row;
 }
 const GAINS: [Diff['kind'], string][] = [['kg', 'Прибавили вес'], ['help', 'Меньше помощи'], ['reps', 'Больше повторений'], ['time', 'Дольше'], ['dist', 'Расстояние больше'], ['pace', 'Быстрее']];
@@ -264,7 +265,7 @@ function dayOf(book: Book, date: string, s: Settings, going: boolean): Day {
     date, name: me?.name, minutes: me?.minutes, count: counted(sets), warm: sets.length - counted(sets), kg, rows, said: said(), sums,
     feats: feats.sort((a, b) => b.rank - a.rank),
     parts: [...new Set(rows.flatMap((r) => (r.ex && counted(r.sets) ? Object.entries(partsOf(worksOf(r.ex))).flatMap(([p, v]) => (v >= 0.4 ? p : [])) : [])))],
-    groups: groupSets(sets, book.byId),
+    load: loadOn(book, sets),
     kegel: kegel.length ? rowOfKegel(kegel) : undefined,
   };
 }
@@ -312,7 +313,7 @@ export function ResultDay({ date, muscle }: { date: string; muscle?: string }) {
   const [picked, setPicked] = useState<WorkSet | null>(null), closePicked = useCallback(() => setPicked(null), []), closeSend = useCallback(() => setSend(false), []);
   const day = useMemo(() => book && dayOf(book, date, s, going), [book, date, s, going]);
   if (!day) return <div className="screen"><Bar title={fullDate(date)} /></div>;
-  const { kegel, groups } = day, rows = desc ? [...day.rows].reverse() : [...day.rows], hit = (r: Row) => !!muscle && !!r.ex && usesPart(r.ex, muscle), hits = rows.filter(hit), most = Math.max(1, ...groups.map((g) => g.sets));
+  const { kegel, load } = day, rows = desc ? [...day.rows].reverse() : [...day.rows], hit = (r: Row) => !!muscle && !!r.ex && usesPart(r.ex, muscle), hits = rows.filter(hit), got = muscle && book ? partLoad(book, rows.flatMap((r) => r.sets), muscle) : undefined;
   if (hits.length) rows.sort((a, b) => Number(hit(b)) - Number(hit(a)));
   const row = (r: Row) => {
     const on = open.includes(r.id);
@@ -352,7 +353,7 @@ export function ResultDay({ date, muscle }: { date: string; muscle?: string }) {
         {rows.length > 0 && <Tiles tour="rd-sum" list={[!!day.minutes && countTile(some(day.minutes, 'минута', 'минуты', 'минут')), { ...countTile(setsText(day.count)), more: day.warm ? `и ${some(day.warm, 'разминочный', 'разминочных', 'разминочных')}` : undefined }, kgTile(day.kg, s)]} />}
         {muscle && (
           <div className="muscle-info">
-            <div className="row-between"><b>{PART_NAMES[muscle] ?? 'Мышца'}</b><b style={{ color: 'var(--pick)' }}>{setsText(hits.reduce((n, r) => n + counted(r.sets), 0))}</b></div>
+            <div className="row-between"><b>{PART_NAMES[muscle] ?? 'Мышца'}</b><b style={{ color: 'var(--pick)' }}>{got && got.sets > 0 && `${setsText(got.sets)}${got.kg >= 1 ? `, ${liftedText(got.kg, s)}` : ''}`}</b></div>
             <div className="muted" style={{ fontSize: 13 }}>{hits.length ? 'Упражнения на эту мышцу выделены и стоят первыми.' : 'В этот день нагрузки на неё почти не было.'}</div>
           </div>
         )}
@@ -367,13 +368,10 @@ export function ResultDay({ date, muscle }: { date: string; muscle?: string }) {
         {day.parts.length > 0 && (
           <div className="card" data-tour="rd-body">
             <MusclePair muscles={day.parts} size={240} />
-            {groups.length > 0 && (
+            {load.length > 0 && (
               <>
-                <b className="res-head">Подходы на мышцы</b>
-                <div className="res-bars">
-                  {groups.map((g) => <Bars key={g.group} name={groupById(g.group)?.name ?? ''} n={g.sets} most={most} />)}
-                </div>
-                <div className="faint res-note">Если мышца только помогает, подход считается за половину.</div>
+                <b className="res-head">Нагрузка на мышцы</b>
+                <LoadView list={load} weighed={!!book?.measures.some((m) => m.kind === 'weight')} />
               </>
             )}
           </div>
@@ -384,4 +382,3 @@ export function ResultDay({ date, muscle }: { date: string; muscle?: string }) {
     </div>
   );
 }
-const Bars = ({ name, n, most }: { name: string; n: number; most: number }) => <><span>{name}</span><span className="res-bar" aria-hidden="true"><i style={{ width: `${(n / most) * 100}%` }} /></span><b>{fmt(n)}</b></>;

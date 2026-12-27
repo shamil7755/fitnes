@@ -1,10 +1,10 @@
 // Тренировки по дням: что сделано и сколько это заняло. Время законченной тренировки записано, а у прежних, до версии 0.61,
 // считается по первому и последнему подходу.
 import type { Book } from './book';
-import type { Exercise, Training, WorkSet } from './db';
-import { iso } from './dates';
+import type { Training, WorkSet } from './db';
+import { addDays, iso, parseIso, today } from './dates';
 import { lifted } from './lift';
-import { sharesOf } from '../body/works';
+import { rolesOf, shareOf, sharesOf } from '../body/works';
 
 export interface Trained {
   date: string;
@@ -40,16 +40,54 @@ export function trained(book: Book): Trained[] {
   return done;
 }
 
-/** Подходы на каждую группу мышц, от большего к меньшему. Разминочные не считаются. */
-export function groupSets(sets: WorkSet[], byId: Map<number, Exercise>) {
-  const acc = new Map<string, number>();
-  for (const x of sets) {
-    const e = byId.get(x.exerciseId);
-    if (e && !x.warm) for (const [g, v] of Object.entries(sharesOf(e))) acc.set(g, (acc.get(g) ?? 0) + v);
-  }
-  return [...acc].map(([group, sets]) => ({ group, sets })).sort((a, b) => b.sets - a.sets);
-}
 /** Поднято за эти подходы, кг. */
 export const kgOf = (book: Book, sets: WorkSet[]) => lifted(sets, book.byId, book.on);
-/** Чем занимались, если дня программы нет: две-три главные группы мышц. */
-export const mainGroups = (book: Book, sets: WorkSet[], count = 3) => groupSets(sets, book.byId).slice(0, count).map((x) => x.group);
+
+/** Нагрузка на группу мышц: подходы и вес. */
+export interface Load { group: string; sets: number; kg: number }
+/**
+ * Нагрузка на каждую группу мышц, от большей к меньшей, одним правилом: главной — 1, помогающей — 0,5. Вес подхода делится между ними
+ * в той же доле: жим лёжа 100 кг — груди 50, трицепсу и плечам по 25. Разминочные и несиловые подходы не считаются.
+ * all — считать и несиловые: когда других не было, видно хотя бы, какие мышцы работали.
+ */
+export function loadOn(book: Book, sets: WorkSet[], all = false): Load[] {
+  const acc = new Map<string, Load>();
+  for (const x of sets) {
+    const e = book.byId.get(x.exerciseId);
+    if (!e || x.warm) continue;
+    const roles = Object.entries(all ? rolesOf(e) : sharesOf(e)), sum = roles.reduce((n, [, v]) => n + v, 0), kg = kgOf(book, [x]);
+    for (const [group, v] of roles) {
+      const row = acc.get(group) ?? { group, sets: 0, kg: 0 };
+      row.sets += v;
+      row.kg += (kg * v) / sum;
+      acc.set(group, row);
+    }
+  }
+  return [...acc.values()].sort((a, b) => b.sets - a.sets || b.kg - a.kg);
+}
+/** Сколько подходов и веса досталось одной части фигуры. */
+export function partLoad(book: Book, sets: WorkSet[], part: string) {
+  let n = 0, kg = 0;
+  for (const x of sets) {
+    const e = book.byId.get(x.exerciseId), v = e && !x.warm ? shareOf(e, part) : 0;
+    if (!v) continue;
+    n += v;
+    kg += (kgOf(book, [x]) * v) / Object.values(sharesOf(e!)).reduce((a, b) => a + b, 0);
+  }
+  return { sets: n, kg };
+}
+/** Обычная неделя каждой группы мышц, кг: среднее по тем из четырёх прошлых недель, когда занимались с весом. Таких не было — пусто. */
+export function usualWeek(book: Book): Map<string, number> {
+  const to = addDays(today(), -7), from = addDays(to, -27), end = parseIso(to).getTime(), old = book.sets.filter((x) => x.date <= to && x.date >= from && kgOf(book, [x]) > 0);
+  const weeks = new Set(old.map((x) => Math.floor(Math.round((end - parseIso(x.date).getTime()) / 864e5) / 7))).size;
+  return new Map(weeks ? loadOn(book, old).map((l) => [l.group, l.kg / weeks]) : []);
+}
+
+/** Чем занимались, если дня программы нет: две-три главные группы мышц, а без силовых — разделы: «Йога», «Кардио». */
+export function mainGroups(book: Book, sets: WorkSet[], count = 3) {
+  const load = loadOn(book, sets);
+  if (load.length) return load.slice(0, count).map((x) => x.group);
+  const n = new Map<string, number>();
+  for (const x of sets) { const g = book.byId.get(x.exerciseId)?.groups[0]; if (g) n.set(g, (n.get(g) ?? 0) + 1); }
+  return [...n].sort((a, b) => b[1] - a[1]).slice(0, count).map(([g]) => g);
+}

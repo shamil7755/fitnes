@@ -40,6 +40,8 @@ export interface Settings {
   lockSound: boolean;
   /** Таймер в карточке упражнения развёрнут (кнопка с часами). */
   exTimer: boolean;
+  /** Чем показывать нагрузку на мышцы: подходы, вес или проценты. */
+  loadView: 'sets' | 'kg' | 'part';
 }
 
 export type SoundEvent = 'restEnd' | 'restSoon' | 'workoutStart' | 'workoutEnd' | 'record' | 'goal';
@@ -77,7 +79,7 @@ export const THEMES: { id: ThemeId; name: string; bg: string; card: string; acce
 const KEY = 'fitnes.settings';
 const DEFAULTS: Settings = { mass: 'kg', length: 'cm', distance: 'km', sound: true, vibrate: true, restHeavy: 150, restLight: 75, remindDays: [], theme: 'night',
   sounds: { restSoon: 'soft', restEnd: 'triple', workoutStart: 'chime', workoutEnd: 'fanfare', record: 'fanfare', goal: 'bell' },
-  soonSeconds: 15, volume: 0.8, clicks: true, autoRest: true, timerStyle: 'ring', restTips: false, homeTip: false, pushTips: false, pushRest: true, goals: {}, goalFrom: {}, awake: true, lockSound: true, exTimer: false,
+  soonSeconds: 15, volume: 0.8, clicks: true, autoRest: true, timerStyle: 'ring', restTips: false, homeTip: false, pushTips: false, pushRest: true, goals: {}, goalFrom: {}, awake: true, lockSound: true, exTimer: false, loadView: 'sets',
 };
 
 function load(): Settings {

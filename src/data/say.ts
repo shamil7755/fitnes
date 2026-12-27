@@ -3,8 +3,8 @@ import { KEGEL_CATALOG_ID, type Exercise, type WorkSet } from './db';
 import { fmt, toDist, toMass, type Settings } from './settings';
 import { loadOf, trackOf } from './kind';
 
-/** «3 подхода», «5 подходов». */
-export const some = (n: number, one: string, few: string, many: string) => `${fmt(n)} ${n % 10 === 1 && n % 100 !== 11 ? one : n % 10 > 1 && n % 10 < 5 && (n % 100 < 10 || n % 100 > 20) ? few : many}`;
+/** «3 подхода», «5 подходов», «3,5 подхода». */
+export const some = (n: number, one: string, few: string, many: string) => `${fmt(n)} ${!Number.isInteger(n) ? few : n % 10 === 1 && n % 100 !== 11 ? one : n % 10 > 1 && n % 10 < 5 && (n % 100 < 10 || n % 100 > 20) ? few : many}`;
 export const setsText = (n: number) => some(n, 'подход', 'подхода', 'подходов');
 export const repsText = (n: number) => some(n, 'повторение', 'повторения', 'повторений');
 export const timesText = (n: number) => some(n, 'упражнение', 'упражнения', 'упражнений');

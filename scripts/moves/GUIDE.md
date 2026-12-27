@@ -138,3 +138,5 @@ Done = every exercise of the package: `ready.mjs` says «ГОТОВО», you hav
 (gallery with the real views, 3 times).
 
 Final message (short, it is read by the coordinator, not by the owner): branch and worktree path; table `id — catalogue key — palms mm / collisions / jump`; what new gear and lib files exist; what is imperfect or doubtful, honestly; what you did not check.
+
+**Muscle roles.** Every strength exercise in the catalogue has its main and helping muscle groups in `src/body/roles.json`: sets, weight and percentages per muscle are counted from it (main 1, helping 0.5). For a new exercise write them to a file `{ "number": "chest|shoulders,triceps" }` (`"-"` if it is not a strength exercise) and run `node scripts/moves/roles.mjs file.json`; then `node scripts/load-check.mjs`.

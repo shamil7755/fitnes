@@ -1,29 +1,21 @@
-// Какие мышцы и насколько работают в упражнении. Точно — по его анимации (levels.json, готовит scripts/moves/levels.mjs),
-// а если её нет — по группам мышц из каталога: главная целиком, остальные наполовину.
+// Какие мышцы и насколько работают в упражнении. Кто главный, а кто помогает, записано для каждого силового упражнения каталога
+// (roles.json, сверено по технике, собирает scripts/moves/roles.mjs): по этому считают подходы, вес и проценты. Подробнее, по отдельным
+// мышцам фигуры, — по анимации (levels.json, готовит scripts/moves/levels.mjs), а если её нет — тоже по ролям.
 import data from './levels.json';
+import table from './roles.json';
 import { MUSCLES_3D } from './muscles3d';
 import { moveOf } from './moves';
-import { musclesOf } from '../data/catalog';
+import { GROUPS, musclesOf } from '../data/catalog';
 import type { Exercise } from '../data/db';
 
-/** Мышца объёмной фигуры (MUSCLES_3D) → насколько работает, 0…1. */
+/** Мышца объёмной фигуры (MUSCLES_3D) или группа → насколько работает, 0…1. */
 export type Levels = Record<string, number>;
 type Ex = Pick<Exercise, 'name' | 'groups' | 'catalogId'>;
 
 const MOVES = data.moves as Record<string, string>, num = (c: number) => c - 35 - (c > 92 ? 1 : 0);
 const byPart: Record<string, string[]> = {};
 for (const [m, [, part]] of Object.entries(MUSCLES_3D)) (byPart[part] ??= []).push(m);
-const memo = new Map<string, Levels>();
-
-export function worksOf(e: Ex): Levels {
-  const key = `${e.catalogId ?? e.name}|${e.groups.join()}`, known = memo.get(key);
-  if (known) return known;
-  const out: Levels = {}, code = MOVES[moveOf(e)?.id ?? ''];
-  if (code) for (let i = 0; i < code.length; i += 2) out[data.muscles[num(code.charCodeAt(i))]] = num(code.charCodeAt(i + 1)) / 20;
-  else e.groups.forEach((g, i) => { for (const part of musclesOf([g])) for (const m of byPart[part] ?? []) out[m] = Math.max(out[m] ?? 0, i ? 0.5 : 1); });
-  memo.set(key, out);
-  return out;
-}
+const memo = new Map<string, Levels>(), keyOf = (e: Ex) => `${e.catalogId ?? e.name}|${e.groups.join()}`;
 
 /** То же по частям плоской фигуры: chest, front_deltoids… */
 export function partsOf(levels: Levels): Levels {
@@ -52,18 +44,71 @@ export const GROUP_MUSCLES: Record<string, string[]> = {
 };
 /** Группы мышц в том порядке, в каком их показывают. */
 export const LOAD_GROUPS = ['chest', 'lats', 'shoulders', 'biceps', 'triceps', 'quads', 'hams', 'glutes', 'calves', 'abs', 'traps', 'lowerback', 'forearm', 'adductors', 'neck'];
-const shares = new Map<string, Levels>();
-/** Сколько подхода достаётся каждой группе мышц: работает в полную силу — целый, помогает — половина. */
-export function sharesOf(e: Ex): Levels {
-  const key = `${e.catalogId ?? e.name}|${e.groups.join()}`, known = shares.get(key);
+
+/** Коэффициенты: главная мышца — целый подход, помогающая — половина. */
+const MAIN = 1, HELP = 0.5;
+/** Упражнение (номер в каталоге, у стартовых — название) → роли групп; null — не силовое, хотя и стоит среди силовых. */
+const ROLES = new Map<number | string, Levels | null>();
+for (const [role, ids] of Object.entries(table as Record<string, (number | string)[]>)) {
+  const [main, help] = role.split('|').map((x) => x.split(',').filter(Boolean));
+  const roles = role === '-' ? null : Object.fromEntries([...main.map((g) => [g, MAIN]), ...help.map((g) => [g, HELP])]);
+  for (const id of ids) ROLES.set(id, roles);
+}
+const roleOf = (e: Ex) => ROLES.get(e.catalogId ?? e.name);
+/** Разделы, где мышцы работают, но подход не силовой: ростом его не измеряют. */
+export const SOFT = ['stretch', 'mobility', 'yoga', 'cardio', 'endurance', 'athletics', 'martial', 'dance', 'games', 'pelvic'];
+export const isStrength = (e: Ex) => { const r = roleOf(e); return r === undefined ? !SOFT.includes(e.groups[0]) : r !== null; };
+
+/** Роли по списку мышц — для своих упражнений и несиловых: первая мышца главная, остальные помогают. */
+function listed(e: Ex): Levels {
+  const own = [...new Set(e.groups.map((g) => ({ obliques: 'abs', abductors: 'glutes' })[g] ?? g))].filter((g) => LOAD_GROUPS.includes(g));
+  if (own.length) return Object.fromEntries(own.map((g, i) => [g, i ? HELP : MAIN]));
+  const parts = musclesOf(e.groups.slice(0, 1));
+  return Object.fromEntries(GROUPS.filter((g) => LOAD_GROUPS.includes(g.id) && g.muscles.some((p) => parts.includes(p))).map((g) => [g.id, HELP]));
+}
+
+/** Насколько работает каждая мышца фигуры: для подсветки и для «Чем заменить». */
+export function worksOf(e: Ex): Levels {
+  const key = keyOf(e), known = memo.get(key);
   if (known) return known;
-  const w = worksOf(e), out: Levels = {};
-  for (const g of LOAD_GROUPS) {
-    const v = e.groups[0] === g ? 1 : Math.max(0, ...GROUP_MUSCLES[g].map((m) => w[m] ?? 0));
-    if (v >= 0.4) out[g] = v >= 0.7 ? 1 : 0.5;
+  const out: Levels = {}, code = MOVES[moveOf(e)?.id ?? ''], role = roleOf(e) ?? (code ? null : listed(e));
+  if (code) for (let i = 0; i < code.length; i += 2) out[data.muscles[num(code.charCodeAt(i))]] = num(code.charCodeAt(i + 1)) / 20;
+  // Анимация знает подробности, но кто главный, решают роли: иначе фигура и числа говорили бы разное.
+  if (role) for (const g of LOAD_GROUPS) {
+    const list = GROUP_MUSCLES[g], v = role[g] ?? 0, top = Math.max(0, ...list.map((m) => out[m] ?? 0));
+    if (v && top < (v === MAIN ? 0.7 : 0.4)) for (const m of list) out[m] = top ? Math.min(1, ((out[m] ?? 0) / top) * v) : v;
+    if (!v && top >= 0.4) for (const m of list) if (out[m]) out[m] *= 0.35 / top;
   }
-  shares.set(key, out);
+  memo.set(key, out);
   return out;
 }
+
+const roles = new Map<string, Levels>();
+/** Роли групп мышц в любом упражнении, и в силовом, и нет: 1 — главная, 0,5 — помогает. */
+export function rolesOf(e: Ex): Levels {
+  const key = keyOf(e), known = roles.get(key);
+  if (known) return known;
+  let out = roleOf(e) ?? undefined;
+  if (!out && MOVES[moveOf(e)?.id ?? '']) {
+    const w = worksOf(e);
+    out = Object.fromEntries(LOAD_GROUPS.map((g) => [g, Math.max(0, ...GROUP_MUSCLES[g].map((m) => w[m] ?? 0))] as const).filter(([, v]) => v >= 0.4).map(([g, v]) => [g, v >= 0.7 ? MAIN : HELP]));
+  }
+  out ??= listed(e);
+  roles.set(key, out);
+  return out;
+}
+const NONE: Levels = {};
+/** Сколько подхода достаётся каждой группе мышц: главной — целый, помогающей — половина. Растяжка, йога, кардио и игры подходов не дают. */
+export const sharesOf = (e: Ex): Levels => (isStrength(e) ? rolesOf(e) : NONE);
 /** Работает ли часть фигуры (abs, gluteal…) в упражнении заметно, а не чуть-чуть. */
 export const usesPart = (e: Ex, part: string) => (partsOf(worksOf(e))[part] ?? 0) >= 0.4;
+const partShares = new Map<string, number>();
+/** Сколько подхода достаётся части фигуры. Спереди и сзади у плеч разное: жим лёжа — только передней дельте. */
+export function shareOf(e: Ex, part: string): number {
+  const key = `${part}|${keyOf(e)}`, known = partShares.get(key);
+  if (known !== undefined) return known;
+  const group = GROUPS.find((g) => LOAD_GROUPS.includes(g.id) && g.muscles.includes(part)), v = group ? (sharesOf(e)[group.id] ?? 0) : 0;
+  const out = v && (usesPart(e, part) || !group!.muscles.some((p) => usesPart(e, p))) ? v : 0;
+  partShares.set(key, out);
+  return out;
+}
