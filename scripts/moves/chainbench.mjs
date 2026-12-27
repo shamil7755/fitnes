@@ -1,11 +1,14 @@
 // Жим с цепями и резиной, пуловеры со штангой, протракция лопаток.
 import { V, deg, lerp, rad, round, tempo } from './lib/kit.mjs';
-import { elbowTo } from './lib/body.mjs';
+import { inclineGear, onBench } from './lib/base.mjs';
+import { Body, SIDES, elbowTo } from './lib/body.mjs';
+import { dumbbells } from './lib/elbow.mjs';
 import { handleAxis, onDecline, onFloor, toChest, toFloor } from './lib/presses.mjs';
 import { matGear } from './lib/supine.mjs';
 import { POWER, barTrack, bench, flat, lift, person } from './lib/barbench.mjs';
-import { arc, chains, handleChain, hookOf, loopTracks, loops, pressSkull, toLap } from './lib/chainbench.mjs';
+import { arc, chains, deskGear, handleChain, hookOf, loopTracks, loops, onDesk, palmOnBelly, pressOut, pressSkull, punch, toLap } from './lib/chainbench.mjs';
 import { FLAT, LYING } from './bench-press.mjs';
+import { INCLINE, SITTING } from './incline-bench-press.mjs';
 
 /** Повтор начинается там, где вариант узнаётся лучше всего. */
 const from = (id, list) => { const i = list.findIndex((p) => p.id === id); return tempo([...list.slice(i), ...list.slice(0, i)]); };
@@ -22,6 +25,13 @@ const LATS = { latissimus_dorsi: 1, teres_major: 0.8, pectoralis_major_sternocos
 /** Прямая скамья, голова у самого её края. */
 const EDGE = { ...FLAT, from: -0.29 };
 const DECK = { top: 0.47, tilt: 15, width: 0.29, thick: 0.075, head: -0.33, length: 1.12 };
+/** Человек с опущенными руками: так он ложится грудью на скамью. */
+const relaxed = (fig, slant, protraction) => { const b = new Body(fig, { slant }); for (const s of SIDES) Object.assign(b.arm[s], { protraction }); return b; };
+/** Наклонная скамья, на которой лежат грудью. */
+const DESK = { top: 0.37, width: 0.27, thick: 0.07, back: 0.88, seat: 0.36, rise: 4, tilt: 42 };
+/** Выталкивание плечами: работают мышцы, которые тянут лопатку вперёд. */
+const REACH = { serratus_anterior: 1, chest: 0.8, deltoid_anterior: 0.5 };
+const SHORT = [{ id: 'up', dur: 1.1 }, { id: 'top', dur: 0.6 }, { id: 'down', dur: 1.6 }, { id: 'touch', dur: 0.4 }];
 
 export const moves = {
   // Тяжёлые цепи висят на короткой основной цепи: внизу большая их часть лежит на полу, наверху почти вся — на грифе
@@ -99,6 +109,44 @@ export const moves = {
       half: 0.17, low: { z: 0.23 }, high: { z: 0.045 }, until: toChest(), elbow: (h) => elbowTo(h, V(-0.6, -1, 0.7), 40), start: { u: V(-0.45, -0.2, 0.85).normalize(), m: V(0, 1, 0), bend: 90, twist: -90, y: 0.8 },
       rhythm: tempo([{ id: 'touch', dur: 0.35 }, { id: 'up', dur: 1.2 }, { id: 'top', dur: 0.4 }, { id: 'down', dur: 1.7 }, { id: 'touch', dur: 0.25 }, { id: 'up', dur: 1.15 }, { id: 'top', dur: 0.4 }, { id: 'down', dur: 1.7 }]), split: [1.75, 5.25],
       levels: { triceps: 1, chest: 0.5, deltoid_anterior: 0.45 }, gear: (top) => [G, { kind: 'rack', width: 1.12, z: -0.47, hook: round(top - 0.09) }, { kind: 'barbell', plates: [10] }],
+    });
+  },
+
+  // Лёжа грудью на наклонной скамье: гриф уходит от груди вперёд, руки всё время параллельны полу
+  'n23': (fig, log) => pressOut(onDesk(relaxed(fig, 8, 4), DESK, { over: 0.07, feet: { x: 0.33, yaw: 14, heel: 54, knee: 5 } }, log), log, {
+    half: 0.29, near: 0.17, drop: 0.02, girdle: [[-2, 2], [6, 8]], levels: { deltoid_anterior: 1, deltoid_lateral: 0.9, triceps: 0.5, trapezius_upper: 0.4, trapezius_lower: 0.5 },
+    rhythm: from('touch', [{ id: 'up', dur: 1.4 }, { id: 'top', dur: 0.5 }, { id: 'down', dur: 2.0 }, { id: 'touch', dur: 0.35 }]), gear: () => [{ kind: 'barbell', plates: [5] }, deskGear(DESK)],
+  }),
+
+  // Лёжа грудью на наклонной скамье: прямые руки поднимают штангу снизу вперёд, перед голову
+  'n803': (fig, log) => arc(onDesk(relaxed(fig, 10, 8), DESK, { over: 0.07, feet: { x: 0.33, yaw: 14, heel: 54, knee: 5 } }, log), log, {
+    hang: true, way: (u) => ({ a: lerp(-90, 4, u), bend: 8, half: 0.23, girdle: { protraction: lerp(10, 6, u), elevation: lerp(-2, 8, u) } }), wrist: -4,
+    levels: { deltoid_anterior: 1, deltoid_lateral: 0.8, trapezius_lower: 0.5, trapezius_middle: 0.4, trapezius_upper: 0.35, pectoralis_major_clavicular: 0.35 },
+    rhythm: from('top', [{ id: 'up', dur: 1.5 }, { id: 'top', dur: 0.5 }, { id: 'down', dur: 2.1 }, { id: 'touch', dur: 0.35 }]), gear: () => [{ kind: 'barbell', plates: [5] }, deskGear(DESK)],
+  }),
+
+  // Прямые руки со штангой: гриф поднимают только лопатки
+  'n53': (fig, log) => {
+    const S = { ...INCLINE }, b = onBench(person(fig, 12), { bench: S, sink: SITTING.sink, spine: SITTING.arch, feet: SITTING.feet }, log);
+    return punch(b, log, {
+      low: [-14, -6], high: [24, -4], half: 0.25, rhythm: from('top', SHORT), levels: REACH, track: (h) => ({ bar: [round(h.hold.y), round(h.hold.z)] }),
+      gear: (frames, { bar }) => [inclineGear(b, S), { kind: 'rack', width: 1.12, z: -0.36, hook: round(Math.min(...bar.map(([y]) => y)) - 0.07) }, { kind: 'barbell', plates: [15] }],
+    });
+  },
+
+  // То же с гантелями, ладони вперёд
+  'n229': (fig, log) => {
+    const S = { ...INCLINE }, b = onBench(person(fig, 10, { r: KNURL }, log), { bench: S, sink: SITTING.sink, spine: SITTING.arch, feet: SITTING.feet }, log);
+    return punch(b, log, { low: [-14, -6], high: [24, -4], half: 0.195, rhythm: from('top', SHORT), levels: REACH, grips: 'r', gear: (frames) => [inclineGear(b, S, { adjust: true }), ...dumbbells(16)(b, frames)] });
+  },
+
+  // На прямой скамье, одна рука: гантель выталкивает вверх только плечо
+  'n1383': (fig, log) => {
+    const b = flat(person(fig, 10, { r: KNURL }, log), log);
+    palmOnBelly(b, {}, log);
+    return punch(b, log, {
+      one: true, low: [-14, -6], high: [24, -4], rhythm: from('top', SHORT), levels: Object.fromEntries(Object.entries(REACH).map(([k, v]) => [`${k}@r`, v])), grips: 'r',
+      gear: (frames) => [{ kind: 'bench', ...FLAT, alone: true }, ...dumbbells(16, { only: 'r' })(b, frames)],
     });
   },
 };
