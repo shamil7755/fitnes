@@ -100,17 +100,23 @@ function recruit(fig, log, { half = 0.19, bend = 42, levels }) {
   for (let i = 0; i < 25; i++) { r = B.grab(b, H, 'r', { p: P, pole }, { iters: 80 }); P.y += (b.arm.r.elbow - bend) * 0.0022; }
   P.y = B.round(P.y);
   r = B.grab(b, H, 'r', { p: P, pole }, { iters: 100 });
+  ends.load = B.state(b, 'r');
   log(`тянет: ошибка ${r.error.toFixed(1)}, кромка ${cm(P.y)} см, пятка на носках, ${B.say(b)}`);
   // в покое на доске: отсюда рука уходит вниз
   body({ r: 0, l: 0 }); b.arm.r.elevation = 10;
   r = B.grab(b, H, 'r', { p: P, pole }, { iters: 100 });
   ends.top = B.state(b, 'r');
+  // описание руки повторяет её не до миллиметра: разница возвращается у самой доски, чтобы локоть не вздрагивал, когда кисть снимается и ложится
+  const own = { ...b.rebase('r') };
+  B.put(b, 'r', ends.top);
+  const near = { ...b.rebase('r') }, gap = own.quat.clone().multiply(near.quat.clone().invert()), one = new B.THREE.Quaternion();
   log(`без усилия: ошибка ${r.error.toFixed(1)}, ${B.say(b)}`);
   log(`опущена: ${B.xyz(ends.low.p)}, локоть ${B.xyz(ends.low.pole)}; на доске ${B.xyz(ends.top.p)}, локоть ${B.xyz(ends.top.pole)}`);
   const a = ends.top, z = ends.low, away = B.passing(a, z, [
     { k: 0.06, p: a.p.clone().add(V(0, -0.003, -0.034)), pole: a.pole }, { k: 0.17, p: a.p.clone().add(V(-0.015, -0.1, -0.035)), pole: V(-0.88, -0.2, 0.42) },
     { k: 0.46, p: V(-0.3, 1.55, 0.08), pole: V(-0.9, -0.45, 0.05) }, { k: 0.73, p: V(-0.35, 1.2, 0.17), pole: V(-0.6, -0.55, -0.45) },
   ]), mir = (v) => ({ ...v, p: B.flip(v.p), pole: B.flip(v.pole) });
+  const between = (v, w, f) => ({ p: v.p.clone().lerp(w.p, f), pole: v.pole.clone().lerp(w.pole, f).normalize(), ...Object.fromEntries(['supination', 'hand', 'deviation'].map((d) => [d, lerp(v[d], w[d], f)])) }); // кисть на полке: начало подбора зависит только от усилия
   return cycle(b, log, {
     rhythm: { total, phases, u: () => 0 }, levels, gear: () => [B.board(P.y - H.dy)],
     pose: (_, t) => {
@@ -118,8 +124,7 @@ function recruit(fig, log, { half = 0.19, bend = 42, levels }) {
       body(e, t); lift(t);
       for (const s of SIDES) {
         const k = up(t, s);
-        if (k > 0.9999) { if (!b.held?.[s]) B.start(b, H, s, P, pole); B.grab(b, H, s, { p: P, pole }, { iters: 40 }); hold[s] = s === 'r' ? P : B.flip(P); } else { const v = away(1 - k); B.put(b, s, s === 'r' ? v : mir(v)); }
-        (b.held ??= {})[s] = k > 0.9999;
+        if (k > 0.9999) { const v = between(ends.top, ends.load, force(t, s)); B.put(b, s, s === 'r' ? v : mir(v)); B.grab(b, H, s, { p: P, pole }, { iters: 40 }); hold[s] = s === 'r' ? P : B.flip(P); } else { const v = away(1 - k); B.put(b, s, s === 'r' ? v : mir(v)); const w = B.part(k, 0.55, 1), h = b.rebase(s); h.quat.premultiply(one.clone().slerp(s === 'r' ? gap : B.flipQ(gap), w)); h.elbow += (own.elbow - near.elbow) * w; }
         b.fingers[s] = B.mixed(SOFT, H.grip, B.part(k, 0.55, 0.97));
       }
       return { at: hold };
