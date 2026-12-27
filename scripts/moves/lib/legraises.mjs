@@ -45,15 +45,27 @@ export function together(b, { up, side = 0, knee = 6, close = [4.6, 1.2], point 
   return SIDES.map((s) => { const k = sign(s), front = V(k * Math.sin(rad(toe)), Math.cos(rad(up)), -Math.sin(rad(up))); return legBy(b, s, { T: dir(up + knee * 0.5, -side - k * close[0]), S: dir(up - knee * 0.5, -side - k * close[1]), front, point }); });
 }
 
+/** Обе кисти держатся за неподвижное место p (правая, левая — отражение): axis — от большого пальца к мизинцу, pole — куда смотрит локоть. Возвращает put(). */
+export function holdAt(b, { p, axis, pole, wrist = 0, girdle }, log) {
+  for (const s of SIDES) Object.assign(b.arm[s], girdle);
+  grab(b, 'r', { p, axis, pole, wrist }, log); b.mirror('r', ['arm']);
+  return (iters = 40) => { const r = b.reach('r', (h) => [at(h.hold, p), along(h.dir, axis), elbowTo(h, pole, 120)], { wrist, stiff: 2, iters, lim: { hand: [-45, 45] } }); b.mirror('r', ['arm']); return r; };
+}
 /**
  * Лёжа на скамье, кисти держат рукоять за головой. bar — [за краем подушки, над ней, от середины до кулака], end — край подушки от таза, м (опора ровная, высота 0).
  * Возвращает { p, put() }: p — место правого кулака.
  */
 export function overheadHold(b, { bar, end, wrist = 0, girdle = { protraction: 6, elevation: 14 }, pole = V(-0.35, 1, -0.1) }, log) {
-  const p = V(-bar[2], bar[1], -(end + bar[0])), axis = V(-1, 0, 0);
-  for (const s of SIDES) Object.assign(b.arm[s], girdle);
-  grab(b, 'r', { p, axis, pole, wrist }, log); b.mirror('r', ['arm']);
-  return { p, put(iters = 40) { const r = b.reach('r', (h) => [at(h.hold, p), along(h.dir, axis), elbowTo(h, pole, 120)], { wrist, stiff: 2, iters, lim: { hand: [-45, 45] } }); b.mirror('r', ['arm']); return r; } };
+  const p = V(-bar[2], bar[1], -(end + bar[0]));
+  return { p, put: holdAt(b, { p, axis: V(-1, 0, 0), pole, wrist, girdle }, log) };
+}
+/**
+ * Подкосы машины Смита (smith и smithopen, гриф ходит в плоскости z, половина ширины half): где за правый взяться на высоте y → { p, axis }.
+ * Их концы — как в src/body/gear/squat.ts; толщина 5 × 5,5 см.
+ */
+export function smithBrace({ z, half = 0.6, y }) {
+  const a = V(-half, 0.66, z - 0.177), c = V(-half, 0.05, z - 0.48);
+  return { p: a.clone().lerp(c, (0.66 - y) / 0.61), axis: c.sub(a).normalize() };
 }
 
 /** Пальцы держат подушку толщиной 6 см сбоку: четыре лежат под ней, большой — сверху, запястье на 3,6 см выше неё (как в lib/legmach-curls.mjs). */

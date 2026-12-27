@@ -1,6 +1,6 @@
 // Подъёмы ног и обратные скручивания: на коврике, на плоской и наклонной скамье, в Смите и в тренажёре.
 import { V, lerp, rad, round, tempo } from './lib/kit.mjs';
-import { Body, SIDES, Y, cm, taking } from './lib/body.mjs';
+import { Body, SIDES, X, Y, along, at, cm, elbowTo, spin, taking, toLine } from './lib/body.mjs';
 import { cycle } from './lib/cycle.mjs';
 import { air, alongside, backOf, behindEars, lieDown, liftsText, matGear } from './lib/supine.mjs';
 import { CLOSED, armTo, floorReport, leg, legDir } from './lib/pilates-supine.mjs';
@@ -11,8 +11,10 @@ import { dress } from './lib/hands.mjs';
 import { root } from './lib/solve.mjs';
 import { curling, handNow, lean, levelAt, onBench, reachTo, say } from './lib/crunches.mjs';
 import { gripFor } from './lib/grip.mjs';
+import { grab } from './lib/still-abs.mjs';
+import { footTo } from './lib/legmach-lying.mjs';
 import { KNURL } from './lib/elbow.mjs';
-import { PAD, atCollarbones, headEdges, hipCurl, kneesToChest, lowThigh, onBall, onSlope, overShoulder, overheadHold, pair, slope, soleOver, together } from './lib/legraises.mjs';
+import { PAD, atCollarbones, headEdges, hipCurl, kneesToChest, lowThigh, onBall, onSlope, holdAt, overShoulder, overheadHold, pair, slope, smithBrace, soleOver, together } from './lib/legraises.mjs';
 
 const HIPS = { iliacus: 0.35, psoas_major: 0.35, rectus_femoris: 0.3 };
 const ABS = { rectus_abdominis: 1, external_oblique: 0.45, transversus_abdominis: 0.45, ...HIPS };
@@ -186,6 +188,47 @@ export const moves = {
     for (const u of [0, 0.5, 1]) { const { r: e } = pose(u), w = b.world(), f = b.joint('foot_r', w), h = b.joint('upper_arm_r', w); log(`u ${u}: тело под ${(Math.atan2(f.y - h.y, f.z - h.z) * 57.3).toFixed(0)}°, шея ${(b.neck.flexion * 3).toFixed(0)}°, голова ${say(b.joint('head', w))}, плечо ${say(h)}, таз ${say(b.hips(w))}, стопа ${say(f)}, рука: ошибка ${e.error.toFixed(1)}, ${b.text()}; ${liftsText(b, TOP)}`); }
     const rhythm = tempo([{ id: 'touch', dur: 0.7 }, { id: 'up', dur: 1.7 }, { id: 'top', dur: 0.3 }, { id: 'down', dur: 2.6 }]);
     return cycle(b, log, { rhythm, pose, levels: { ...ABS, external_oblique: 0.6, transversus_abdominis: 0.6, latissimus_dorsi: 0.5, lower_back: 0.3, gluteal: 0.3 }, gear: () => [{ kind: 'absbench', top: TOP, z: 0, tilt: 0, up, low: 0.95, width: 0.3, thick: 0.07, grip: [...BAR, r] }] });
+  },
+
+  // ---------- в машине Смита и в тренажёре ----------
+  // Гриф лежит на сводах стоп над тазом: таз подкручивается и поднимает его, колени чуть согнуты и не двигаются
+  'n711': (fig, log) => {
+    const slant = 8, b = new Body(fig, { ...gripFor(fig, 0.032, slant, log), slant }), S = { top: 0.45, width: 0.29, thick: 0.06, length: 1.2 }, KNEE = 14, X0 = 0.1, r = 0.014, under = 0.045, ZB = -0.03;
+    const C = hipCurl(b, { floor: S.top, legs: () => pair(b, { thigh: 90, shin: 88, x: X0, point: 0 }), top: [15, 16, 15, 9, -3], sink: PAD.sink, want: PAD.want }, log), sole = b.patch('sole', /^(foot|toes)_r/);
+    let deep = 0.06, high = 1.42; // свод ниже голеностопа, м; где гриф
+    const feet = (y) => { const q = spin(X, 180).multiply(spin(Y, 28 - 7)), l = b.legTo('r', { p: V(-X0, y - deep, ZB + under), q, pole: V(-0.12, 0.25, -1) }); b.mirror('r', ['leg']); return l.knee; };
+    const body = (u) => { C.put(u); let lo = high - 0.2, hi = high + 0.2; for (let i = 0; i < 26; i++) { const m = (lo + hi) / 2; if (feet(m) > KNEE) lo = m; else hi = m; } high = lo; feet(high); return high; };
+    for (let i = 0; i < 6; i++) { body(0); deep += r - 0.0015 - toLine(b.surface(sole), V(-0.3, high, ZB), V(0, high, ZB)).gap; }
+    const G = smithBrace({ z: ZB, y: 0.43 }), arms = holdAt(b, { ...G, pole: V(-1, -0.4, -0.3), girdle: { protraction: 2 } }, log), bars = [], pose = (u) => { const y = round(body(u)); bars.push(y); return { r: arms(), at: { r: G.p }, tracks: { bar: [y, ZB] } }; };
+    for (const u of [0, 0.5, 1]) { const { r: e } = pose(u), w = b.world(); log(`u ${u}: гриф на ${cm(high)}, колено ${b.leg.r.shin.flexion.toFixed(0)}° у ${say(b.joint('shin_r', w))}, голеностоп ${say(b.joint('foot_r', w))}, таз ${say(b.hips(w))}, стопа к голени ${footTo(b).toFixed(0)}°, кожа до грифа ${cm(toLine(b.surface(sole, w), V(-0.3, high, ZB), V(0, high, ZB)).gap - r)}; ${liftsText(b, S.top)}; руки: ошибка ${e.error.toFixed(1)}, ${b.text()}`); }
+    return cycle(b, log, { rhythm: fromTop(0.6, 1.8, 0.3, 1.4), pose, levels: ABS, gear: () => [{ kind: 'bench', ...S, from: round(0.06 - S.length), alone: true }, { kind: 'smithopen', z: ZB, half: 0.6, height: 2.1, plates: [10], stop: round(Math.min(...bars) - 0.095) }] });
+  },
+
+  // gym80 3008: таз стоит на сиденье, рычаг за спиной и рукояти поворачиваются вместе с грудью, валик держит голени
+  'n1574': (fig, log) => {
+    const r = 0.0165, slant = 8, b = new Body(fig, { ...gripFor(fig, r, slant, log), slant }), TOP = 0.62, RISE = 35, low = { spine: [1, 1, 1, 1, 0], neck: -1 }, top = { spine: [9, 12, 13, 11, 6], neck: 5 }, full = rad(sum(top.spine) - sum(low.spine)), chest = b.id('spine_05');
+    const legs = () => pair(b, { thigh: 2, shin: -97, x: 0.1, point: 6, out: 0.05, yaw: 6 }), turned = (v, a) => V(v.x, v.y * Math.cos(a) - v.z * Math.sin(a), v.y * Math.sin(a) + v.z * Math.cos(a));
+    b.spine = { flexion: low.spine };
+    for (let i = 0; i < 4; i++) { b.lie({ top: TOP, width: 0.34, sink: { hips: 0.01, back: 0.008, seat: 0.02 }, tilt: 90, seat: 0, head: low.neck }); legs(); }
+    const pitch = b.pitch, hip = b.hips().setZ(0), trunk = (u) => { b.pitch = pitch; b.spine = { flexion: low.spine.map((v, i) => lerp(v, top.spine[i], u)) }; b.neck = { flexion: lerp(low.neck, top.neck, u) }; b.hipsAt(hip); legs(); for (const s of SIDES) Object.assign(b.arm[s], { protraction: 6, elevation: 6 }); };
+    // ось рычага — точка, вокруг которой поворачивается грудь
+    const m = [0, 1].map((u) => { trunk(u); return V().setFromMatrixPosition(b.world()[chest]); }), d = m[1].clone().sub(m[0]), axle = m[0].clone().add(m[1]).multiplyScalar(0.5).add(V(0, -d.z, d.y).multiplyScalar(0.5 / Math.tan(full / 2)));
+    trunk(0);
+    const sh = b.joint('upper_arm_r'), skin = b.surface(b.patch('rear', /^(pelvis|spine|scapula|clavicle|upper_arm)/, (p, n) => n[2] < 0 && Math.abs(p[0]) < 0.11)), rear = (y) => { let z = Infinity; for (let i = 0; i < skin.length; i += 3) if (Math.abs(skin[i + 1] - y) < 0.02) z = Math.min(z, skin[i + 2]); return z; };
+    // подушки прижаты к коже: у лопаток — двумя краями, у поясницы — серединой
+    const yp = sh.y - 0.08, up = rear(yp + 0.1), down = rear(yp - 0.12), lean = Math.atan2(down - up, 0.22), pad = V(0, yp, (up + down) / 2 + 0.001 + 0.01 * Math.tan(lean)), loin = [TOP + 0.17, rear(TOP + 0.17) + 0.008];
+    const hold = V(-0.17, sh.y + 0.24, sh.z + 0.06), axis = V(0, Math.sin(rad(RISE)), Math.cos(rad(RISE))), pole = V(-0.3, -0.5, 1), go = (p, u) => turned(p.clone().sub(axle), full * u).add(axle);
+    grab(b, 'r', { p: hold, axis, pole, wrist: 0 }, log); b.mirror('r', ['arm']);
+    const shin = b.surface(b.patch('shank front', /^(shin|foot|toes)(_ease\d)?_r/)), yr = b.joint('foot_r').y + 0.095, zr = root((z) => (toLine(shin, V(-0.2, yr, z), V(0.2, yr, z)).gap - 0.055 + 0.004) * 1000, b.joint('foot_r').z + 0.11, b.joint('foot_r').z + 0.12, 1e-3);
+    log(`сиденье ${cm(TOP)}, таз ${say(hip)}, плечо ${say(sh)}, ось рычага ${say(axle)}, поворот ${(full * 57.3).toFixed(0)}°; спина у подушки z ${cm(up)}…${cm(down)}, наклон ${(lean * 57.3).toFixed(1)}°, поясница ${loin.map(cm).join(' ')}; валик ${cm(yr)} ${cm(zr)}, голеностоп ${say(b.joint('foot_r'))}`);
+    const pose = (u, iters = 40) => { trunk(u); const p = go(hold, u), a = turned(axis, full * u), e = turned(pole, full * u), res = b.reach('r', (h) => [at(h.hold, p), along(h.dir, a), elbowTo(h, e, 100)], { iters, stiff: 2, lim: { hand: [-40, 40] } }); b.mirror('r', ['arm']); return { r: res, at: { r: p }, tracks: { lever: round(full * u, 1e5) } }; };
+    for (const u of [0, 0.25, 0.5, 0.75, 1]) {
+      const { r: e } = pose(u, 120), w = b.world(), B = b.surface(b.patch('rear', () => 0), w), n = turned(V(0, Math.sin(lean), Math.cos(lean)), full * u), v = turned(V(0, Math.cos(lean), -Math.sin(lean)), full * u), c = go(pad, u); let gap = Infinity;
+      for (let i = 0; i < B.length; i += 3) { const q = V(B[i], B[i + 1], B[i + 2]).sub(c); if (Math.abs(q.dot(v)) < 0.17 && Math.abs(q.x) < 0.1) gap = Math.min(gap, q.dot(n)); }
+      log(`u ${u}: рука ошибка ${e.error.toFixed(1)}, локоть ${say(b.joint('forearm_r', w))}, плечо ${say(b.joint('upper_arm_r', w))}, голова ${say(b.joint('head', w))}, рукоять ${say(go(hold, u))}, спина до подушки ${(gap * 1000).toFixed(0)} мм, ${b.text()}`);
+    }
+    const from = (p) => [round(p.y - axle.y), round(p.z - axle.z)];
+    return cycle(b, log, { rhythm: fromTop(1, 2.2, 0.3, 1.6), pose, levels: ABS, gear: () => [{ kind: 'crunch3008', seat: [TOP, round(hip.z - 0.13), round(hip.z + 0.27)], loin: loin.map((v) => round(v)), axle: [round(axle.y), round(axle.z)], pad: [...from(pad), round(lean * 57.2958)], hand: [round(-hold.x), ...from(hold), RISE], roller: [round(yr), round(zr)], r }] });
   },
 
   // Скамья вниз головой, рукояти резины у ключиц, трубка идёт через плечи к основанию скамьи: корпус садится, руки не двигаются
