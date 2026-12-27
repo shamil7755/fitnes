@@ -28,6 +28,9 @@ export const GROUPS: Group[] = [
 ];
 
 export const groupById = (id: string) => GROUPS.find((g) => g.id === id);
+/** Короткие названия мышц: для подписей у полосок и меток, где длинные не помещаются. */
+const SHORT: Record<string, string> = { lats: 'Спина', lowerback: 'Поясница', adductors: 'Приводящие' };
+export const groupShort = (id: string) => SHORT[id] ?? groupById(id)?.name ?? 'Мышцы';
 
 export const musclesOf = (groupIds: string[]) => groupIds.flatMap((g) => groupById(g)?.muscles ?? []);
 

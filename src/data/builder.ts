@@ -3,7 +3,9 @@ import { useSyncExternalStore } from 'react';
 import { iconGroup } from './catalog';
 import type { Exercise } from './db';
 import { addPlan, type Plan } from './plans';
+import { trackOf } from './kind';
 import { POPULAR } from './popular';
+import { some } from './say';
 import { TWINS } from './twins';
 import { moveOf } from '../body/moves';
 import { stillOf } from '../body/stills';
@@ -105,7 +107,7 @@ Object.assign(OWN, {
   365: [['barbell'], ['bench']], 1369: [['barbell'], ['bench']], 23: [['barbell'], ['bench']], 105: [['barbell'], SEAT], 733: [['barbell'], ['bench']], 448: [['barbell'], ['bench']], 449: [['barbell'], ['bench']],
   25: [DB, SEAT], 181: [DB, SEAT], 1248: [DB, SEAT], 488: [[...DB, 'backpack'], [...SEAT, 'table']], 1443: [[...DB, 'backpack'], [...SEAT, 'table']], 650: [SEAT],
   1675: [['dips']], 100725: [['bench']], 100724: [['bench']], 1673: [['barbell', 'dumbbells'], ['bench']], 1619: [['band', 'tube'], ANCHOR], 1694: [HOLD_ON], 40: [['band', 'tube'], ['bench']], 561: [['barbell'], ['bench']], 234: [DB, ['bench', 'sofa']], 684: [['gym']],
-  1258: [['step', 'bench']], 483: [RAISED], 100492: [['mini', 'band'], HOLD_ON], 37: [['band', 'tube'], ANCHOR], 30: [['band', 'tube'], ANCHOR],
+  1258: [['step', 'bench']], 483: [RAISED], 203: [RAISED], 854: [SEAT, ['barbell', 'dumbbells', 'backpack']], 100492: [['mini', 'band'], HOLD_ON], 37: [['band', 'tube'], ANCHOR], 30: [['band', 'tube'], ANCHOR],
   118: [['cable'], ['bench']], 705: [['smith'], ['bench']], 708: [['smith'], ['bench']], 1159: [['cable'], SEAT], 133: [['cable'], SEAT], 659: [['cable'], SEAT],
   100695: [HOLD_ON], 416: [HOLD_ON], 326: [['band', 'tube'], ANCHOR], 38: [['band', 'tube'], ANCHOR], 1207: [['band', 'tube'], ANCHOR], 100493: [['mini', 'band'], ANCHOR], 1289: [['band', 'tube'], ANCHOR], 100494: [['cuffs'], SEAT], 100719: [['mini', 'band'], SEAT],
 } satisfies typeof OWN);
@@ -119,11 +121,12 @@ export function needs(e: Exercise): string[][] {
   let weight = false;
   for (const k of e.equipment.toLowerCase().replace(/ё/g, 'е').split(', ')) {
     if (/^(свой вес|коврик|без снаряда|стена|полотенце|палка|гимнастическая палка|мат|слайдеры|)$/.test(k)) continue;
-    if (/гантел/.test(k)) { add(...light); weight = true; } else if (/^штанга$|ez-гриф|блин/.test(k)) { add('barbell'); weight = true; } else if (k === 'гиря') add('kettlebell');
-    else if (k === 'резинка') add('mini', 'band'); else if (k === 'резина') { if (/петл/.test(n)) add('band', 'mini'); else add('band', 'tube'); } else if (k === 'утяжелители') add('cuffs'); else if (k === 'турник') add('bar'); else if (k === 'брусья') add('dips'); else if (k === 'кольца') add('trx');
+    if (k === 'машина смита') add('smith'); else if (/^(петли|кольца)/.test(k)) add('trx'); else if (k === 'римский стул') add('hyper'); else if (/^гравитрон/.test(k)) add('gravitron'); else if (k === 'кистевой эспандер') add('grip'); else if (k === 'пояс с грузом') add('barbell', 'dumbbells', 'backpack');
+    else if (/гантел/.test(k)) { add(...light); weight = true; } else if (/^штанга$|ez-гриф|блин/.test(k)) { add('barbell'); weight = true; } else if (k === 'гиря') add('kettlebell');
+    else if (k === 'резинка') add('mini', 'band'); else if (k === 'резина') { if (/петл/.test(n)) add('band', 'mini'); else add('band', 'tube'); } else if (k === 'утяжелители') add('cuffs'); else if (k === 'турник') add('bar'); else if (k === 'брусья') add('dips');
     else if (k === 'наклонная скамья') add('bench'); else if (k === 'скамья') add(...SEAT); else if (k === 'фитбол') add('ball'); else if (k === 'ролик для пресса') add('roller');
     else if (k === 'стул') add('chair'); else if (k === 'стол') add('table'); else if (k === 'опора') add('chair', 'table', 'sofa'); else if (k === 'дверной проем') add('door'); else if (k === 'степ-платформа') add(...RAISED); else if (k === 'рюкзак') add('backpack');
-    else if (k === 'блок') add('cable'); else if (k === 'тренажер') add(machine(n)); else if (k === 'опора') add('chair', 'table', 'sofa'); else add('gym');
+    else if (k === 'блок') add('cable'); else if (k === 'тренажер') add(machine(n)); else add('gym');
   }
   if (/кроссовер|блоке|блока/.test(n)) add('cable');
   else if (/тренажер|гравитрон|гакк|смит|машине|глют-драйв|т-грифа|скотта|жим ногами/.test(n)) add(machine(n));
@@ -235,7 +238,6 @@ export function offers(all: Exercise[], id: string, a: Answers): Exercise[] {
 
 // ── Сколько и как ──
 
-const some = (n: number, one: string, few: string, many: string) => `${n} ${n % 10 === 1 && n % 100 !== 11 ? one : n % 10 > 1 && n % 10 < 5 && (n % 100 < 10 || n % 100 > 20) ? few : many}`;
 export { some };
 const REST: Record<string, number> = { mass: 1.5, power: 2.5, endure: 1, slim: 1, keep: 1.25 };
 /** Минут на одно упражнение: подход, отдых и минута на то, чтобы подойти к снаряду. */
@@ -284,23 +286,23 @@ export function splitDays(a: Answers): SplitDay[] {
   return days.map(({ name, muscles, full }) => ({ muscles, name: MUSCLES.filter((m) => m.main && full.includes(m.id)).every((m) => muscles.includes(m.id)) ? name : muscles.length > 3 ? (muscles.every((x) => MUSCLES.find((m) => m.id === x)!.low) ? 'Ноги' : 'Свой набор') : title(muscles) }));
 }
 
-const HOLD = /прогулка|переноска|боковая ходьба|боковая планка|планка(?! с)|удержани|холд|стульчик|изометри|упор «угол»|^уголок|вис на|арч-боди|столик/;
 const SIDES = /одной ног|одной рук|одну рук|на носок|болгарск|сплит|выпад|реверанс|зашаг|птица-собака|мертвый жук|поочеред|попеременн|отведение (прямой )?ног|приведение|ракушк|«ослик» на чет|гидрант|боковая планка|концентрированные|концентрированный подъем гантели|скалолаз/;
-const BIG = /(?<!французский )жим(?! ладон)|присед|тяга(?! к лицу)|станов|румын|выпад|хип-траст/;
+const BIG = /жим(?! ладон)|присед|тяга(?! к лицу)|станов|румын|выпад|хип-траст/;
 /** Подходы и повторения для упражнения под цель. */
 export function planOf(e: Exercise, a: Answers): string {
   const n = e.name.toLowerCase().replace(/ё/g, 'е'), g = a.goal ?? 'mass', sets = some(a.sets, 'подход', 'подхода', 'подходов'), side = SIDES.test(n) ? ' на каждую сторону' : '';
-  if (g === 'yoga') return '30–60 секунд, дышите ровно';
-  if (g === 'pilates') return '8–10 повторений медленно';
-  if (g === 'stretch') return '2 подхода по 30–45 секунд';
+  const held = trackOf(e) === 'time'; // план — в том же, чем упражнение записывают
+  if (g === 'yoga') return held ? '30–60 секунд, дышите ровно' : '8–10 повторений, дышите ровно';
+  if (g === 'pilates') return held ? '30–45 секунд медленно' : '8–10 повторений медленно';
+  if (g === 'stretch') return held ? '2 подхода по 30–45 секунд' : '2 подхода по 10–12 повторений';
   const how = instead(e, a), tail = how ? `, ${how}` : '';
-  if (e.groups[0] === 'neck' && /изометр|растяж/.test(n)) return `${sets} по 15–20 секунд без рывков`;
+  if (e.groups[0] === 'neck' && held) return `${sets} по 15–20 секунд без рывков`;
   if (e.groups[0] === 'neck') return `${sets} по 10–15 повторений без рывков`;
-  if (HOLD.test(n)) return `${sets} по ${a.level === 'novice' ? '20–30' : '30–60'} секунд${side}`;
+  if (held) return `${sets} по ${a.level === 'novice' ? '20–30' : '30–60'} секунд${side}`;
   if (a.reps) return `${sets} по ${some(a.reps, 'повторению', 'повторения', 'повторений')}${side}${tail}`;
   if (/подтягивания(?! коленей)|отжимания/.test(n) && !/гравитрон|австрал/.test(n)) return `${sets}, оставляя 1–2 повторения в запасе`;
   const own = !needs(e).some((x) => ['dumbbells', 'barbell', 'kettlebell', 'scott', 'smith', 'legpress', 'hack', 'legext', 'legcurl', 'thigh', 'glute', 'calf', 'cable', 'hammer', 'peck', 'tbar', 'gravitron', 'other', 'gym', 'band', 'tube', 'mini', 'cuffs'].includes(x[0])) || /бутылк/.test(how);
-  const small = !BIG.test(n), reps = /calves|abs|forearm/.test(e.groups[0]) || own ? (g === 'power' ? '10–15' : '15–20') : g === 'endure' ? '15–20' : g === 'power' ? (small ? '8–10' : '4–6') : g === 'slim' ? (small ? '15–20' : '12–15') : g === 'keep' ? (small ? '12–15' : '10–12') : small ? '10–12' : '8–10';
+  const small = !BIG.test(n.replace(/французский жим/g, '')), reps = /calves|abs|forearm/.test(e.groups[0]) || own ? (g === 'power' ? '10–15' : '15–20') : g === 'endure' ? '15–20' : g === 'power' ? (small ? '8–10' : '4–6') : g === 'slim' ? (small ? '15–20' : '12–15') : g === 'keep' ? (small ? '12–15' : '10–12') : small ? '10–12' : '8–10';
   return `${sets} по ${reps} повторений${side}${tail}`;
 }
 

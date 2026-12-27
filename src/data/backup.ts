@@ -5,7 +5,9 @@ import { answer } from './builder';
 import { fullDate, today } from './dates';
 
 export type Copy = Awaited<ReturnType<typeof exportAll>>;
-type Table = 'exercises' | 'sets' | 'programs' | 'days' | 'dayItems' | 'measures';
+type Table = 'exercises' | 'sets' | 'programs' | 'days' | 'dayItems' | 'measures' | 'workouts';
+/** Копии старше 0.61 были первой версии: без списка тренировок. */
+const VERSION = 2;
 
 /** Записи, которые были до восстановления из файла, — в отдельной базе, чтобы ошибка с файлом их не задела. */
 const before = new Dexie('fitnes-before') as Dexie & { copies: EntityTable<{ id: number; at: number; data: Copy }, 'id'> };
@@ -53,6 +55,7 @@ const RULES: Record<Table, (r: Row) => Row | null> = {
   days: (r) => (key(r.id) && key(r.programId) && text(r.name) ? { ...r, note: text(r.note), order: num(r.order) ? r.order : 0 } : null),
   dayItems: (r) => (key(r.id) && key(r.dayId) && key(r.exerciseId) ? { ...r, plan: text(r.plan), order: num(r.order) ? r.order : 0 } : null),
   measures: (r) => (key(r.id) && text(r.kind) && day(r.date) && num(r.value) ? r : null),
+  workouts: (r) => (key(r.id) && day(r.date) && num(r.from) && num(r.to) ? r : null),
 };
 
 /** Что в файле. bad — сколько строк испорчено: они не восстановятся. Файл не подходит — ошибка с объяснением. */
@@ -60,10 +63,10 @@ export function readCopy(raw: string): { copy: Copy; bad: number } {
   let file: Row;
   try { file = JSON.parse(raw); } catch { throw new Error('Файл повреждён, или это не копия дневника.'); }
   if (file?.app !== 'fitnes') throw new Error('Это не копия дневника тренировок.');
-  if (num(file.version) && file.version > 1) throw new Error('Копия сделана в более новой версии дневника. Сначала обновите приложение: Ещё → Настройки.');
+  if (num(file.version) && file.version > VERSION) throw new Error('Копия сделана в более новой версии дневника. Сначала обновите приложение: Ещё → Настройки.');
   if (!Array.isArray(file.exercises) || !Array.isArray(file.sets) || !file.exercises.length) throw new Error('В файле нет записей дневника: он обрезан или повреждён.');
   let bad = 0;
-  const out: Row = { app: 'fitnes', version: 1, exportedAt: text(file.exportedAt) };
+  const out: Row = { app: 'fitnes', version: VERSION, exportedAt: text(file.exportedAt) };
   for (const [name, rule] of Object.entries(RULES)) {
     const list = Array.isArray(file[name]) ? (file[name] as Row[]) : [];
     out[name] = list.flatMap((r) => { const ok = r && typeof r === 'object' ? rule(r) : null; if (!ok) bad++; return ok ?? []; });
@@ -81,24 +84,29 @@ export const sumNow = async () => sumOf({ sets: await db.sets.toArray(), program
 
 // ── Восстановление ──
 
-async function replace(data: Copy) {
-  await importAll(data);
+/** После замены записей. Каталог не скачался — не беда: он дополнится при следующем запуске, а записи уже на месте. */
+async function settleIn() {
   // Копия могла быть сделана в старой версии: каталог дополняется, как при обновлении. Начатая тренировка и отметки опроса — из прежних записей.
   for (const k of ['fitnes.catalog', 'fitnes.workout', 'fitnes.finished', 'fitnes.finishedAt']) localStorage.removeItem(k);
   answer({ picks: {} });
-  await ensureCatalog();
-  await ensureExtra();
-  await ensureKegel();
+  await ensureCatalog().then(ensureExtra).then(ensureKegel).catch((e) => console.error('Каталог дополнится позже', e));
 }
 /** Заменить записи на записи из файла. Прежние остаются про запас. */
 export async function restore(data: Copy) {
-  const now = await exportAll();
+  const now = await exportAll(), old = await before.copies.get(1);
   try {
     await before.copies.put({ id: 1, at: Date.now(), data: now });
   } catch {
     throw new Error('Не хватает места, чтобы придержать нынешние записи. Сначала сохраните их в файл.');
   }
-  await replace(data);
+  try {
+    await importAll(data);
+  } catch (e) {
+    // Записи не тронуты — значит, и отложенные остаются прежними: иначе «Вернуть как было» возвращать уже нечего.
+    await (old ? before.copies.put(old) : before.copies.delete(1));
+    throw e;
+  }
+  await settleIn();
 }
 /** Что было до последнего восстановления. */
 export const keptCopy = async () => { const k = await before.copies.get(1); return k && { at: k.at, sum: sumOf(k.data) }; };

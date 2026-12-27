@@ -1,0 +1,42 @@
+/* Карточка упражнения */
+.memo { display: flex; gap: 10px; align-items: flex-start; padding: 10px 14px; min-height: 44px; border: 1px dashed var(--dim); border-radius: 12px; background: none; text-align: left; font-size: 14.5px; line-height: 1.4; }
+.memo svg { flex: none; margin-top: 1px; color: var(--accent); }
+.memo span { min-width: 0; overflow-wrap: anywhere; white-space: pre-line; }
+.last { display: flex; flex-direction: column; gap: 10px; padding: 14px 16px; }
+.enter { display: flex; flex-direction: column; gap: 10px; }
+.enter-top { display: flex; align-items: center; gap: 10px; }
+.enter-top.wide { justify-content: space-between; }
+.enter-top .link { gap: 8px; }
+.btn.add { min-height: 54px; font-size: 16px; }
+.just { min-height: 44px; margin: -4px 0 -8px; }
+.just b { color: var(--text); font-weight: 600; }
+.just small { display: block; font-size: 12.5px; }
+.time-it { gap: 12px; }
+.time-it b { font-size: 20px; color: var(--accent); }
+.time-it span { font-weight: 500; font-size: 14px; }
+.rest-row { display: flex; align-items: center; gap: 8px; min-height: 44px; margin: -4px 0 -8px; padding: 0; border: 0; background: none; color: var(--muted); font-size: 14px; text-align: left; }
+.rest-row span { flex: 1; min-width: 0; }
+.rest-row b { color: var(--accent); white-space: nowrap; }
+.tools { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 8px; }
+.tools button { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 5px; min-height: 64px; padding: 8px 2px; border: 1px solid var(--line); border-radius: 14px; background: var(--card); font-size: 12.5px; font-weight: 600; }
+.tools svg { color: var(--accent); }
+.hist-head { display: flex; align-items: center; justify-content: space-between; padding: 4px 14px 0 16px; }
+.hist-head .link { gap: 6px; }
+.hist-more { width: 100%; min-height: 50px; border: 0; border-top: 1px solid var(--line); background: none; color: var(--accent); font-weight: 600; }
+
+/* Окна карточки */
+.warm-list { display: flex; flex-direction: column; border: 1px solid var(--line); border-radius: 12px; overflow: hidden; flex: none; }
+.warm-step { display: flex; align-items: center; gap: 12px; min-height: 56px; padding: 8px 14px; border: 0; border-top: 1px solid var(--line); background: none; text-align: left; }
+.warm-step:first-child { border-top: 0; }
+.warm-step small { display: block; font-size: 13px; color: var(--muted); }
+.warm-work { display: flex; flex-direction: column; gap: 8px; }
+.bar-plates { display: flex; align-items: center; gap: 3px; height: 78px; }
+.bar-plates b { display: grid; place-items: center; padding: 0 3px; border-radius: 6px; background: var(--accent); color: var(--accent-ink); font-size: 12.5px; font-variant-numeric: tabular-nums; }
+.bar-plates .rod { width: 26px; height: 8px; border-radius: 3px 0 0 3px; background: var(--faint); }
+.bar-plates .rod.end { flex: 1; max-width: 90px; border-radius: 0 3px 3px 0; opacity: .6; }
+.bar-seg button { min-width: 46px; }
+.tune-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 48px; padding: 0; border: 0; background: none; text-align: left; font-weight: 600; }
+.tune-row small { display: block; font-size: 13px; font-weight: 400; color: var(--muted); }
+.popup textarea.input { resize: none; flex: none; line-height: 1.4; }
+.popup > .search { flex: none; }
+.popup > .hints { flex: none; }

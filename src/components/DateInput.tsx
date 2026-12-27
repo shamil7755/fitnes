@@ -1,11 +1,12 @@
 import { useState } from 'react';
 import { fullDate, today } from '../data/dates';
+import { workDate } from '../data/workout';
 import { Icon } from '../nav';
 
-/** Дата новой записи: сегодня, пока не выбрали другую. Выбранная действует до конца дня — экран может простоять открытым и до завтра. */
+/** Дата новой записи: сегодня (или день, когда началась идущая тренировка), пока не выбрали другую. Выбранная действует до конца дня — экран может простоять открытым и до завтра. */
 export function useDay() {
   const [picked, pick] = useState({ day: '', on: '' });
-  return [() => (picked.day && picked.on === today() ? picked.day : today()), (day: string) => pick({ day, on: today() })] as const;
+  return [() => (picked.day && picked.on === today() ? picked.day : workDate()), (day: string) => pick({ day, on: today() })] as const;
 }
 
 /**

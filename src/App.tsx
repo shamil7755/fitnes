@@ -1,19 +1,22 @@
 import { PhotoView, Photos } from './screens/Photos';
 import { Toasts } from './toast';
 import { Tour } from './tour/Tour';
-import { remaining, timer, useTimer } from './data/timer';
+import { remaining, timer, useMode, useRest } from './data/timer';
 import { show } from './components/Stopwatch';
+import { setBack } from './back';
 import { click } from './sound';
 import { Activity, memo, useEffect, useLayoutEffect, useMemo, useRef, useState, type Dispatch, type ReactNode, type RefObject, type SetStateAction } from 'react';
 import { useSettings } from './data/settings';
 import { Bar, Icon, NavContext, type Nav, type Route, type Tab } from './nav';
 import { Broken, Guard } from './components/Guard';
 import { Home } from './screens/Home';
-import { ExerciseEdit, ExerciseLog, GroupList, Groups } from './screens/Exercises';
+import { ExerciseEdit, GroupList, Groups } from './screens/Exercises';
+import { ExerciseLog } from './screens/Card';
+import { Progress, Records } from './screens/Progress';
 import { DayPlan, PickExercise, PlanView, ProgramDays, Programs } from './screens/Programs';
 import { BuildStep } from './screens/Build';
 import { Calendar, ResultDay } from './screens/Results';
-import { BackupScreen, MeasureDetail, Measures, MoreMenu, NotifyScreen, Progress, SettingsScreen, TimerScreen } from './screens/More';
+import { BackupScreen, MeasureDetail, Measures, MoreMenu, NotifyScreen, SettingsScreen, TimerScreen } from './screens/More';
 
 const ROOTS: Record<Tab, Route> = {
   home: { s: 'home' },
@@ -37,19 +40,20 @@ function render(r: Route) {
     case 'groups': return <Groups />;
     case 'group': return <GroupList id={r.id} />;
     case 'exercise': return <ExerciseLog id={r.id} dayId={r.dayId} itemId={r.itemId} />;
-    case 'exerciseEdit': return <ExerciseEdit group={r.group} />;
+    case 'exerciseEdit': return <ExerciseEdit id={r.id} group={r.group} />;
     case 'programs': return <Programs />;
     case 'program': return <ProgramDays id={r.id} />;
     case 'plan': return <PlanView id={r.id} />;
     case 'build': return <BuildStep step={r.step} />;
     case 'day': return <DayPlan id={r.id} />;
-    case 'pick': return <PickExercise dayId={r.dayId} />;
+    case 'pick': return <PickExercise dayId={r.dayId} itemId={r.itemId} />;
     case 'calendar': return <Calendar />;
     case 'resultDay': return <ResultDay date={r.date} muscle={r.muscle} />;
     case 'more': return <MoreMenu />;
     case 'measures': return <Measures />;
     case 'measure': return <MeasureDetail kind={r.kind} />;
-    case 'progress': return <Progress />;
+    case 'progress': return <Progress id={r.id} />;
+    case 'records': return <Records />;
     case 'timer': return <TimerScreen />;
     case 'notify': return <NotifyScreen />;
     case 'settings': return <SettingsScreen />;
@@ -132,6 +136,8 @@ export function App() {
 
   const appRef = useRef<HTMLDivElement>(null);
   useSwipeBack(appRef, nav.canBack, nav.back);
+  const deep = stack.length - 1, home = stacks.home.length - 1;
+  useEffect(() => setBack(tab === 'home' ? home : deep + 1 + home, deep ? nav.back : () => setTab('home')), [tab, home, deep, nav]);
   const s = useSettings();
 
   /** Открыть вкладку на том месте, где её оставили, а с start — с её начала. */
@@ -171,13 +177,13 @@ export function App() {
 
 /** Плашка над вкладками, пока идёт отдых — видно время на любом экране. */
 function MiniTimer({ hidden }: { hidden: boolean }) {
-  const t = useTimer();
-  if (hidden || !t.running || t.mode !== 'timer') return null;
+  const t = useRest(), mode = useMode();
+  if (!t.running || (hidden && mode === 'timer')) return null;
   return (
     <div className="mini-timer" role="timer">
       <span className="faint">Отдых</span>
       <b className="num">{show(remaining(t))}</b>
-      <button className="link" onClick={() => timer.reset()}>Пропустить</button>
+      <button className="link" onClick={() => timer.reset('timer')}>Пропустить</button>
     </div>
   );
 }

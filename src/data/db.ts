@@ -15,6 +15,14 @@ export interface Exercise {
   howLang?: 'en';
   /** Чем меряют подход, если человек поменял сам: повторения, время, расстояние. */
   track?: 'reps' | 'time' | 'dist';
+  /** Свой отдых после подхода, с; 0 — таймер не нужен. Нет — как у похожих упражнений. */
+  rest?: number;
+  /** Заметка к упражнению: настройка тренажёра, хват. */
+  memo?: string;
+  /** Вес грифа, кг, если он не обычный. */
+  bar?: number;
+  /** Своё упражнение убрали, но подходы в нём остались: в списках не показываем. */
+  gone?: boolean;
   /** Когда добавили в избранное; нет — не в избранном. */
   fav?: number;
 }
@@ -27,6 +35,12 @@ export interface WorkSet {
   weight: number;
   /** RPE 0–11, шаг 0,5: 10 — отказ, 9 — оставался 1 повтор. У старых подходов нет. */
   rpe?: number;
+  /** Сколько длился, с: планка, бег. */
+  sec?: number;
+  /** Расстояние, м. */
+  dist?: number;
+  /** Разминочный: не считается ни в рекордах, ни в плане. */
+  warm?: boolean;
   comment: string;
   createdAt: number;
 }
@@ -35,6 +49,8 @@ export interface Program {
   id: number;
   name: string;
   order: number;
+  /** Когда добавили: раньше это было видно по порядку, а перестановка его меняет. */
+  at?: number;
 }
 
 export interface Day {
@@ -51,6 +67,20 @@ export interface DayItem {
   exerciseId: number;
   plan: string;
   order: number;
+  /** Без отдыха переходить к следующему упражнению дня: суперсет. */
+  link?: boolean;
+}
+
+/** Законченная тренировка: дата начала, со скольки и до скольки. */
+export interface Training {
+  id: number;
+  date: string;
+  from: number;
+  to: number;
+  dayId?: number;
+  name?: string;
+  /** Лёгкая неделя. */
+  light?: boolean;
 }
 
 export interface Measure {
@@ -76,6 +106,7 @@ export const db = new Dexie('fitnes') as Dexie & {
   dayItems: EntityTable<DayItem, 'id'>;
   measures: EntityTable<Measure, 'id'>;
   photos: EntityTable<Photo, 'id'>;
+  workouts: EntityTable<Training, 'id'>;
 };
 
 db.version(1).stores({
@@ -89,9 +120,10 @@ db.version(1).stores({
 
 db.version(2).stores({ exercises: '++id, name, catalogId' });
 db.version(3).stores({ photos: '++id, date' });
+db.version(4).stores({ workouts: '++id, date' });
 
 /** Версия каталога: при смене обновляем названия и технику по catalogId, добавляем новые упражнения. */
-const CATALOG_VERSION = 9;
+const CATALOG_VERSION = 10;
 const CATALOG_KEY = 'fitnes.catalog';
 
 type Row = [number, string, string[], string, string, number];
@@ -192,26 +224,28 @@ db.on('populate', async (tx) => {
 });
 
 export async function exportAll() {
-  const [exercises, sets, programs, days, dayItems, measures] = await Promise.all([
+  const [exercises, sets, programs, days, dayItems, measures, workouts] = await Promise.all([
     db.exercises.toArray(),
     db.sets.toArray(),
     db.programs.toArray(),
     db.days.toArray(),
     db.dayItems.toArray(),
     db.measures.toArray(),
+    db.workouts.toArray(),
   ]);
-  return { app: 'fitnes', version: 1, exportedAt: new Date().toISOString(), exercises, sets, programs, days, dayItems, measures };
+  return { app: 'fitnes', version: 2, exportedAt: new Date().toISOString(), exercises, sets, programs, days, dayItems, measures, workouts };
 }
 
 /** Заменить все записи разом: не получилось — остаются прежние. Файл проверяет backup.ts. */
 export async function importAll(data: Awaited<ReturnType<typeof exportAll>>) {
-  await db.transaction('rw', [db.exercises, db.sets, db.programs, db.days, db.dayItems, db.measures], async () => {
-    await Promise.all([db.exercises.clear(), db.sets.clear(), db.programs.clear(), db.days.clear(), db.dayItems.clear(), db.measures.clear()]);
+  await db.transaction('rw', [db.exercises, db.sets, db.programs, db.days, db.dayItems, db.measures, db.workouts], async () => {
+    await Promise.all([db.exercises.clear(), db.sets.clear(), db.programs.clear(), db.days.clear(), db.dayItems.clear(), db.measures.clear(), db.workouts.clear()]);
     await db.exercises.bulkPut(data.exercises);
     await db.sets.bulkPut(data.sets);
     await db.programs.bulkPut(data.programs);
     await db.days.bulkPut(data.days);
     await db.dayItems.bulkPut(data.dayItems);
     await db.measures.bulkPut(data.measures);
+    await db.workouts.bulkPut(data.workouts ?? []); // копия, отложенная версией до 0.61, учёта тренировок не знала
   });
 }

@@ -36,7 +36,7 @@ await step('подход записан', async () => {
   await page.locator('[data-tour=tab-exercises]').tap();
   await page.locator('[data-tour=ex-search]').fill('жим штанги лёжа');
   await page.locator('[data-tour=gr-pop] .item').first().tap();
-  await page.getByLabel('Записать подход').tap();
+  await page.locator('[data-tour=card-add]').tap();
   await see('Записано:');
 });
 await step('без интернета открывается, подход на месте', async () => {
@@ -47,5 +47,6 @@ await step('без интернета открывается, подход на 
   await see('Все упражнения');
 });
 await step('ошибок на странице нет', async () => { if (errors.length) throw new Error('есть ошибки'); });
-await browser.close();
+// Без сервера браузер иногда закрывается долго — ждать его незачем.
+await Promise.race([browser.close(), new Promise((ok) => setTimeout(ok, 5000))]);
 process.exit(0);

@@ -1,0 +1,55 @@
+/* Главная */
+.home { gap: 12px; }
+.next { display: flex; flex-direction: column; gap: 12px; padding: 14px 16px 16px; }
+.next-head { font-size: 13px; color: var(--muted); }
+.next-head .on { color: var(--accent); font-weight: 700; }
+.next-day { display: flex; align-items: center; gap: 8px; margin: -8px 0 -4px; padding: 0; border: 0; background: none; text-align: left; font-size: 13px; line-height: 1.45; color: var(--muted); }
+.next-day > span:first-child { flex: 1; min-width: 0; }
+.next-day b { display: block; margin-bottom: 2px; font-size: 18px; line-height: 1.25; color: var(--text); }
+.next-pics { flex: none; display: flex; }
+.next-pics .ex-pic { width: 66px; }
+.next-pics .ex-pic + .ex-pic { margin-left: -3px; }
+.next-pics .ex-pic img, .next-pics .ex-pic .group-pic { width: 66px; height: 66px; margin: 0; }
+@media (max-width: 379px) { .next-pics .ex-pic:nth-child(3) { display: none; } }
+
+.week { display: grid; grid-template-columns: repeat(7, 1fr); text-align: center; font-size: 12.5px; color: var(--muted); }
+.week > * { padding: 0; border: 0; background: none; color: inherit; font-size: inherit; }
+.week i { display: grid; place-items: center; width: 34px; height: 34px; margin: 5px auto 0; border: 1.5px solid var(--line); border-radius: 50%; font: 600 13.5px var(--body); font-variant-numeric: tabular-nums; }
+.week .now i { border-color: var(--accent); color: var(--text); }
+.week .done i { border-color: var(--accent); background: var(--accent); color: var(--accent-ink); }
+.week button.done { min-height: 44px; }
+
+.light-week { display: flex; flex-direction: column; gap: 4px; padding-bottom: 6px; font-size: 14px; line-height: 1.45; }
+.light-week b { display: flex; align-items: center; gap: 8px; font-size: 15px; }
+.light-week b svg { color: var(--accent); }
+.light-week .row-between { justify-content: flex-start; gap: 18px; }
+
+.home .avatar { gap: 10px; padding: 14px 16px 16px; }
+.home .avatar .seg button { flex: 1 1 auto; }
+.figure { position: relative; }
+.figure .due { position: absolute; left: 0; bottom: 6px; z-index: 1; background: color-mix(in srgb, var(--dim) 85%, transparent); }
+.figure .due[aria-pressed='true'] { background: var(--accent); }
+.avatar button.chip { min-height: 38px; padding: 5px 12px; font-size: 13px; }
+.avatar .figure .chip { min-height: 32px; padding: 5px 11px; font-size: 12.5px; }
+
+/* Подходы на мышцу: рамка — ориентир */
+.volume { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 9px 10px; align-items: center; margin-top: 14px; font-size: 14px; }
+.volume .b { position: relative; height: 10px; border-radius: 5px; background: var(--dim); }
+.volume .b i { position: absolute; inset: 0 auto 0 0; border-radius: 5px; background: var(--accent); }
+.volume .b u { position: absolute; top: -3px; bottom: -3px; border: 1.5px solid color-mix(in srgb, var(--accent) 65%, transparent); border-radius: 5px; }
+.volume b { min-width: 26px; text-align: right; font-variant-numeric: tabular-nums; }
+.volume .none { color: var(--muted); }
+
+.weeks-bars { display: block; margin-top: 12px; }
+.weeks-bars path { fill: color-mix(in srgb, var(--accent) 30%, var(--card)); transition: fill .15s; }
+.weeks-bars path.on { fill: var(--accent); }
+.weeks-bars rect { fill: transparent; cursor: pointer; }
+
+.totals { width: 100%; border-collapse: collapse; font-size: 14.5px; font-variant-numeric: tabular-nums; }
+.totals th { padding: 0 0 9px; font-size: 13px; font-weight: 600; color: var(--muted); text-align: right; }
+.totals td, .totals tbody th { padding: 12px 0; border-top: 1px solid var(--line); text-align: right; font-weight: 700; }
+.totals tr > :first-child { text-align: left; }
+.totals tbody th { font-size: inherit; font-weight: 400; color: var(--text); }
+.totals tr > :not(:first-child) { padding-left: 8px; }
+.card:has(> .totals) { padding-bottom: 5px; }
+@media (max-width: 359px) { .home .avatar .seg button { font-size: 12.5px; padding: 0 2px; } .totals { font-size: 13.5px; } .totals th { font-size: 12.5px; } }

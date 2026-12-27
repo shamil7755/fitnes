@@ -26,7 +26,7 @@ function watch(l: () => void) {
       used = new Set(ids);
       if (all) { all = [...all]; ls.forEach((x) => x()); }
     }, failed);
-    liveQuery(() => db.exercises.orderBy('name').toArray()).subscribe((list) => { all = list; ls.forEach((x) => x()); }, failed);
+    liveQuery(async () => (await db.exercises.orderBy('name').toArray()).filter((e) => !e.gone)).subscribe((list) => { all = list; ls.forEach((x) => x()); }, failed);
   }
   return () => ls.delete(l);
 }

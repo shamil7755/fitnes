@@ -2,6 +2,10 @@
 import { useEffect, useRef, type ReactNode } from 'react';
 
 const open: (() => void)[] = [];
+let changed = () => {};
+/** Сколько окон открыто, и позвать, когда их число изменится: по ним «Назад» на Android знает, что закрывать (back.ts). */
+export const openCount = () => open.length;
+export const watchOpen = (f: () => void) => { changed = f; };
 /** Закрыть верхнее окно. false — окон нет. */
 export function closeTop() {
   const f = open.at(-1);
@@ -15,8 +19,9 @@ export function useClosing(onClose: () => void) {
   useEffect(() => {
     const close = () => last.current(), esc = (e: KeyboardEvent) => { if (e.key === 'Escape' && open.at(-1) === close) close(); };
     open.push(close);
+    changed();
     window.addEventListener('keydown', esc);
-    return () => { open.splice(open.indexOf(close), 1); window.removeEventListener('keydown', esc); };
+    return () => { open.splice(open.indexOf(close), 1); changed(); window.removeEventListener('keydown', esc); };
   }, []);
 }
 

@@ -8,7 +8,7 @@ import { today } from '../data/dates';
 import { kegelCue, kegelSound } from '../sound';
 import { holdAwake } from '../awake';
 import { toast, undo } from '../toast';
-import { DayHead, SetEditor, SetList } from './Exercises';
+import { DayHead, SetEditor, SetList } from '../components/Sets';
 import { Popup } from '../components/Popup';
 import { TourLink } from '../tour/Tour';
 import { useCardStart } from '../tour/look';
@@ -381,13 +381,13 @@ export function KegelLog({ ex, strip }: { ex: Exercise; strip?: ReactNode }) {
             {[...byDate.entries()].map(([d, list]) => (
               <div key={d}>
                 <DayHead date={d} onEdit={() => setPicked(list.at(-1)!)} />
-                <SetList sets={list} onTap={setPicked} kegel />
+                <SetList sets={list} ex={ex} onTap={setPicked} />
               </div>
             ))}
           </div>
         )}
         <TourLink id="kegel" />
-        {picked && <SetEditor set={picked} sets={byDate.get(picked.date)} onClose={closePicked} kegel />}
+        {picked && <SetEditor set={picked} sets={byDate.get(picked.date)} onClose={closePicked} />}
         {help && <Help onClose={closeHelp} />}
         {about && <About p={about} onClose={closeAbout} />}
         {edit && (

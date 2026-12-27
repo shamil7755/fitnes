@@ -6,7 +6,9 @@ export interface Settings {
   distance: 'km' | 'mi';
   sound: boolean;
   vibrate: boolean;
-  restSeconds: number;
+  /** Отдых после тяжёлых упражнений и после лёгких, с. У упражнения может быть свой. */
+  restHeavy: number;
+  restLight: number;
   /** Дни недели напоминания: 0 — понедельник … 6 — воскресенье. */
   remindDays: number[];
   theme: ThemeId;
@@ -30,6 +32,8 @@ export interface Settings {
   pushRest: boolean;
   /** Цели по замерам: вид замера → значение (кг или см). */
   goals: Record<string, number>;
+  /** С какого значения шли к цели: по нему видно, набрать надо или сбросить, и сколько пройдено. */
+  goalFrom: Record<string, number>;
   /** Экран не гаснет, пока открыт дневник. */
   awake: boolean;
   /** Сигналы слышно всегда: и при выключенном экране, и в беззвучном режиме. Цена — останавливается чужая музыка. */
@@ -44,9 +48,9 @@ export type TimerStyle = 'ring' | 'digits' | 'bar' | 'fill';
 export const SOUND_EVENTS: { id: SoundEvent; name: string; sub: string }[] = [
   { id: 'restSoon', name: 'Скоро конец отдыха', sub: 'Пора подходить к снаряду' },
   { id: 'restEnd', name: 'Отдых закончился', sub: 'Начинайте подход' },
-  { id: 'workoutStart', name: 'Начало тренировки', sub: 'Первый подход за день' },
-  { id: 'workoutEnd', name: 'Конец тренировки', sub: 'Кнопка «Завершить» на главной' },
-  { id: 'record', name: 'Новый рекорд', sub: 'Больший вес в упражнении' },
+  { id: 'workoutStart', name: 'Начало тренировки', sub: 'Первый подход тренировки' },
+  { id: 'workoutEnd', name: 'Конец тренировки', sub: 'Кнопка «Завершить тренировку»' },
+  { id: 'record', name: 'Новый рекорд', sub: 'Больше вес, повторения, время или расстояние' },
   { id: 'goal', name: 'Цель достигнута', sub: 'Вес тела или объём по замерам' },
 ];
 export const SOUNDS: { id: SoundId; name: string }[] = [
@@ -67,18 +71,20 @@ export const THEMES: { id: ThemeId; name: string; bg: string; card: string; acce
   { id: 'ember', name: 'Угли', bg: '#16100d', card: '#221813', accent: '#ff8a4c' },
   { id: 'violet', name: 'Фиалка', bg: '#130f22', card: '#1d1833', accent: '#b49cff' },
   { id: 'rose', name: 'Пион', bg: '#1a0f17', card: '#271722', accent: '#ff7eb3' },
-  { id: 'day', name: 'День', bg: '#eef2f7', card: '#ffffff', accent: '#0a84c6' },
+  { id: 'day', name: 'День', bg: '#eef2f7', card: '#ffffff', accent: '#0773ae' },
 ];
 
 const KEY = 'fitnes.settings';
-const DEFAULTS: Settings = { mass: 'kg', length: 'cm', distance: 'km', sound: true, vibrate: true, restSeconds: 90, remindDays: [], theme: 'night',
+const DEFAULTS: Settings = { mass: 'kg', length: 'cm', distance: 'km', sound: true, vibrate: true, restHeavy: 150, restLight: 75, remindDays: [], theme: 'night',
   sounds: { restSoon: 'soft', restEnd: 'triple', workoutStart: 'chime', workoutEnd: 'fanfare', record: 'fanfare', goal: 'bell' },
-  soonSeconds: 15, volume: 0.8, clicks: true, autoRest: true, timerStyle: 'ring', restTips: false, homeTip: false, pushTips: false, pushRest: true, goals: {}, awake: true, lockSound: true, exTimer: false,
+  soonSeconds: 15, volume: 0.8, clicks: true, autoRest: true, timerStyle: 'ring', restTips: false, homeTip: false, pushTips: false, pushRest: true, goals: {}, goalFrom: {}, awake: true, lockSound: true, exTimer: false,
 };
 
 function load(): Settings {
   try {
     const saved = JSON.parse(localStorage.getItem(KEY) ?? '{}');
+    // До 0.61 отдых был один на всё; если его меняли, он и остаётся.
+    if (saved.restHeavy === undefined && saved.restSeconds && saved.restSeconds !== 90) saved.restHeavy = saved.restLight = saved.restSeconds;
     return { ...DEFAULTS, ...saved, sounds: { ...DEFAULTS.sounds, ...saved.sounds } };
   } catch {
     return DEFAULTS;
@@ -108,16 +114,23 @@ export function useSettings() {
 export const getSettings = () => current;
 export const subscribeSettings = (l: () => void) => (listeners.add(l), () => listeners.delete(l));
 
-const LB = 2.20462;
+const LB = 2.2046226218;
 const IN = 2.54;
+const MILE = 1609.344;
 
 export const massLabel = (s: Settings) => (s.mass === 'kg' ? 'кг' : 'фунт');
 export const lengthLabel = (s: Settings) => (s.length === 'cm' ? 'см' : 'дюйм');
+export const distLabel = (s: Settings) => (s.distance === 'km' ? 'км' : 'миль');
 
 export const toMass = (kg: number, s: Settings) => (s.mass === 'kg' ? kg : kg * LB);
 export const fromMass = (v: number, s: Settings) => (s.mass === 'kg' ? v : v / LB);
 export const toLength = (cm: number, s: Settings) => (s.length === 'cm' ? cm : cm / IN);
 export const fromLength = (v: number, s: Settings) => (s.length === 'cm' ? v : v * IN);
 
+/** Метры в километры или мили. */
+export const toDist = (m: number, s: Settings) => m / (s.distance === 'km' ? 1000 : MILE);
+export const fromDist = (v: number, s: Settings) => v * (s.distance === 'km' ? 1000 : MILE);
+
+const round = (n: number, digits: number) => { const k = 10 ** digits, r = Math.round(n * k) / k; return Object.is(r, -0) ? 0 : r; };
 export const fmt = (n: number, digits = 1) =>
-  n.toLocaleString('ru-RU', { maximumFractionDigits: digits, minimumFractionDigits: 0 });
+  round(n, digits).toLocaleString('ru-RU', { maximumFractionDigits: digits, minimumFractionDigits: 0 }).replace('-', '−');

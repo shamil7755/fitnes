@@ -12,9 +12,11 @@ import { Stopwatch, TIMER_STYLES } from '../components/Stopwatch';
 import { doneTyping, SplitWheel, Wheel, range } from '../components/Wheel';
 import { toast } from '../toast';
 import { screenInfo } from '../screen';
+import { Stepper } from '../components/Stepper';
+import { clock, inUnit } from '../data/say';
 import { click, playSound, signal, soundError, startTrack, stopTrack, trackPlays } from '../sound';
 import { awakeInfo } from '../awake';
-import { timer, useTimer } from '../data/timer';
+import { timer, useRest } from '../data/timer';
 import { LineChart } from '../components/LineChart';
 import { DateInput, useDay } from '../components/DateInput';
 import { fmt, fromLength, fromMass, lengthLabel, massLabel, setSettings, SOUND_EVENTS, SOUNDS, THEMES, type SoundId, toLength, toMass, useSettings, type Settings } from '../data/settings';
@@ -25,7 +27,8 @@ import { TourButton } from '../tour/Tour';
 const MENU: { icon: string; title: string; sub: string; to: Route }[] = [
   { icon: 'camera', title: 'Мои фото', sub: 'Фото формы по датам, до и после', to: { s: 'photos' } },
   { icon: 'ruler', title: 'Замеры тела', sub: 'Вес, объёмы, процент жира', to: { s: 'measures' } },
-  { icon: 'trend', title: 'Графики результатов', sub: 'Рабочий вес и тоннаж по упражнениям', to: { s: 'progress' } },
+  { icon: 'trend', title: 'Графики результатов', sub: 'Вес, повторения и сила по упражнениям', to: { s: 'progress' } },
+  { icon: 'trophy', title: 'Мои рекорды', sub: 'Лучшее в каждом упражнении', to: { s: 'records' } },
   { icon: 'clock', title: 'Таймер и секундомер', sub: 'Отдых между подходами', to: { s: 'timer' } },
   { icon: 'bell', title: 'Звуки и уведомления', sub: 'Свой звук на каждое событие, предупреждение', to: { s: 'notify' } },
   { icon: 'gear', title: 'Настройки', sub: 'Оформление, единицы, звук, обучение', to: { s: 'settings' } },
@@ -86,7 +89,7 @@ export function Measures() {
               <button className="item" key={m.id} onClick={() => nav.push({ s: 'measure', kind: m.id })}>
                 <span className="grow">
                   {m.name}
-                  {last && <div className="sub">{fullDate(last.date)}{delta ? `, с начала ${delta > 0 ? '+' : ''}${fmt(delta)} ${u.label}` : ''}</div>}
+                  {last && <div className="sub">{fullDate(last.date)}{delta ? `, с начала ${delta > 0 ? '+' : ''}${inUnit(delta, u.label)}` : ''}</div>}
                 </span>
                 <span className="num">{last ? `${fmt(u.to(last.value))}` : '—'}</span>
                 <span className="faint" style={{ fontSize: 13 }}>{u.label}</span>
@@ -98,6 +101,13 @@ export function Measures() {
       </div>
     </div>
   );
+}
+
+/** Сколько осталось до цели. from — с чего начинали; у целей из версий до 0.61 его нет, тогда считаем с первого замера. */
+function aim(list: Pick<Measure, 'value'>[], goal: number | undefined, from: number | undefined) {
+  if (goal === undefined || !list.length) return undefined;
+  const way = goal - (from ?? list[0].value), off = goal - list.at(-1)!.value, left = way ? off * Math.sign(way) : Math.abs(off);
+  return { done: left < 0.05, left, way: Math.abs(way), part: way ? Math.min(1, Math.max(0, 1 - left / Math.abs(way))) : 0 };
 }
 
 export function MeasureDetail({ kind }: { kind: string }) {
@@ -120,28 +130,30 @@ export function MeasureDetail({ kind }: { kind: string }) {
         : { min: 2, max: 80, frac: 0.1, intSuffix: 'дюйм', fracFormat: (f: number) => ',' + Math.round(f * 10), fracSuffix: undefined };
   const last = list?.at(-1);
   const v = value !== null ? Math.round(u.to(value) * 1000) / 1000 : Math.round((last ? u.to(last.value) : isMass ? u.to(70) : meta?.unit === 'percent' ? 20 : 40) / step) * step;
-  const goal = s.goals[kind];
+  const goal = s.goals[kind] as number | undefined, from = s.goalFrom[kind] as number | undefined, to = aim(list ?? [], goal, from);
   const add = async () => {
     doneTyping();
-    const prev = last ? u.to(last.value) : null;
-    await db.measures.add({ kind, date: day(), value: u.from(v) } as Measure);
-    if (goal != null && prev != null) {
-      const g = u.to(goal);
-      const reached = prev > g ? v <= g : prev < g ? v >= g : false;
-      if (reached) {
-        signal('goal');
-        toast('Цель достигнута!', `${meta?.name}: ${fmt(v)} ${u.label}. Поставьте следующую цель.`, 'win', 7000);
-        return;
-      }
-    }
-    click('tap');
+    const row = { kind, date: day(), value: u.from(v) } as Measure, after = [...(list ?? []), row].sort((a, b) => a.date.localeCompare(b.date));
+    await db.measures.add(row);
+    if (to && !to.done && aim(after, goal, from)?.done) {
+      signal('goal');
+      toast('Цель достигнута!', `${meta?.name}: ${inUnit(v, u.label)}. Поставьте следующую цель.`, 'win', 7000);
+    } else click('tap');
+  };
+  const setGoal = (x?: number) => {
+    const goals = { ...s.goals }, goalFrom = { ...s.goalFrom };
+    delete goals[kind];
+    delete goalFrom[kind];
+    if (x !== undefined) goals[kind] = u.from(x);
+    if (x !== undefined && last) goalFrom[kind] = last.value;
+    setSettings({ goals, goalFrom });
   };
   return (
     <div className="screen">
       <Bar title={meta?.name} />
       <div className="body">
         <div className="card">
-          <LineChart points={(list ?? []).map((m) => ({ date: m.date, value: u.to(m.value) }))} unit={u.label} />
+          <LineChart points={(list ?? []).map((m) => ({ date: m.date, value: u.to(m.value) }))} unit={u.label} goal={goal === undefined ? undefined : u.to(goal)} label={meta?.name} />
         </div>
         <div className="card" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
           <SplitWheel label="Значение" value={v} onChange={(x) => setValue(u.from(x))} {...split} typed />
@@ -152,21 +164,25 @@ export function MeasureDetail({ kind }: { kind: string }) {
         </div>
         <div className="card" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
           <div className="row-between">
-            <span>Цель{goal != null ? `: ${fmt(u.to(goal))} ${u.label}` : ''}</span>
-            <button className="link" onClick={() => setGoalOpen(!goalOpen)}>{goal != null ? 'Изменить' : 'Поставить'}</button>
+            <b>Цель{goal !== undefined ? `: ${inUnit(u.to(goal), u.label)}` : ''}</b>
+            <button className="link" onClick={() => (click('tick'), setGoalOpen(!goalOpen))}>{goalOpen ? 'Готово' : goal !== undefined ? 'Изменить' : 'Поставить'}</button>
           </div>
-          {goal != null && last && (
-            <div className="muted" style={{ fontSize: 13 }}>
-              Осталось {fmt(Math.abs(u.to(goal) - u.to(last.value)))} {u.label}. Когда дойдёте — прозвучит сигнал.
-            </div>
+          {to && (
+            <>
+              {to.way >= 0.05 && <div className="work-bar"><i style={{ width: `${to.done ? 100 : to.part * 100}%` }} /></div>}
+              {to.done
+                ? <div style={{ display: 'flex', alignItems: 'center', gap: 6, color: 'var(--accent)', fontWeight: 700 }}><Icon name="check" size={20} />Цель достигнута</div>
+                : <div className="muted" style={{ fontSize: 14 }}>Осталось {inUnit(u.to(to.left), u.label)}{to.part > 0 ? `, весь путь — ${inUnit(u.to(to.way), u.label)}` : ''}. Когда дойдёте, прозвучит сигнал.</div>}
+            </>
           )}
           {goalOpen && (
             <>
-              <SplitWheel label="Цель" value={goal != null ? Math.round(u.to(goal) * 10) / 10 : v} onChange={(x) => setSettings({ goals: { ...s.goals, [kind]: u.from(x) } })} {...split} typed />
-              {goal != null && <button className="link" onClick={() => { const g = { ...s.goals }; delete g[kind]; setSettings({ goals: g }); setGoalOpen(false); }}>Убрать цель</button>}
+              <SplitWheel label="Цель" value={goal !== undefined ? Math.round(u.to(goal) * 10) / 10 : v} onChange={setGoal} {...split} typed />
+              {goal !== undefined && <button className="link" onClick={() => { click('tap'); setGoal(); setGoalOpen(false); }}>Убрать цель</button>}
             </>
           )}
         </div>
+        {kind === 'weight' && <div className="muted" style={{ fontSize: 13.5, margin: '0 4px' }}>По весу тела дневник считает, сколько вы подняли в подтягиваниях, отжиманиях и других упражнениях со своим весом.</div>}
         {meta && 'how' in meta && (
           <details className="card how" open={!list?.length}>
             <summary>Как мерить</summary>
@@ -180,55 +196,12 @@ export function MeasureDetail({ kind }: { kind: string }) {
                 <span className="grow">{fullDate(m.date)}</span>
                 <span className="num">{fmt(u.to(m.value))}</span>
                 <span className="faint" style={{ fontSize: 13 }}>{u.label}</span>
-                <button className="icon-btn" style={{ color: 'var(--faint)' }} aria-label="Удалить замер" onClick={() => void drop({ measures: [m] }, 'Замер удалён', `${fullDate(m.date)}: ${fmt(u.to(m.value))} ${u.label}`)}>
+                <button className="icon-btn" style={{ color: 'var(--faint)' }} aria-label="Удалить замер" onClick={() => void drop({ measures: [m] }, 'Замер удалён', `${fullDate(m.date)}: ${inUnit(u.to(m.value), u.label)}`)}>
                   <Icon name="trash" size={18} />
                 </button>
               </div>
             ))}
           </div>
-        )}
-      </div>
-    </div>
-  );
-}
-
-export function Progress() {
-  const s = useSettings();
-  const [exId, setExId] = useState<number | null>(null);
-  const [metric, setMetric] = useState<'max' | 'tonnage'>('max');
-  const data = useLiveQuery(async () => ({ sets: await db.sets.toArray(), exercises: await db.exercises.orderBy('name').toArray() }));
-  if (!data) return <div className="screen"><Bar /></div>;
-  const used = data.exercises.filter((e) => data.sets.some((x) => x.exerciseId === e.id));
-  const current = exId ?? used[0]?.id ?? null;
-  const byDate = new Map<string, { max: number; tonnage: number }>();
-  data.sets
-    .filter((x) => x.exerciseId === current)
-    .forEach((x) => {
-      const p = byDate.get(x.date) ?? { max: 0, tonnage: 0 };
-      byDate.set(x.date, { max: Math.max(p.max, x.weight), tonnage: p.tonnage + x.weight * x.reps });
-    });
-  const points = [...byDate.entries()].sort(([a], [b]) => a.localeCompare(b)).map(([date, v]) => ({ date, value: toMass(v[metric], s) }));
-  return (
-    <div className="screen">
-      <Bar title="Графики результатов" />
-      <div className="body">
-        {used.length === 0 ? (
-          <div className="empty">Запишите подходы хотя бы в одном упражнении — здесь появится график.</div>
-        ) : (
-          <>
-            <select className="input" value={current ?? ''} onChange={(e) => setExId(Number(e.target.value))} aria-label="Упражнение">
-              {used.map((e) => (
-                <option key={e.id} value={e.id}>{e.name}</option>
-              ))}
-            </select>
-            <div className="seg">
-              <button aria-pressed={metric === 'max'} onClick={() => setMetric('max')}>Рабочий вес</button>
-              <button aria-pressed={metric === 'tonnage'} onClick={() => setMetric('tonnage')}>Тоннаж</button>
-            </div>
-            <div className="card">
-              <LineChart points={points} unit={massLabel(s)} />
-            </div>
-          </>
         )}
       </div>
     </div>
@@ -242,6 +215,16 @@ export function TimerScreen() {
       <Bar title="Таймер и секундомер" />
       <div className="body">
         <Stopwatch />
+        <div className="section-label">Отдых после подхода</div>
+        <div className="card flush list">
+          {([['restHeavy', 'После тяжёлых упражнений', 'Приседания, жимы, тяги, подтягивания'], ['restLight', 'После лёгких', 'Сгибания рук, махи, пресс']] as const).map(([key, name, sub]) => (
+            <div className="item" key={key}>
+              <span className="grow">{name}<div className="sub">{sub}</div></span>
+              <Stepper label={name} value={clock(s[key])} less={() => setSettings({ [key]: Math.max(15, s[key] - 15) })} more={() => setSettings({ [key]: Math.min(600, s[key] + 15) })} />
+            </div>
+          ))}
+        </div>
+        <div className="muted" style={{ fontSize: 14 }}>Дневник сам выбирает, сколько отдыхать после подхода. У любого упражнения может быть свой отдых: его меняют в карточке, под кнопкой «Записать подход».</div>
         <div className="section-label">Вид таймера</div>
         <div className="seg">
           {TIMER_STYLES.map((t) => (
@@ -249,7 +232,7 @@ export function TimerScreen() {
           ))}
         </div>
         <div className="muted" style={{ fontSize: 14 }}>
-          Таймер общий: идёт на любом экране, а над вкладками видно оставшееся время. За {s.soonSeconds || '…'} сек до конца прозвучит предупреждение — настраивается в «Звуки и уведомления».
+          Таймер общий: идёт на любом экране, а над вкладками видно оставшееся время. {s.soonSeconds ? `За ${s.soonSeconds} с до конца отдыха прозвучит предупреждение` : 'Предупреждение до конца отдыха выключено'} — настраивается в «Звуках и уведомлениях».
         </div>
       </div>
     </div>
@@ -276,7 +259,7 @@ function Toggle({ label, sub, on, set }: { label: string; sub?: string; on: bool
 /** Проверка: сигнал через 5 секунд тем же путём, что и в конце отдыха, и что ответил телефон. */
 function SignalCheck({ perm }: { perm: string }) {
   const s = useSettings();
-  const resting = useTimer().running;
+  const resting = useRest().running;
   const [end, setEnd] = useState(0);
   const [result, setResult] = useState<{ ok: boolean; text: string } | null>(null);
   const [, tick] = useState(0);
@@ -300,7 +283,7 @@ function SignalCheck({ perm }: { perm: string }) {
     }, 100);
     return () => { clearInterval(id); clearTimeout(late); };
   }, [end]); // eslint-disable-line react-hooks/exhaustive-deps
-  useEffect(() => () => { if (!timer.running()) stopTrack(); setEnd(0); }, []); // ушли с экрана — проверка отменяется
+  useEffect(() => () => { if (!timer.resting()) stopTrack(); setEnd(0); }, []); // ушли с экрана — проверка отменяется
   const go = () => {
     setResult(null);
     startTrack(5000, 0, { pause: () => {}, play: () => {} });
@@ -340,7 +323,7 @@ export function NotifyScreen() {
       <div className="body">
         <div className="section-label">Когда слышен сигнал</div>
         <div className="card flush list">
-          <Toggle label="Слышно всегда" on={s.lockSound} set={(v) => { setSettings({ lockSound: v }); if (timer.running()) timer.sync(); }}
+          <Toggle label="Слышно всегда" on={s.lockSound} set={(v) => { setSettings({ lockSound: v }); if (timer.resting()) timer.sync(); }}
             sub={s.lockSound ? 'И на заблокированном экране, и в беззвучном режиме. Музыка из других приложений на время отдыха остановится.' : 'Сигнал идёт поверх музыки, но только пока дневник на экране и телефон не в беззвучном режиме.'} />
         </div>
         <SignalCheck perm={perm} />
@@ -350,7 +333,7 @@ export function NotifyScreen() {
           <Wheel label="За сколько секунд предупредить" values={range(0, 60, 5)} value={s.soonSeconds} onChange={(v) => setSettings({ soonSeconds: v })}
             format={(v) => (v ? `${v} с` : 'выкл')} width={100} />
           <div className="muted" style={{ fontSize: 13, flex: 1 }}>
-            Короткий сигнал заранее, чтобы успеть подойти к снаряду. Отдых можно запускать сам после каждого подхода — переключатель ниже.
+            Короткий сигнал заранее, чтобы успеть подойти к снаряду. Отдых может запускаться сам после каждого подхода — переключатель ниже.
           </div>
         </div>
 
@@ -381,7 +364,7 @@ export function NotifyScreen() {
               onChange={(e) => setSettings({ volume: Number(e.target.value) })} onPointerUp={() => playSound('soft')} style={{ width: 150, accentColor: 'var(--accent)' }} />
           </div>
           <Toggle label="Щелчки колёс и кнопок" on={s.clicks} set={(v) => setSettings({ clicks: v })} />
-          <Toggle label="Отдых после подхода сам" on={s.autoRest} set={(v) => setSettings({ autoRest: v })} />
+          <Toggle label="Запускать отдых сразу после записи" on={s.autoRest} set={(v) => setSettings({ autoRest: v })} />
         </div>
 
         <div className="section-label">Подсказки</div>
@@ -392,7 +375,7 @@ export function NotifyScreen() {
 
         <div className="section-label">Уведомления, когда приложение свёрнуто</div>
         <div className="card flush list">
-          <Toggle label="Время отдыха" sub={s.lockSound ? '«Скоро подход» и «Отдых закончился»' : 'На iPhone приходят, только если включено «Слышно всегда»'} on={s.pushRest} set={(v) => setSettings({ pushRest: v })} />
+          <Toggle label="Время отдыха" sub={s.lockSound ? '«Скоро конец отдыха» и «Отдых закончился»' : 'На iPhone приходят, только если включено «Слышно всегда»'} on={s.pushRest} set={(v) => setSettings({ pushRest: v })} />
           <Toggle label="Советы" sub="Если включены советы во время отдыха" on={s.pushTips} set={(v) => setSettings({ pushTips: v })} />
         </div>
 
@@ -403,7 +386,7 @@ export function NotifyScreen() {
               <button key={d} className="chip" aria-pressed={s.remindDays.includes(i)} onClick={() => toggleDay(i)}>{d}</button>
             ))}
           </div>
-          <div className="muted" style={{ fontSize: 13 }}>В эти дни на главной будет напоминание, пока вы не запишете первый подход.</div>
+          <div className="muted" style={{ fontSize: 13 }}>По этим дням Главная показывает, когда следующая тренировка.</div>
         </div>
 
         <div className="section-label">Уведомления системы</div>

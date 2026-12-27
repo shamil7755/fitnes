@@ -1,0 +1,49 @@
+/* График: крупное число и изменение, под ними подсказка выбранной точки и сама линия */
+.lc-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0 12px; }
+.lc-now { font-size: 24px; line-height: 1.3; }
+.lc-now small { font: 400 14px var(--body); color: var(--muted); }
+.lc-diff { font-weight: 700; color: var(--accent); }
+.lc-diff.same { font-weight: 400; color: var(--muted); }
+.lc { position: relative; height: 226px; margin-top: 8px; }
+.lc svg { display: block; overflow: visible; touch-action: pan-y; border-radius: 8px; }
+.lc svg * { pointer-events: none; }
+.lc text { font: 12px var(--body); fill: var(--muted); }
+.lc-tip { position: absolute; top: 2px; max-width: 100%; height: 28px; padding: 0 12px; border-radius: 8px; background: var(--dim); font-size: 13px; line-height: 28px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; pointer-events: none; }
+.lc .lc-goal { stroke: var(--card); stroke-width: 3px; stroke-linejoin: round; paint-order: stroke; }
+
+/* Графики результатов */
+.gph-pick { display: flex; align-items: center; gap: 10px; min-height: 48px; padding: 8px 14px; border-radius: 14px; color: inherit; text-align: left; }
+.gph-pick span { flex: 1; min-width: 0; }
+.gph-pick svg { flex: none; color: var(--muted); }
+.gph-seg button { flex: 1 1 auto; padding: 0 6px; font-size: 14.5px; }
+.gph-spans { display: flex; gap: 6px; }
+.gph-spans button { flex: 1 1 22%; min-height: 44px; padding: 0 6px; white-space: nowrap; border: 1px solid var(--line); border-radius: 99px; background: none; color: var(--muted); font-size: 14px; font-weight: 600; }
+.gph-spans button[aria-pressed='true'] { background: var(--dim); border-color: transparent; color: var(--text); }
+.gph-chart .empty { min-height: 200px; display: grid; place-content: center; padding: 16px 8px; }
+.gph-about { margin-top: 10px; font-size: 13px; }
+.gph-tile { display: flex; flex-direction: column; gap: 2px; color: inherit; text-align: left; }
+.stat.gph-tile .num { display: flex; align-items: center; gap: 8px; font-size: clamp(16.5px, 5vw, 20px); }
+.stat.gph-tile .long { gap: 5px; }
+.gph-tile .num svg { flex: none; color: var(--gold); }
+.gph-tile small { font-size: inherit; }
+.gph-tile .long small { font: 400 13px var(--body); color: var(--muted); }
+@media (max-width: 359px) { .gph-tile small { font: 400 13px var(--body); color: var(--muted); } }
+.gph-val { flex: none; font-size: 15px; }
+
+/* Выбор упражнения: шапка окна стоит на месте, прокручивается только список */
+.popup.gph-pop { overflow: hidden; }
+.popup.gph-pop.tall { height: 100%; }
+.gph-pop .list { min-height: 0; overflow-y: auto; overscroll-behavior: contain; margin: 4px -18px -16px; border-top: 1px solid var(--line); }
+.gph-pop .item { flex: none; padding: 4px 16px 4px 10px; } /* иначе длинный список сжал бы строки, и рисунки налезли бы друг на друга */
+.gph-pop .ex-pic, .gph-pop .ex-pic img, .gph-pop .ex-pic .group-pic { width: 64px; height: 64px; margin: 0; }
+.gph-on { flex: none; color: var(--accent); }
+
+/* Мои рекорды */
+.rec-sum { align-items: center; }
+.rec-sum > svg { margin: 0; color: var(--gold); }
+.rec-groups, .rec-groups section { display: flex; flex-direction: column; gap: 10px; }
+.rec-list .grow { display: flex; flex-direction: column; gap: 1px; padding: 6px 0; }
+.rec-name { font-weight: 600; line-height: 1.3; }
+.rec-main { font-size: clamp(14.5px, 4.3vw, 17px); line-height: 1.4; }
+.rec-list .badge { margin-left: 8px; padding: 1px 9px; font-size: 12px; }
+@media (max-width: 359px) { .rec-list .item { gap: 8px; } .rec-list .ex-pic, .rec-list .ex-pic img, .rec-list .ex-pic .group-pic { width: 80px; height: 80px; } }

@@ -2,6 +2,7 @@
 import { useEffect, useLayoutEffect, useRef, useState, type MouseEvent } from 'react';
 import { useSettings } from '../data/settings';
 import type { Tab } from '../nav';
+import { useClosing } from '../components/Popup';
 import { click } from '../sound';
 import { toast } from '../toast';
 import { boxOf, calm, crop, planFor, pulse, room, scrollerOf, target, type Box, type Plan } from './place';
@@ -102,6 +103,7 @@ function Show({ run, go }: { run: Run; go: (t: Tab) => void }) {
     else if (to >= 0) setI(to);
   };
 
+  useClosing(() => end(false));
   const act = useRef({ end, next: () => {}, prev: () => {} });
   act.current = { end, next: () => turn(i + 1), prev: () => turn(i - 1) };
   useEffect(() => {

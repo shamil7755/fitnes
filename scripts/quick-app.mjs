@@ -25,8 +25,8 @@ for (const [i, n] of names.entries()) {
   await p.locator('[data-tour=pr-ready] .item:visible', { hasText: n }).tap(); await wait(900); await shot('plan' + i);
   must(await p.locator('.pics .item:visible').count() === counts[i], `${n}: упражнений ${await p.locator('.pics .item:visible').count()}`);
   if (i === 1) {
-    await btn('Добавить к себе').tap(); await wait(900); must(await title() === n && await p.locator('[data-tour=pg-days] button.item:visible').count() === 3, 'программа добавлена, открылись её дни'); await shot('added');
-    await p.locator('[data-tour=pg-days] button.item:visible').first().tap(); await wait(700); must(await title() === 'Толкай' && await p.locator('[data-tour=dy-items] button.item:visible').count() === 6, 'в дне «Толкай» 6 упражнений'); await back();
+    await btn('Добавить к себе').tap(); await wait(900); must(await title() === n && await p.locator('.day-open:visible').count() === 3, 'программа добавлена, открылись её дни'); await shot('added');
+    await p.locator('.day-open:visible').first().tap(); await wait(700); must(await title() === 'Толкай' && await p.locator('[data-tour=dy-items] button.item:visible').count() === 6, 'в дне «Толкай» 6 упражнений'); await back();
   }
   await back();
 }
@@ -36,10 +36,10 @@ await tab('Упражнения'); await wait(); await p.locator('input[type=sea
 await chosen('Вес: кг').tap(); await wait(200); must(await field.count() === 1 && await field.evaluate((e) => e === document.activeElement && e.selectionEnd === e.value.length), 'поле открылось, курсор в нём'); await shot('typing');
 await p.keyboard.type('82,5', { delay: 60 }); await wait(200); must(await val('Вес: кг') === 82 && await val('Вес: г') === 0.5, `набрано 82,5: ${await val('Вес: кг')} и ${await val('Вес: г')}`);
 await p.keyboard.press('Enter'); await wait(); must(await field.count() === 0 && await seen('Вес: кг') === '82' && await seen('Вес: г') === '500', `барабаны показывают ${await seen('Вес: кг')} кг ${await seen('Вес: г')} г`); await shot('typed');
-await chosen('Повторения').tap(); await wait(200); await p.keyboard.type('999'); await p.keyboard.press('Enter'); await wait(); must(await val('Повторения') === 100, 'больше ста повторений не бывает');
-await chosen('Повторения').tap(); await wait(200); await p.keyboard.type('5'); await p.keyboard.press('Escape'); await wait(); must(await val('Повторения') === 100, 'Escape возвращает прежнее');
-await chosen('Повторения').tap(); await wait(200); await p.keyboard.type('6'); await p.locator('button[aria-label="Записать подход"]:visible').tap(); await wait(700);
-must(/6 повт × 82,5 кг/.test(await p.locator('[data-tour=card-history]').innerText()) && await field.count() === 0, 'плюс сразу после набора записывает набранное: ' + (await p.locator('[data-tour=card-history]').innerText()).replace(/\n/g, ' '));
+await chosen('Повторения').tap(); await wait(200); await p.keyboard.type('999'); await p.keyboard.press('Enter'); await wait(); must(await val('Повторения') === 200, 'больше двухсот повторений не бывает');
+await chosen('Повторения').tap(); await wait(200); await p.keyboard.type('5'); await p.keyboard.press('Escape'); await wait(); must(await val('Повторения') === 200, 'Escape возвращает прежнее');
+await chosen('Повторения').tap(); await wait(200); await p.keyboard.type('6'); await p.locator('[data-tour=card-add]:visible').tap(); await wait(700);
+must(/6 повт × 82,5 кг/.test(await p.locator('[data-tour=card-history]').innerText()) && await field.count() === 0, 'кнопка сразу после набора записывает набранное: ' + (await p.locator('[data-tour=card-history]').innerText()).replace(/\n/g, ' '));
 await p.locator('.wheel-scroll[aria-label="Вес: кг"]:visible').evaluate((e) => e.scrollTo({ top: 60 * 40 })); await wait(); must(await val('Вес: кг') === 60, 'прокрутка по-прежнему работает');
 await p.locator('button[aria-label="В избранном"]:visible').tap(); await wait(); must(await p.locator('button[aria-label="В избранном"]:visible').getAttribute('aria-pressed') === 'true', 'звезда отмечена'); await shot('card');
 await tab('Упражнения'); await wait(); await tab('Упражнения'); await wait(800);
@@ -50,7 +50,7 @@ await p.locator('.quick-ex:visible').tap(); await wait(); must(await title() ===
 await p.evaluate(() => new Promise((ok, no) => { const r = indexedDB.open('fitnes'); r.onsuccess = () => { const t = r.result.transaction(['exercises', 'sets'], 'readwrite'), a = t.objectStore('exercises').getAll(); a.onsuccess = () => a.result.filter((_, i) => i % 97 === 0).slice(0, 15).forEach((e, i) => { t.objectStore('sets').add({ exerciseId: e.id, date: '2026-12-' + String(10 + i % 9), reps: 5, weight: 10, comment: '', createdAt: i }); t.objectStore('exercises').put({ ...e, fav: i + 1 }); }); t.oncomplete = ok; t.onerror = no; }; }));
 await p.reload(); await p.locator('nav.tabbar').waitFor(); await wait(800); await tab('Упражнения'); await wait(1200); must(await p.locator('.quick-ex:visible').count() === 12 && (await p.locator('.quick-ex:visible').first().innerText()).includes('Жим штанги лёжа'), 'недавних 12, первым последнее'); await shot('many');
 await p.locator('.quick-row:visible').evaluate((e) => { e.scrollLeft = 400; }); must(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'страница вбок не едет');
-await tab('Тренировки'); await wait(); await p.locator('[data-tour=pr-list] button.item:visible', { hasText: 'Тяни' }).tap(); await wait(); await p.locator('[data-tour=pg-days] button.item:visible').first().tap(); await wait(); await btn('Добавить упражнение').tap(); await wait(700); await shot('pick');
+await tab('Тренировки'); await wait(); await p.locator('[data-tour=pr-list] button.item:visible', { hasText: 'Тяни' }).tap(); await wait(); await p.locator('.day-open:visible').first().tap(); await wait(); await btn('Добавить упражнение').tap(); await wait(700); await shot('pick');
 await p.locator('.quick-ex:visible').first().tap(); await wait(700); must(await p.locator('[data-tour=dy-items] button.item:visible').count() === 7, 'из недавних добавляется в день');
 await tab('Ещё'); await wait(); await btn('Замеры').tap(); await wait(); await btn('Вес тела').tap(); await wait(700); await chosen('Значение: кг').tap(); await wait(200); await p.keyboard.type('71.3'); await p.keyboard.press('Enter'); await wait(); must(await val('Значение: кг') === 71 && Math.abs(await val('Значение: г') - 0.3) < 1e-6, 'замер цифрами: 71,3'); await shot('measure');
-console.log(bad.length ? `НЕ ТАК: ${bad.length}\n${bad.join('\n')}` : 'ВСЁ РАБОТАЕТ'); await b.close(); process.exit(bad.length ? 1 : 0);
+console.log(bad.length ? `НЕ ТАК: ${bad.length}\n${bad.join('\n')}` : 'ВСЁ РАБОТАЕТ'); await Promise.race([b.close(), new Promise((ok) => setTimeout(ok, 3000))]); process.exit(bad.length ? 1 : 0);

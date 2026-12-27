@@ -1,0 +1,56 @@
+/* Результаты: месяц и день */
+.res-note { font-size: 13px; line-height: 1.4; text-align: center; text-wrap: balance; }
+.card > .res-note { margin-top: 10px; }
+/* Только Кегель — пустой кружок */
+.cal .dot.ring { width: 8px; height: 8px; margin: -1px 0; background: none; border: 1.5px solid var(--accent); }
+
+/* Плитки поровну, а длинному числу — сколько нужно; совсем тесно — последняя уходит вниз */
+.res-tiles { display: flex; flex-wrap: wrap; gap: 10px; }
+.res-tiles .stat { flex: 1 1 0; min-width: min-content; white-space: nowrap; }
+.res-tiles .num { line-height: 1.3; }
+.res-tiles .num small { font: 600 13px var(--body); color: var(--muted); }
+.res-sum { display: flex; flex-direction: column; gap: 10px; font-size: 14px; }
+.res-when { display: flex; flex-wrap: wrap; gap: 0 8px; }
+.res-title { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+.badge.calm { background: var(--dim); color: var(--muted); }
+
+/* День: название дня программы под датой */
+.res-name { margin: -4px 0 -2px; font-size: 17px; line-height: 1.3; font-weight: 700; text-align: center; }
+.res-feats { background: color-mix(in srgb, var(--gold) 12%, var(--card)); }
+.res-feats > svg { color: var(--gold); }
+.res-feats .link { min-height: 44px; padding: 0; }
+.res-feats .muted { font-size: 14px; }
+
+/* Строка упражнения: метка встаёт справа, а если названию тесно — под ним */
+.res-ex + .res-ex { border-top: 1px solid var(--line); }
+.res-rows .item { gap: 10px; }
+.res-rows.pics .item { padding: 6px 14px 6px 8px; }
+.res-rows.pics .ex-pic { width: 84px; }
+.res-rows .ex-pic img, .res-rows.pics .ex-pic .group-pic { width: 84px; height: 84px; }
+.res-rows .grow { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; }
+.res-text { flex: 1 1 140px; min-width: 0; display: flex; flex-direction: column; gap: 1px; font-size: 13.5px; line-height: 1.4; overflow-wrap: break-word; }
+.res-text b { font-size: 15px; line-height: 1.3; }
+.res-text .muted { font-size: 13px; }
+.res-sets { background: color-mix(in srgb, var(--bg) 50%, var(--card)); }
+.res-sets .set-row { min-height: 44px; }
+.res-card { display: flex; align-items: center; justify-content: space-between; width: 100%; min-height: 46px; padding: 0 16px; border: 0; border-top: 1px solid var(--line); background: none; color: var(--accent); font-weight: 600; text-align: left; }
+
+.res-head { display: block; margin: 14px 0 10px; }
+.res-bars { display: grid; grid-template-columns: fit-content(46%) 1fr auto; gap: 9px 10px; align-items: center; font-size: 14px; line-height: 1.25; }
+.res-bars b { text-align: right; font-variant-numeric: tabular-nums; }
+.res-bar { height: 8px; border-radius: 4px; background: var(--dim); overflow: hidden; }
+.res-bar i { display: block; height: 100%; border-radius: 4px; background: var(--accent); }
+
+/* Окно «Поделиться» */
+.res-send > .empty { display: grid; place-items: center; min-height: min(40vh, 420px); }
+.res-send > img { display: block; max-width: 100%; max-height: min(52vh, 560px); margin: 0 auto; border-radius: 14px; border: 1px solid var(--line); -webkit-touch-callout: default; }
+
+@media (max-width: 359px) {
+  .res-tiles { gap: 6px; }
+  .res-tiles .stat { padding: 10px 8px; }
+  .res-tiles .num { font-size: 15px; }
+  .res-tiles .num small { font-size: 12px; }
+  .res-rows.pics .item { padding: 6px 10px 6px 4px; }
+  .res-rows.pics .ex-pic { width: 68px; }
+  .res-rows .ex-pic img, .res-rows.pics .ex-pic .group-pic { width: 68px; height: 68px; }
+}

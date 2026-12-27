@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, useState } from 'react';
+import { useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
 import { flushSync } from 'react-dom';
 import { click } from '../sound';
 
@@ -17,7 +17,7 @@ function useTyping({ on, label, value, min, max, step, onChange }: { on?: boolea
   const close = () => setText(null);
   const open = () => {
     was.current = value;
-    flushSync(() => setText(String(value).replace('.', ',')));
+    flushSync(() => setText(String(Math.round(value * 1000) / 1000).replace('.', ',')));
     input.current?.focus(); // сразу, внутри нажатия: иначе iPhone не покажет клавиатуру
     input.current?.select();
   };
@@ -57,12 +57,13 @@ export function Wheel({ values, value, onChange, format = String, label, width =
   const last = useRef(-1);
   const idx = Math.max(0, values.findIndex((v) => v >= value - 1e-9));
 
-  // Встать на значение при открытии, при возвращении на экран и при смене снаружи (не во время прокрутки пальцем).
+  // Встать на значение при открытии, при возвращении на экран и при смене снаружи. Пока крутят пальцем, значение меняет сам барабан —
+  // такое не трогаем; а что палец убрали после прокрутки, телефон не говорит, поэтому смотрим, откуда пришло число.
   const touching = useRef(false);
   useLayoutEffect(() => {
     const el = ref.current;
     if (typing) touching.current = false; // барабан догоняет то, что набирают
-    if (!el || touching.current) return;
+    if (!el || (touching.current && idx === last.current)) return;
     if (Math.round(el.scrollTop / ROW) !== idx) el.scrollTop = idx * ROW;
     last.current = idx;
   }, [idx, typing]);
@@ -85,7 +86,7 @@ export function Wheel({ values, value, onChange, format = String, label, width =
   };
 
   return (
-    <div className={'wheel' + (suffix ? ' has-suffix' : '')} style={{ width }}>
+    <div className={'wheel' + (suffix ? ' has-suffix' : '')} style={{ '--w': `${width}px` } as CSSProperties}>
       <div
         ref={ref}
         className="wheel-scroll"
@@ -121,8 +122,10 @@ export const range = (from: number, to: number, step: number) =>
   Array.from({ length: Math.round((to - from) / step) + 1 }, (_, i) => Math.round((from + i * step) * 100) / 100);
 
 /** Два барабана: целая часть и доли (граммы, миллиметры, десятые). */
-export function SplitWheel({ value, onChange, min, max, frac, intSuffix, fracFormat, fracSuffix, label, intWidth = 96, fracWidth = 84, typed }: {
+export function SplitWheel({ value, onChange, min, max, frac, intSuffix, fracFormat, fracSuffix, label, intWidth = 96, fracWidth = 84, typed, caption }: {
   typed?: boolean;
+  /** Надпись над барабанами: «помощь», «доп. вес». */
+  caption?: string;
   intWidth?: number;
   fracWidth?: number;
   value: number;
@@ -144,6 +147,7 @@ export function SplitWheel({ value, onChange, min, max, frac, intSuffix, fracFor
   const { open, typing, field } = useTyping({ on: typed, label, value, min, max: max + 1 - frac, step: frac, onChange });
   return (
     <div className="wheels split">
+      {caption && <span className="wheel-cap" aria-hidden="true">{caption}</span>}
       <Wheel label={`${label}: ${intSuffix}`} values={ints} value={whole} onChange={(w) => set(w, part)} suffix={intSuffix} width={intWidth} onType={open} typing={typing} />
       <Wheel label={`${label}: ${fracSuffix ?? 'доли'}`} values={parts} value={part} onChange={(p) => set(whole, p)} format={fracFormat} suffix={fracSuffix} width={fracWidth} onType={open} typing={typing} />
       {field}

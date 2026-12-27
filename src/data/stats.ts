@@ -1,8 +1,6 @@
 import type { Exercise, WorkSet } from './db';
 import { addDays, today, weekStart } from './dates';
-import { musclesOf } from './catalog';
-
-export const tonnage = (sets: WorkSet[]) => sets.reduce((s, x) => s + x.reps * x.weight, 0);
+import { worksOf, type Levels } from '../body/works';
 
 export const workoutDates = (sets: WorkSet[]) => [...new Set(sets.map((s) => s.date))].sort();
 
@@ -14,38 +12,21 @@ export function sinceDays(sets: WorkSet[], days: number) {
 /** Сколько разных упражнений в каждой тренировке, в сумме. */
 export const exerciseCount = (sets: WorkSet[]) => new Set(sets.map((s) => `${s.date}|${s.exerciseId}`)).size;
 
-export function musclesFor(sets: WorkSet[], byId: Map<number, Exercise>) {
-  return [...new Set(sets.flatMap((s) => musclesOf(byId.get(s.exerciseId)?.groups ?? [])))];
-}
-
-/** Доля подходов по группам мышц: главная группа упражнения — вес 1, остальные — 0,5. */
-export function groupShare(sets: WorkSet[], byId: Map<number, Exercise>) {
-  const acc = new Map<string, number>();
-  for (const s of sets) {
-    const groups = byId.get(s.exerciseId)?.groups ?? [];
-    groups.forEach((g, i) => acc.set(g, (acc.get(g) ?? 0) + (i === 0 ? 1 : 0.5)));
+/** Нагрузка по мышцам 0…1 (самая нагруженная = 1) — для яркости подсветки. Еле заметная помощь не подсвечивается. */
+export function muscleLevels(sets: WorkSet[], byId: Map<number, Exercise>): Levels {
+  const acc: Levels = {};
+  for (const x of sets) {
+    const e = byId.get(x.exerciseId);
+    if (e && !x.warm) for (const [m, v] of Object.entries(worksOf(e))) if (v >= 0.3) acc[m] = (acc[m] ?? 0) + v;
   }
-  const total = [...acc.values()].reduce((a, b) => a + b, 0) || 1;
-  return [...acc.entries()].map(([g, v]) => ({ group: g, share: v / total })).sort((a, b) => b.share - a.share);
+  const max = Math.max(0, ...Object.values(acc)) || 1, out: Levels = {};
+  for (const [m, v] of Object.entries(acc)) if (v / max >= 0.12) out[m] = v / max;
+  return out;
 }
 
-/** Нагрузка по мышцам 0…1 (самая нагруженная = 1) — для яркости подсветки. */
-export function muscleLevels(sets: WorkSet[], byId: Map<number, Exercise>) {
-  const acc: Record<string, number> = {};
-  for (const { group, share } of groupShare(sets, byId)) for (const m of musclesOf([group])) acc[m] = Math.max(acc[m] ?? 0, share);
-  const max = Math.max(0, ...Object.values(acc)) || 1;
-  for (const m in acc) acc[m] /= max;
-  return acc;
-}
-
-/** Тоннаж по неделям за последние n недель, от старой к текущей. */
-export function weeklyTonnage(sets: WorkSet[], n = 8) {
-  const thisWeek = weekStart(today());
-  const weeks = Array.from({ length: n }, (_, i) => addDays(thisWeek, -7 * (n - 1 - i)));
-  const sums = new Map(weeks.map((w) => [w, 0]));
-  for (const s of sets) {
-    const w = weekStart(s.date);
-    if (sums.has(w)) sums.set(w, sums.get(w)! + s.reps * s.weight);
-  }
-  return weeks.map((w) => ({ week: w, value: sums.get(w)! }));
+/** Поднято по неделям за последние n недель, от старой к текущей. */
+export function weekly(sets: WorkSet[], kg: (sets: WorkSet[]) => number, n = 8) {
+  const thisWeek = weekStart(today()), weeks = new Map(Array.from({ length: n }, (_, i) => [addDays(thisWeek, -7 * (n - 1 - i)), [] as WorkSet[]]));
+  for (const x of sets) weeks.get(weekStart(x.date))?.push(x);
+  return [...weeks].map(([week, list]) => ({ week, value: kg(list) }));
 }

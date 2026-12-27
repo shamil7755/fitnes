@@ -3,6 +3,7 @@ import '@fontsource/manrope/cyrillic-400.css';
 import '@fontsource/manrope/cyrillic-600.css';
 import '@fontsource/manrope/cyrillic-700.css';
 import '@fontsource/manrope/latin-400.css';
+import '@fontsource/manrope/latin-600.css';
 import '@fontsource/manrope/latin-700.css';
 import '@fontsource/unbounded/cyrillic-700.css';
 import '@fontsource/unbounded/latin-700.css';
@@ -17,6 +18,7 @@ import { warmLater } from './warm';
 import { toast } from './toast';
 import { db, ensureCatalog, ensureExtra, ensureKegel } from './data/db';
 import { getSettings, subscribeSettings, THEMES } from './data/settings';
+import { keepWorkout } from './data/workout';
 
 /** Светлый ли фон темы — по яркости цвета. */
 const isLight = (hex: string) => {
@@ -50,6 +52,7 @@ const root = createRoot(document.getElementById('root')!);
 const fatal = (e: Error) => <div className="app"><div className="screen"><div className="top-pad" /><div className="body"><Broken error={e} again={() => {}} whole /></div></div></div>;
 root.render(<Guard fallback={fatal}><App /></Guard>);
 // Записи не открылись — экраны ждали бы их вечно, поэтому об этом говорим сразу.
+db.on('blocked', () => toast('Закройте другие вкладки с дневником', 'Они мешают обновлению.', 'info', 15000, false));
 db.open().catch((e: Error) => { console.error('База не открылась', e); root.render(fatal(e)); });
 const fill = () => ensureCatalog().then(ensureExtra).then(ensureKegel);
 fill().catch((e: Error) => {
@@ -58,5 +61,6 @@ fill().catch((e: Error) => {
   toast('Упражнения не загрузились', 'Нужен интернет. Появится — загрузятся сами.', 'info', 7000, false);
   window.addEventListener('online', () => void fill().catch(() => {}), { once: true });
 });
+keepWorkout();
 watchUpdates();
 warmLater();

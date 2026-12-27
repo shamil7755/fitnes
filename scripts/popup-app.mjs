@@ -29,4 +29,4 @@ for (const height of [+size]) {
   }
   await c.close();
 }
-console.log(bad.length ? `НЕ ТАК: ${bad.length}` : 'ВСЁ РАБОТАЕТ'); await b.close(); process.exit(bad.length ? 1 : 0);
+console.log(bad.length ? `НЕ ТАК: ${bad.length}` : 'ВСЁ РАБОТАЕТ'); await Promise.race([b.close(), new Promise((ok) => setTimeout(ok, 3000))]); process.exit(bad.length ? 1 : 0);

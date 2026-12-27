@@ -13,13 +13,14 @@ export type Route =
   | { s: 'plan'; id: string }
   | { s: 'build'; step: string }
   | { s: 'day'; id: number }
-  | { s: 'pick'; dayId: number }
+  | { s: 'pick'; dayId: number; /** Заменить эту строку плана; нет — добавить новую. */ itemId?: number }
   | { s: 'calendar' }
   | { s: 'resultDay'; date: string; muscle?: string }
   | { s: 'more' }
   | { s: 'measures' }
   | { s: 'measure'; kind: string }
-  | { s: 'progress' }
+  | { s: 'progress'; /** Упражнение, с которого открыть. */ id?: number }
+  | { s: 'records' }
   | { s: 'timer' }
   | { s: 'notify' }
   | { s: 'settings' }
@@ -71,6 +72,17 @@ export function Icon({ name, size = 24 }: { name: string; size?: number }) {
     play: <path d="M7 5l12 7-12 7z" />,
     pause: <path d="M8 5v14M16 5v14" />,
     reset: <path d="M4 12a8 8 0 1 0 3-6.2M4 4v4h4" />,
+    share: <path d="M12 15V3M8 7l4-4 4 4M7 11H5v10h14V11h-2" />,
+    check: <path d="M5 12.5l4.5 4.5L19 7.5" />,
+    trophy: <path d="M8 4h8v5a4 4 0 0 1-8 0zM8 5.5H4.5V7A3.5 3.5 0 0 0 8 10.5M16 5.5h3.5V7a3.5 3.5 0 0 1-3.5 3.5M12 13v4M8.5 20h7M12 17c-1.8 0-2.5 1-2.5 3M12 17c1.8 0 2.5 1 2.5 3" />,
+    note: <path d="M5 4h14v10l-6 6H5zM19 14h-6v6M8.5 8.5h7M8.5 12h3.5" />,
+    tune: <><path d="M4 7h9M19 7h1M4 17h1M11 17h9" /><circle cx="16" cy="7" r="2.5" /><circle cx="8" cy="17" r="2.5" /></>,
+    plates: <path d="M2.5 12h19M6 8.5v7M9.5 5.5v13M14.5 5.5v13M18 8.5v7" />,
+    copy: <path d="M9 9h11v11H9zM5.5 15H4V4h11v1.5" />,
+    link: <path d="M10 14a4 4 0 0 0 5.7 0l3-3A4 4 0 0 0 13 5.3l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1" />,
+    moon: <path d="M20 14.5A8.5 8.5 0 1 1 9.5 4 7 7 0 0 0 20 14.5z" />,
+    up: <path d="M5 15l7-7 7 7" />,
+    down: <path d="M5 9l7 7 7-7" />,
   };
   if (name === 'dots')
     return (

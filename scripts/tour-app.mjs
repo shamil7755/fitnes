@@ -19,12 +19,17 @@ const tour = async (name, least) => {
 };
 await p.goto(url); await p.locator('nav.tabbar').waitFor(); await wait(3000);
 await tour('Главная новичка', 2);
-must(!(await p.getByText('Тоннаж по неделям').count()), 'пустого графика у новичка нет');
+must(!(await p.getByText('Поднято за 8 недель').count()), 'пустого графика у новичка нет');
 await p.getByText('Начать первую тренировку').tap(); await p.locator('[data-tour=dy-items]').waitFor({ timeout: 40000 }); await wait(); must(await p.getByText('Приседания со штангой на плечах').count() > 0, 'кнопка открывает первый день');
-must(await p.locator('.ex-pic img:visible').count() === 3, 'в дне картинки упражнений'); await tour("День", 4);
-await tab('Тренировки'); await tour('Тренировки', 5); await item('Всё тело'); await tour('Программа', 3);
+must(await p.locator('[data-tour=dy-items] .ex-pic img:visible').count() === 3, 'в дне картинки упражнений'); await tour('День', 5);
+// Без записей нет ни итогов, ни графиков, ни рекордов: записываем один подход.
+await p.locator('[data-tour=dy-items] button.item:visible').first().tap(); await p.locator('[data-tour=card-add]:visible').tap(); await wait(1500);
+await tab('Тренировки'); await tour('Тренировки', 5); await item('Всё тело'); await tour('Программа', 4);
 await tab('Упражнения'); await p.locator('[data-tour=ex-all] .faint', { hasText: /\d{4}/ }).waitFor({ timeout: 60000 }); await tour('Упражнения', 4);
 await item('Внутренняя и внешняя'); await tour('Группа', 4);
-await tab('Результаты'); await tour('Результаты', 3); must(!/Г\./.test(await p.locator('[data-tour=res-month]').innerText()), await p.locator('[data-tour=res-month]').innerText());
-await tab('Ещё'); await tour('Ещё', 7);
-console.log(bad.length ? `НЕ ТАК: ${bad.length}\n${bad.join('\n')}` : 'ВСЁ РАБОТАЕТ'); await b.close(); process.exit(bad.length ? 1 : 0);
+await tab('Результаты'); await tour('Результаты', 6); must(!/Г\./.test(await p.locator('[data-tour=res-month]').innerText()), await p.locator('[data-tour=res-month]').innerText());
+await p.locator('[data-tour=res-list] button.item:visible').first().tap(); await tour('Итоги дня', 4);
+await tab('Ещё'); await tour('Ещё', 8);
+await item('Графики результатов'); await tour('Графики', 6); await p.locator('button[aria-label="Назад"]:visible').tap(); await wait();
+await item('Мои рекорды'); await tour('Рекорды', 3);
+console.log(bad.length ? `НЕ ТАК: ${bad.length}\n${bad.join('\n')}` : 'ВСЁ РАБОТАЕТ'); await Promise.race([b.close(), new Promise((ok) => setTimeout(ok, 3000))]); process.exit(bad.length ? 1 : 0);
