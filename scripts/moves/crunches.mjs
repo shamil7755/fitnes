@@ -277,6 +277,7 @@ export const moves = {
         const sh = b.joint('upper_arm_' + far), u = notBelow(arc(own(spot[far].clone().sub(sh)).normalize(), W(BACK.u), m), (0.05 + 0.02 * m - sh.y) / 0.2708, V(-1, 0.5, 0)), y = sh.y + 0.2708 * u.y;
         armShape(b, far, { H, u, f: notBelow(arc(W(LOW.f), W(BACK.f), m), (0.075 - y) / 0.2476, V(0, 1, 0.3)), palm: W(LOW.palm), bone: null });
       }
+      if (x < 0.2) between(b, far, low[far], armState(b, far), glide(x / 0.2, 0.4)); // у коврика рука приходит ровно туда, откуда начнёт на другую сторону: без сдвига кистей при смене сторон
     };
     const rhythm = taking([{ id: 'up', dur: 1.3 }, { id: 'top', dur: 0.4 }, { id: 'down', dur: 1.8 }, { id: 'touch', dur: 0.25 }], { sides: ['l', 'r'], first: 1 });
     const way = evenly((x) => { trunk(to * x, 0); return [[1, b.joint('upper_arm_r')], [0.5, b.joint('head')], [0.5, b.joint('root')]]; }, { ease: 0.45 });
