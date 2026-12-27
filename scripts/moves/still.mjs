@@ -6,7 +6,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
-import { studio } from './lib/serve.mjs';
+import { show as open, studio } from './lib/serve.mjs';
 
 const args = process.argv.slice(2), what = args.filter((a) => !a.startsWith('--')), look = args.includes('--look'), close = args.find((a) => a.startsWith('--close='))?.slice(8).split(',').map((s) => s.split(':').map(Number));
 const packs = JSON.parse(fs.readFileSync('scripts/moves/still-packs.json', 'utf8')), nums = what.flatMap((w) => packs[w] ?? [Number(w)]);
@@ -31,9 +31,7 @@ try {
   const shots = [];
   for (const n of show) {
     const m = STILLS[n], { az, el, at, dist } = m.view, draft = look || close;
-    await page.goto(`${SCENE}?id=${m.id}&dir=.stills&card=${draft ? 1 : 0}&margin=0.01${draft ? '&theme=night' : ''}`);
-    await page.waitForFunction(() => window.ready || window.failed, null, { timeout: 60000 });
-    const failed = await page.evaluate(() => window.failed);
+    const failed = await open(page, SCENE, { id: m.id, dir: '.stills', card: draft ? 1 : 0, margin: 0.01, theme: draft ? 'night' : '' });
     if (failed) { console.log(`ОШИБКА ${n}: ${failed}`); process.exitCode = 1; continue; }
     if (draft) {
       for (const [i, v] of (close ?? [null]).entries()) {

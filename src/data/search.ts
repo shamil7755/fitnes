@@ -7,8 +7,7 @@ import { GROUPS } from './catalog';
 import { POPULAR } from './popular';
 import { TWINS } from './twins';
 import { CONCEPTS, type Concept, type Kind } from './words';
-import { moveOf } from '../body/moves';
-import { stillOf } from '../body/stills';
+import { known } from './known';
 
 let all: Exercise[] | undefined;
 let reading = false;
@@ -97,7 +96,7 @@ function unitsOf(q: Word[]): Unit[] {
 
 // ── Подготовленный список ──
 
-interface Row { e: Exercise; name: Word[]; kit: Word[]; twins: { name: string; words: Word[]; key: number }[]; has: Set<Concept>; pic: boolean; hiddenBy?: Exercise }
+interface Row { e: Exercise; name: Word[]; kit: Word[]; twins: { name: string; words: Word[]; key: number }[]; has: Set<Concept>; known: boolean; hiddenBy?: Exercise }
 const keyOf = (e: Exercise) => e.catalogId ?? e.name;
 let ready: { of: Exercise[]; rows: Row[]; byId: Map<number, Row> } | null = null;
 /** Список, подготовленный для поиска: считается один раз, пока упражнения не поменялись. */
@@ -106,7 +105,7 @@ function prepare(of: Exercise[]) {
   const byKey = new Map(of.filter((e) => !e.custom).map((e) => [keyOf(e), e]));
   const rows = of.map((e): Row => {
     const n = e.name.toLowerCase().replace(/ё/g, 'е'), to = e.custom || e.catalogId === undefined ? undefined : byKey.get(TWINS[e.catalogId]);
-    return { e, name: toWords(e.name), kit: toWords(e.equipment), twins: [], has: new Set(CONCEPTS.filter((c) => c.test(n, e))), pic: !!(moveOf(e) || stillOf(e)), hiddenBy: used.has(e.id) ? undefined : to };
+    return { e, name: toWords(e.name), kit: toWords(e.equipment), twins: [], has: new Set(CONCEPTS.filter((c) => c.test(n, e))), known: known(e), hiddenBy: used.has(e.id) ? undefined : to };
   });
   const byId = new Map(rows.map((r) => [r.e.id, r]));
   for (const r of rows) {
@@ -257,8 +256,8 @@ export function search(list: Exercise[], id: string, q: string): Found {
     if (name) as.set(e.id, name);
     // Популярные — в порядке списка POPULAR; те, что подходят только краем, туда не берём.
     if (pop < Infinity && !(units.length && n >= 2)) top.push({ e, n: Math.floor(n) * 1000 + (n % 1) * 100 + pop });
-    // Сначала главная мышца, потом помощники; с картинкой → свои и стартовые → классика из free-exercise-db (номера < 880) → вариации из wger.
-    else rest.push({ e, n: (id !== 'all' && e.groups[0] !== id ? 100 : 0) + n * 10 + (e.catalogId === undefined ? 0 : e.catalogId < 880 ? 1 : 2) - (r.pic ? 5 : 0) });
+    // Сначала главная мышца, потом помощники; известные → свои и стартовые → классика из free-exercise-db (номера < 880) → вариации из wger.
+    else rest.push({ e, n: (id !== 'all' && e.groups[0] !== id ? 100 : 0) + n * 10 + (e.catalogId === undefined ? 0 : e.catalogId < 880 ? 1 : 2) - (r.known ? 5 : 0) });
   }
   const sorted = (l: typeof top) => l.sort((a, b) => a.n - b.n).map((x) => x.e);
   return { top: sorted(top), rest: sorted(rest), as, near };
@@ -286,7 +285,7 @@ export function hints(list: Exercise[], id: string, q: string): Hint[] {
   let pool = close.length ? close : hits, base = text.trim();
   const weight = new Map<Concept, number>(), count = new Map<Concept, number>();
   const weigh = () => { weight.clear(); count.clear(); for (const { r } of pool) {
-    const w = (popular.has(keyOf(r.e)) ? 12 : 1) + (r.pic ? 1 : 0);
+    const w = (popular.has(keyOf(r.e)) ? 12 : 1) + (r.known ? 1 : 0);
     for (const c of r.has) { if (c.kind === 'muscle' && !c.test('', { ...r.e, groups: r.e.groups.slice(0, 1) })) continue; weight.set(c, (weight.get(c) ?? 0) + w); count.set(c, (count.get(c) ?? 0) + 1); }
   } };
   weigh();

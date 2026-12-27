@@ -2,7 +2,7 @@
 // На каждое упражнение — название и две строки по три ракурса: начало повтора и самая далёкая от него поза. На листе — четыре упражнения.
 import fs from 'node:fs';
 import path from 'node:path';
-import { studio } from './lib/serve.mjs';
+import { show, studio } from './lib/serve.mjs';
 
 const args = process.argv.slice(2), opt = Object.fromEntries(args.filter((a) => a.startsWith('--')).map((a) => a.slice(2).split('='))), size = Number(opt.size ?? 300), per = Number(opt.per ?? 4);
 const packs = JSON.parse(fs.readFileSync('scripts/moves/packs.json', 'utf8')), [out, ...rest] = args.filter((a) => !a.startsWith('--'));
@@ -29,9 +29,7 @@ try {
     page.on('pageerror', (e) => console.log('ОШИБКА', e.message));
     for (let id = queue.shift(); id; id = queue.shift()) {
       const m = info.get(id), rows = [];
-      await page.goto(`${SCENE}?id=${id}&theme=&margin=0.03`);
-      await page.waitForFunction(() => window.ready || window.failed, null, { timeout: 90000 });
-      const failed = await page.evaluate(() => window.failed);
+      const failed = await show(page, SCENE, { id, margin: 0.03 });
       if (failed) { console.log(`${id}: ${failed}`); continue; }
       for (const t of [0, far(id)]) { const row = []; for (const { view: { az, el, at, dist } } of m?.views ?? [{ view: { az: 35, el: 12 } }, { view: { az: 90, el: 6 } }, { view: { az: 0, el: 6 } }]) { await page.evaluate((a) => window.shot(...a), [az, el, t, at, dist]); row.push(await page.screenshot()); } rows.push(row); }
       cards.set(id, { title: m?.title ?? id, rows });
