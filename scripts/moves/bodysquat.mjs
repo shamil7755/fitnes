@@ -7,10 +7,12 @@ import { curve, loop } from './lib/jumps-air.mjs';
 import { headClasp } from './lib/posterior2-prone.mjs';
 import { LOOSE as SOFT } from './lib/posterior-arms.mjs';
 import { openHand } from './lib/hands.mjs';
-import { apart, squatting, stance, tell } from './lib/squat-body.mjs';
+import { apart, barOnBack, squatting, stance, tell } from './lib/squat-body.mjs';
 import { BACK, LEVELS, LOOSE, QUADS, armsAhead, mix, quads } from './lib/squats2.mjs';
 import { bisect, together } from './lib/still-glutes.mjs';
-import { rolling, smooth, stay, support, swing, swingTo } from './lib/bodysquat.mjs';
+import { ahead, oneLeg, onRight, rolling, smooth, stay, support, swing, swingTo } from './lib/bodysquat.mjs';
+import { under } from './lib/barsquat.mjs';
+import { lay, touch } from './lib/stretch-touch.mjs';
 
 /** Дыхание: грудной отдел чуть поднимается на вдохе. */
 const chest = (spine, air) => spine.map((v, i) => v - (i > 1 ? 0.45 * air : 0));
@@ -120,5 +122,66 @@ export const moves = {
     const hands = (o) => { Object.assign(b.arm.r, { protraction: 8, elevation: -2 }); if (first) { b.aimAt('r', held.clone().add(V(0, 0.05, -0.06)), pole, 0); } const r = b.reach('r', (h) => [at(h.hold, held, 3000), along(h.dir, X.clone().negate(), 40), elbowTo(h, pole, 60)], { wrist: -8, iters: first ? 200 : 60, ...o }); first = false; b.mirror('r', ['arm']); return r; };
     for (const u of [0, 0.25, 0.5, 0.75, 1]) { body(u); const r = hands(); body(u); hands(); tell(b, log, `u ${u}`, feet); log(`  руки: ошибка ${r.error.toFixed(1)}, от перекладины ${(b.hand('r').hold.distanceTo(held) * 1000).toFixed(2)} мм, ${b.text()}, плечо ${xyz(b.joint('upper_arm_r'))}`); }
     return cycle(b, log, { rhythm, levels: { gluteal: 0.8, abductors: 0.8, quadriceps: 0.5, soleus: 0.4 }, gear: () => [{ kind: 'barre', x: 0, z: round(held.z), turn: 0, high: HIGH, low: 0.62, r: R, half: 0.6 }], pose: (u, t) => { a = air(t); body(1 - u); hands(); return { at: { r: held } }; } });
+  },
+
+  // Одна нога стоит, другая вытянута вперёд; таз мягко садится на ящик и после паузы встаёт с него
+  'n1587': (fig, log) => {
+    const b = new Body(fig, { grip: LOOSE }), foot = { x: 0.055, z: 0, yaw: 7, pole: V(-0.12, 0, 1) }, mid = b.arch(foot), top = 0.42, front = round(-0.055 - 0.15);
+    const T = { knee: [98, 7], lean: [40, 3], curl: [3, 0], neck: [-9, -1], leg: [70, 32], roll: [0, -1.5] };
+    b.hipsAt(V(-0.05, 0.87, 0));
+    const arms = (u) => swing(b, { up: mix([86, 80], u), side: 1, bend: 12, out: 0.5, twist: -58, protraction: 9 });
+    const pose = onRight(b, { foot, T, over: { x: -foot.x - 0.006, z: [mid - 0.035, mid] }, free: ahead(b), arms });
+    for (let i = 0; i < 4; i++) pose(1);
+    pose(0.5);
+    bisect((k) => { T.knee[0] = k; pose(0); return top - 0.004 - under(b, -Infinity, front).low; }, 75, 120, 16);
+    for (const u of [1, 0.75, 0.5, 0.25, 0]) { const r = pose(u); tell(b, log, `u ${u}`, foot); log(`  не достаёт ${r.miss.toFixed(1)} мм, левая стопа над полом ${cm(b.gap(b.patch('sole', /^(foot|toes)_l/), Y, 0))}, до ящика ${cm(under(b, -Infinity, front).low - top)}, икра и пятка до ящика ${cm(b.gap(b.patch('calf', /^(shin|foot)(_ease\d)?_r$/), V(0, 0, 1), front))}`); }
+    return cycle(b, log, { rhythm: tempo([{ id: 'touch', dur: 1 }, { id: 'up', dur: 1.6 }, { id: 'top', dur: 0.4 }, { id: 'down', dur: 2.4 }]), levels: oneLeg({ glute: 0.9 }), pose: (u) => { pose(u); }, gear: () => [{ kind: 'squatbox', top, width: 0.5, depth: 0.4, z: front }] });
+  },
+
+  // Машина Смита: опорная стопа на 30 см впереди грифа, другая нога вытянута над полом
+  'n716': (fig, log) => {
+    const b = new Body(fig, { slant: 18 }), foot = { x: 0.05, z: 0, yaw: 6, pole: V(-0.12, 0, 1) }, half = 0.32;
+    foot.z = round(0.3 - b.arch(foot));
+    const T = { knee: [108, 7], lean: [17, -2], neck: [-5, 0], leg: [80, 34] };
+    b.spine = { flexion: 0 }; b.hipsAt(V(0, 0.87, 0.08));
+    for (const s of SIDES) b.step(s, foot);
+    const bar = barOnBack(b, { half }, log), pose = onRight(b, { foot, T, over: { x: 0, z: 0 }, free: ahead(b), ahead: () => bar().z, side: () => bar().x });
+    for (let i = 0; i < 3; i++) pose(1);
+    for (const u of [1, 0.75, 0.5, 0.25, 0]) { const r = pose(u); tell(b, log, `u ${u}`, foot, [[0.6, bar()]]); log(`  гриф ${xyz(bar())}, не достаёт ${r.miss.toFixed(1)} мм, левая стопа над полом ${cm(b.gap(b.patch('sole', /^(foot|toes)_l/), Y, 0))}, между ног ${apart(b, b.patch('free', /^(thigh|shin|foot)(_ease\d)?_l$/), b.patch('own', /^(shin|foot|toes)(_ease\d)?_r$/)).gap.toFixed(0)} мм`); }
+    const low = bar().y;
+    return cycle(b, log, {
+      rhythm: tempo([{ id: 'touch', dur: 0.6 }, { id: 'up', dur: 1.6 }, { id: 'top', dur: 0.4 }, { id: 'down', dur: 2.3 }]), levels: oneLeg(), gear: () => [{ kind: 'smith', z: 0, half: 0.6, height: 2.1, plates: [10], stop: round(low - 0.14) }],
+      pose: (u) => { pose(u); const p = bar(); return { at: { r: V(-half, p.y, 0) }, tracks: { bar: [round(p.y), round(p.z)] } }; },
+    });
+  },
+
+  // «Креветка»: левая стопа в левой руке за спиной, внизу левое колено касается пола за пяткой, правая рука уравновешивает
+  'n1473': (fig, log) => {
+    const b = new Body(fig, { grip: LOOSE }), FLOOR = 0.012, foot = { x: 0.05, z: 0, y: FLOOR, yaw: 6, pole: V(-0.14, 0, 1) }, mid = b.arch(foot), REACH = 0.508, pole = V(0.6, 0.1, -1);
+    const T = { knee: [120, 8], lean: [23, 8], curl: [-0.5, -0.5], turn: [25, 11], neck: [-8, -3], roll: [1, -1], hip: [10, 5] }; // hip — левое бедро назад от отвеса
+    b.shift.y = FLOOR; b.hipsAt(V(-0.05, 0.88, 0));
+    let bendL = 148, held = null;
+    const wrist = () => (held ? held.follow().p : b.joint('foot_l').add(V(0, 0.02, -0.03)));
+    const free = (u, at) => {
+      const set = (k) => { b.leg.l = { thigh: { flexion: b.pitch - at('hip'), abduction: 1, rotation: 0 }, shin: { flexion: k }, foot: { dorsiflexion: -34 }, toes: { flexion: 0 } }; };
+      Object.assign(b.arm.l, { protraction: -20, elevation: -7 });
+      bendL = bisect((k) => { set(k); return REACH - b.joint('upper_arm_l').distanceTo(wrist()); }, 100, 157, 18); // стопа там, где до неё достаёт прямая рука
+    };
+    const right = (u) => { swing(b, { up: mix([86, 82], u), side: 2, bend: 12, out: 0.5, twist: -58, protraction: 8 }); };
+    const body = onRight(b, { foot, T, over: { x: -foot.x - 0.004, z: [mid - 0.045, mid] }, free, arms: (u) => { const l = { ...b.arm.l }; right(u); b.arm.l = l; } });
+    for (let i = 0; i < 3; i++) body(1);
+    log(`стоя: левое колено ${bendL.toFixed(0)}°, стопа ${xyz(b.joint('foot_l'))}, левое плечо ${xyz(b.joint('upper_arm_l'))}, правое ${xyz(b.joint('upper_arm_r'))}`);
+    const m = b.world()[b.id('foot_l')], v = (x, y, z) => V(x, y, z).transformDirection(m), out = v(1, 0, 0), down = v(0, -1, 0), a = b.joint('foot_l'), t = b.joint('toes_l'), toe = t.clone().sub(a).normalize(), up = down.clone().negate().addScaledVector(toe, down.dot(toe)).normalize(), on = rad(62);
+    const n = up.clone().multiplyScalar(Math.cos(on)).addScaledVector(out, Math.sin(on)), across = up.clone().multiplyScalar(Math.sin(on)).addScaledVector(out, -Math.cos(on));
+    log(`стопа: подъём ${xyz(up)}, наружу ${xyz(out)}, носок ${xyz(toe)}`);
+    b.setArm('l', { flexion: -40, abduction: 10, rotation: 0, elbow: 15, supination: -80 }); Object.assign(b.arm.l, { protraction: -20, elevation: -7 });
+    held = lay(b, 'l', { host: /^(foot|toes|shin(_ease\d)?)_l$/, hold: 'foot_l', to: a.clone().lerp(t, 0.2).addScaledVector(n, 0.04), n, dir: across, thumb: [0, 40, 8], flex: [30, 40], pole, wrist: 0 }, log);
+    b.fingers.l = held.fingers;
+    let tip;
+    const pose = (u, iters = 30) => { const r = body(u); tip = touch(b, 'l', held, { pole, iters }); return r; };
+    const knee = b.patch('knee', /^(thigh|shin)(_ease\d)?_l$/);
+    bisect((k) => { T.knee[0] = k; pose(0, 5); return FLOOR - 0.004 - b.gap(knee, Y, 0); }, 95, 135, 14);
+    for (const u of [1, 0.75, 0.5, 0.25, 0]) { const r = pose(u, 80); tell(b, log, `u ${u}`, foot); log(`  не достаёт ${r.miss.toFixed(1)}, левое колено ${bendL.toFixed(0)}° ${xyz(b.joint('shin_l'))}, над полом ${cm(b.gap(knee, Y, 0))}, стопа ${xyz(b.joint('foot_l'))}, рука: ошибка ${tip.error.toFixed(1)}, доворот ${tip.tilt.toFixed(0)}°, ${b.text('l')}, мимо ${(b.joint('hand_l').distanceTo(held.follow().p) * 1000).toFixed(1)} мм`); }
+    return cycle(b, log, { rhythm: tempo([{ id: 'touch', dur: 0.4 }, { id: 'up', dur: 1.7 }, { id: 'top', dur: 0.4 }, { id: 'down', dur: 2.4 }]), levels: oneLeg({ free: 0 }), pose: (u) => { pose(u); }, gear: () => [{ kind: 'mat', width: 0.72, length: 1.3, thick: FLOOR, z: -0.18 }] });
   },
 };
