@@ -55,7 +55,7 @@ export function standingCurl(fig, log, { z, lean, bend = [5, 108], foot = [0, 8]
 export const SEAT = { top: 0.45, width: 0.29, length: 1.15, thick: 0.06 };
 export const bench = (front) => ({ kind: 'bench', ...SEAT, from: round(front - SEAT.length), alone: true });
 /** Пальцы держат подушку толщиной 6 см сбоку: четыре лежат под ней, большой — сверху, запястье на 3,6 см выше неё. */
-const CLAMP = Object.fromEntries([['index', [30, 11, 5]], ['middle', [30, 11, 5]], ['ring', [20, 14, 7]], ['little', [-4, 54, 27]], ['thumb', [33, 12, 5]]].flatMap(([f, a]) => a.map((flexion, i) => [`${f}_0${i + 1}`, i ? { flexion } : f === 'thumb' ? { flexion, abduction: 64, rotation: 10 } : { flexion, spread: 0 }])));
+export const CLAMP = Object.fromEntries([['index', [30, 11, 5]], ['middle', [30, 11, 5]], ['ring', [20, 14, 7]], ['little', [-4, 54, 27]], ['thumb', [33, 12, 5]]].flatMap(([f, a]) => a.map((flexion, i) => [`${f}_0${i + 1}`, i ? { flexion } : f === 'thumb' ? { flexion, abduction: 64, rotation: 10 } : { flexion, spread: 0 }])));
 /**
  * Сесть на край скамьи и взяться за её бока: тазобедренные суставы — в z = 0, край подушки — в z = front. Корпус отклонён назад ровно настолько, чтобы почти прямые руки (локоть — elbow °) достали до подушки.
  * Ладонь прижата к боку подушки, пальцы загнуты под неё, большой палец лежит сверху. legs() ставит ноги: посадка зависит от бёдер.
