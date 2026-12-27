@@ -8,14 +8,24 @@ import { press, row } from './lib/row.mjs';
 import { loose } from './lib/skulls.mjs';
 import { Girdle } from './lib/traps-shrug.mjs';
 import { barTrack, lift, person } from './lib/barbench.mjs';
-import { level, smith, span } from './lib/machpress.mjs';
+import { HANDLE, inSeat, level, leverPress, seatGear, smith, span } from './lib/machpress.mjs';
+import { pecDeck } from './lib/seated.mjs';
 import { LYING } from './bench-press.mjs';
 import { INCLINE, SITTING } from './incline-bench-press.mjs';
+import { SEAT, SITTING as UPRIGHT } from './pec-deck.mjs';
 
 /** Опустить, пауза на груди, выжать. */
 const PAUSED = [{ id: 'down', dur: 2.2 }, { id: 'touch', dur: 0.6 }, { id: 'up', dur: 1.3 }, { id: 'top', dur: 0.6 }];
 const OVERHAND = { u: V(-0.8, -0.3, 0.5).normalize(), m: V(0, 1, 0.1), bend: 95, twist: -90 };
 const DECK = { top: 0.47, tilt: 15, width: 0.29, thick: 0.075, head: -0.42, length: 1.2 };
+
+/** Повтор начинается на прямых руках: там сразу видно, куда идёт жим — вниз, вперёд или вверх. */
+const PRESS = [{ id: 'top', dur: 0.6 }, { id: 'down', dur: 2.2 }, { id: 'touch', dur: 0.3 }, { id: 'up', dur: 1.4 }];
+/** Рычажный тренажёр с блинами: человек сидит у спинки, рычаги идут по дуге вокруг своей оси. */
+const plated = (fig, log, { seat, spine = [-1, -1, 0, 1, 1], neck, feet, frame, ...press }) => {
+  const b = inSeat(fig, { seat, spine, neck, feet }, log);
+  return leverPress(b, log, { rhythm: tempo(PRESS), ...press, gear: (lever) => [{ kind: 'platepress', seat: seatGear(b, seat), axle: press.axle, r: HANDLE, ...lever, ...frame }] });
+};
 
 /** Жим в Смите на скамье со спинкой: tilt — наклон спинки, z — где ходит гриф. */
 const inclined = (fig, log, { tilt, z, x, feet, plates, levels, rhythm = PAUSED, wrist = -20 }) => {
@@ -69,4 +79,51 @@ export const moves = {
       },
     });
   },
+
+  // ---------- рычажные тренажёры ----------
+  // Стопка грузов; ось рычагов высоко и впереди, поэтому рукояти идут от низа груди вперёд и вниз
+  'n421': (fig, log) => {
+    const seat = { ...SEAT, tilt: 80, back: 0.72 }, axle = [1.66, 0.7], b = inSeat(fig, { seat, spine: UPRIGHT.spine, neck: -2, feet: { x: 0.2, z: 0.45, yaw: 14 } }, log);
+    return leverPress(b, log, {
+      axle, start: [-0.2, 0.17], half: 0.29, begin: { u: V(-0.6, -0.7, -0.35).normalize(), m: V(0.2, 0.4, 1), bend: 95, twist: -90 }, pole: (u) => V(-0.7, -0.6, -0.4).lerp(V(-1, -0.3, -0.2), u), guide: [[0, 1], [0, 1]],
+      rhythm: tempo(PRESS), dial: (t) => t + Math.PI / 2, levels: { pectoralis_major_abdominal: 1, pectoralis_major_sternocostal: 1, pectoralis_major_clavicular: 0.35, triceps: 0.5, deltoid_anterior: 0.45 },
+      gear: ({ arm, half, from }) => [{ kind: 'chestpress', seat: seatGear(b, seat), axle, arm, half, r: HANDLE, from }],
+    });
+  },
+
+  // «Бабочка» с коротким рычагом: локти согнуты почти под прямым углом, кисти ходят близко к телу
+  'n905': (fig, log) => pecDeck(fig, log, {
+    seat: SEAT, tech: { ...UPRIGHT, handle: HANDLE, slant: 20, wrist: -6, depress: -4, scapula: [-10, 8], pivot: { x: 0.158, z: 0.03 }, low: -0.022, elbow: 88, drop: 0.08, open: 42, gap: 0.05 },
+    rhythm: tempo([{ id: 'touch', dur: 0.3 }, { id: 'up', dur: 1.5 }, { id: 'top', dur: 0.8 }, { id: 'down', dur: 2.2 }]), levels: { chest: 1, deltoid_anterior: 0.45 },
+  }),
+
+  // Ось у пола по бокам от сиденья: рукояти идут от низа груди вперёд и вниз, плечо с блинами сзади поднимается
+  'n1508': (fig, log) => plated(fig, log, {
+    seat: { top: 0.42, width: 0.3, thick: 0.07, tilt: 80, back: 0.72, seat: 0.36, rise: 0 }, feet: { x: 0.2, z: 0.44, yaw: 14 }, neck: -2,
+    axle: [0.16, -0.05], start: [-0.2, 0.17], half: 0.27, way: -1, begin: { u: V(-0.5, -0.8, -0.35).normalize(), m: V(0.2, 0.4, 1), bend: 95, twist: -90 }, pole: (u) => V(-0.5, -0.75, -0.4).lerp(V(-0.9, -0.3, -0.3), u), guide: [[0, 1], [0, 1]],
+    levels: { pectoralis_major_abdominal: 1, pectoralis_major_sternocostal: 1, pectoralis_major_clavicular: 0.35, triceps: 0.5, deltoid_anterior: 0.45 },
+    frame: { horn: [0.46, 1.54], plates: [15], post: null },
+  }),
+
+  // Ось за головой: рукояти идут от верха груди вверх и чуть вперёд, блины висят на рычагах сбоку
+  'n1486': (fig, log) => plated(fig, log, {
+    seat: { top: 0.42, width: 0.3, thick: 0.07, tilt: 45, back: 0.82, seat: 0.34, rise: 2 }, feet: { x: 0.24, z: 0.71, yaw: 16 }, neck: 2,
+    axle: [1.45, -0.45], start: [0.06, 0.15], half: 0.335, begin: { u: V(-0.75, -0.6, 0.25).normalize(), m: V(0, 1, 0.2), bend: 110, twist: -90 },
+    levels: { pectoralis_major_clavicular: 1, pectoralis_major_sternocostal: 0.6, pectoralis_major_abdominal: 0.3, triceps: 0.5, deltoid_anterior: 0.6 },
+    frame: { horn: [0.45, 0], plates: [15], post: -0.45 },
+  }),
+
+  // Ось над головой: рукояти идут от груди прямо вперёд, плечо с блинами смотрит вперёд и поднимается
+  'n1569': (fig, log) => plated(fig, log, {
+    seat: { top: 0.41, width: 0.3, thick: 0.07, tilt: 84, back: 0.72, seat: 0.36, rise: 0 }, feet: { x: 0.2, z: 0.44, yaw: 14 }, neck: -3,
+    axle: [1.66, 0.27], start: [-0.13, 0.17], begin: { u: V(-0.85, -0.3, -0.35).normalize(), m: V(0.1, 0.1, 1), bend: 100, twist: -90 }, lift: 0.02, half: 0.335,
+    levels: { chest: 1, triceps: 0.45, deltoid_anterior: 0.45 }, frame: { horn: [0.42, 1.34], plates: [15], post: -0.3 },
+  }),
+
+  // Спинка чуть откинута, гриф поперёк тела идёт от уровня плеч вперёд и вверх
+  'n924': (fig, log) => plated(fig, log, {
+    seat: { top: 0.41, width: 0.3, thick: 0.07, tilt: 72, back: 0.76, seat: 0.36, rise: 3 }, feet: { x: 0.21, z: 0.5, yaw: 14 }, neck: 0,
+    axle: [1.57, -0.38], start: [0.05, 0.27], half: 0.31, begin: { u: V(-0.6, -0.75, 0.3).normalize(), m: V(0, 0.8, 0.6), bend: 100, twist: -90 }, pole: (u) => V(-0.6, -1, 0.1).lerp(V(-1, -0.4, 0), u), guide: [[0, 1], [0, 1]],
+    levels: { deltoid_anterior: 1, deltoid_lateral: 0.8, triceps: 0.55, pectoralis_major_clavicular: 0.35 }, frame: { horn: [0.4, 0], plates: [10], post: -0.4, bar: true },
+  }),
 };
