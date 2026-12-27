@@ -311,7 +311,7 @@ export const moves = {
         { id: 'w', time: [1.4, 1.5], way: [[0.45, arm(V(-0.42, -0.62, 0.62), V(-0.1, 0.75, 0.6), { elbow: 62, protraction: -4, elevation: -4 })], [1, arm(V(-0.74, -0.56, -0.36), V(-0.35, 0.8, 0.3), { elbow: 92, supination: -84, protraction: -18, elevation: -6 })]] },
       ],
       body: (k) => { b.spine = { flexion: [0, 0, -0.5 - 0.4 * k, -0.5 - 0.8 * k, -0.5 - 0.8 * k] }; for (let i = 0; i < 2; i++) { const h = b.hips(); b.shift.x -= h.x; b.shift.y += 0.832 - h.y; b.shift.z += z - 0.5 * (b.com().z - h.z - (own - z)) - h.z; } b.step('r', feet); b.mirror('r', ['leg']); },
-      levels: { trapezius_middle: 1, trapezius_lower: 1, trapezius_upper: 0.35, deltoid_posterior: 0.6, deltoid_lateral: 0.4, rhomboids: 0.6, infraspinatus: 0.5, teres_minor: 0.5, lower_back: 0.3 },
+      levels: { trapezius_middle: 1, trapezius_lower: 1, trapezius_upper: 0.2, deltoid_posterior: 0.6, deltoid_lateral: 0.3, rhomboids: 0.6, infraspinatus: 0.5, teres_minor: 0.5, lower_back: 0.2 },
     });
   },
 };
