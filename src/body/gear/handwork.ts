@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { PLATES, SHAFT } from './free';
 import { SIDES, corners, creased, place, type Kit, type Sample } from './kit';
+import { cssColor, lum } from '../sculpt';
 
 // Снаряды: кисти, хват, эспандеры.
 
@@ -24,6 +25,11 @@ export interface FatGrips { kind: 'fatgrips'; r: number; long: number; spin?: nu
  * r — радиус ступицы, high — на сколько она выше дна выемки, base — дно выемки над полом, м.
  */
 export interface HubPlate { kind: 'hubplate'; kg: number; r: number; high: number; base: number }
+/**
+ * Ведро с сухим рисом на полу. Стенки и рис спереди полупрозрачные, чтобы была видна кисть внутри.
+ * at — место [x, z], r — радиусы дна и верха, height — высота, level — уровень риса, wrist — где в рис уходит рука [x, z], м.
+ */
+export interface RiceBucket { kind: 'ricebucket'; at: [number, number]; r: [number, number]; height: number; level: number; wrist: [number, number] }
 
 /** Гантельные блины: вес → [радиус, толщина], м. */
 const DISCS: Record<number, [number, number]> = { 5: [0.105, 0.026], 2.5: [0.082, 0.022], 1.25: [0.064, 0.018] };
@@ -136,6 +142,72 @@ export function hubplate(k: Kit, g: HubPlate) {
   k.reach.push((s) => { put(s); o.updateMatrixWorld(true); return Array.from({ length: 12 }, (_, i) => new THREE.Vector3(R * Math.cos((i * Math.PI) / 6), low, R * Math.sin((i * Math.PI) / 6)).applyMatrix4(o.matrixWorld)); });
 }
 
+/** Рисовые зёрна вперемешку на квадрате, края которого сходятся: count — сколько их, fill — чем залит фон между ними, alpha — насколько видны сами зёрна. */
+function grains(count: number, fill: string, alpha: number) {
+  const S = 768, long = 25, cv = document.createElement('canvas');
+  cv.width = cv.height = S;
+  const x = cv.getContext('2d')!;
+  x.fillStyle = fill;
+  x.fillRect(0, 0, S, S);
+  let seed = 11;
+  const dice = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; }, twins = (v: number) => (v < long ? [v, v + S] : v > S - long ? [v, v - S] : [v]);
+  for (let i = 0; i < count; i++) {
+    const a = dice() * S, b = dice() * S, turn = dice() * Math.PI, l = long * (0.85 + dice() * 0.3), w = l * 0.15, tone = 0.78 + dice() * 0.22, c = [222, 211, 184].map((v) => Math.round(v * tone));
+    for (const px of twins(a)) for (const py of twins(b)) {
+      x.setTransform(Math.cos(turn), Math.sin(turn), -Math.sin(turn), Math.cos(turn), px, py);
+      x.fillStyle = `rgba(74,66,50,${(alpha * 0.55).toFixed(2)})`;
+      x.beginPath(); x.ellipse(l * 0.05, w * 0.45, l / 2, w * 1.15, 0, 0, 7); x.fill();
+      x.fillStyle = `rgba(${c.join()},${alpha})`;
+      x.beginPath(); x.ellipse(0, 0, l / 2, w, 0, 0, 7); x.fill();
+    }
+  }
+  return cv;
+}
+
+export function ricebucket(k: Kit, g: RiceBucket) {
+  const o = new THREE.Group(), [r0, r1] = g.r, H = g.height, at = (y: number) => r0 + ((r1 - r0) * y) / H, F = k.mat('frame'), wall = 0.0025, low = 0.012;
+  o.position.set(g.at[0], 0, g.at[1]);
+  k.group.add(o);
+  /** Полупрозрачная деталь: order — очередь рисования (от дальних к ближним), inside — видна изнутри. */
+  const veil = (geo: THREE.BufferGeometry, order: number, inside: boolean, draw: () => THREE.Texture, rough = 0.85) => {
+    const m = k.badge(o, geo, draw), mat = m.material as THREE.MeshStandardMaterial;
+    Object.assign(mat, { side: inside ? THREE.BackSide : THREE.FrontSide, depthWrite: false, roughness: rough, polygonOffset: false });
+    m.renderOrder = order;
+    m.receiveShadow = false; // ведро полное: тени от кисти внутри него не бывает
+    return m;
+  };
+  const tint = (light: string, dark: string) => () => { const cv = document.createElement('canvas'); cv.width = cv.height = 4; const x = cv.getContext('2d')!; x.fillStyle = lum(cssColor('--bg')) > 0.5 ? light : dark; x.fillRect(0, 0, 4, 4); return texture(cv); };
+  const tube = (a: number, b: number, gap: number) => new THREE.CylinderGeometry(at(b) - gap, at(a) - gap, b - a, 72, 1, true).translate(0, (a + b) / 2, 0);
+  // рис: у дальней стенки, на дне и сверху — сплошной, у ближней стенки — редкий, сквозь него видно кисть; w × h — размер листа, м
+  const rice = (count: number, fill: string, alpha: number) => { let cv: HTMLCanvasElement; return (w: number, h: number) => () => { const t = texture((cv ??= grains(count, fill, alpha))); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(w / 0.22, h / 0.22); return t; }; };
+  const solid = rice(5200, 'rgb(122,111,87)', 0.95), thin = rice(1500, 'rgba(150,138,110,.2)', 0.34), around = 4 * 0.22, tall = g.level - low;
+  veil(tube(low, g.level, wall + 0.001), 1, true, solid(around, tall));
+  veil(new THREE.CircleGeometry(at(low) - wall - 0.001, 72).rotateX(-Math.PI / 2).translate(0, low + 0.001, 0), 1, false, solid(2 * at(low), 2 * at(low)));
+  const R = at(g.level) - wall - 0.0005, top = new THREE.RingGeometry(0.0001, R, 72, 22).rotateX(-Math.PI / 2), p = top.attributes.position;
+  for (let i = 0; i < p.count; i++) { // вокруг руки рис чуть приподнят, по кругу лежит неровно
+    const x = p.getX(i), z = p.getZ(i), d = Math.hypot(x - (g.wrist[0] - g.at[0]), z - (g.wrist[1] - g.at[1])), edge = Math.min(1, (R - Math.hypot(x, z)) / 0.02);
+    p.setY(i, g.level + edge * (0.011 * Math.exp(-((d / 0.055) ** 2)) + 0.0022 * Math.sin(x * 61 + 1.3) * Math.cos(z * 47) + 0.0014 * Math.sin(x * 118 - z * 93)));
+  }
+  top.computeVertexNormals();
+  const heap = veil(top, 2, false, solid(2 * R, 2 * R));
+  heap.receiveShadow = true;
+  veil(tube(low, g.level, wall + 0.001), 3, false, thin(around, tall));
+  // стенки
+  veil(tube(low, H - 0.004, 0), 0, true, tint('rgba(120,132,150,.3)', 'rgba(150,165,190,.16)'), 0.4);
+  veil(tube(low, H - 0.004, 0), 4, false, tint('rgba(120,132,150,.2)', 'rgba(160,176,200,.12)'), 0.3);
+  // дно, кромка с ребром жёсткости
+  const ring = (y: number, w: number, out: number) => k.add(o, creased(new THREE.LatheGeometry([[at(y) - wall, 0], [at(y) + out - 0.001, 0], [at(y) + out, 0.001], [at(y) + out, w - 0.001], [at(y) + out - 0.001, w], [at(y) - wall, w], [at(y) - wall, 0]].map(([a, b]) => new THREE.Vector2(a, b)), 80)), F, 0, y - w, 0);
+  k.bar(o, F, [0, 0.001, 0], [0, low, 0], r0 - 0.001, 64, at(low) - 0.0005);
+  ring(H, 0.009, 0.005);
+  ring(H - 0.024, 0.004, 0.0035);
+  // дужка лежит с дальней стороны: проволока и пластиковая ручка
+  const ear = H - 0.036, hang = 1.05, a = at(ear) + 0.006, b = 0.175, arc = (t: number): [number, number, number] => { const q = Math.PI * t; return [-a * Math.cos(q), ear - b * Math.sin(q) * Math.cos(hang), -b * Math.sin(q) * Math.sin(hang)]; };
+  k.tube(o, k.mat('steel'), Array.from({ length: 25 }, (_, i) => arc(i / 24)), 0.0022, 0.02, 10);
+  k.tube(o, k.mat('rubber'), Array.from({ length: 9 }, (_, i) => arc(0.41 + 0.18 * (i / 8))), 0.0085, 0.02, 16);
+  for (const s of SIDES) k.bar(o, F, [s * (at(ear) - 0.001), ear, 0], [s * (a + 0.004), ear, 0], 0.012, 24);
+  k.reach.push(() => [[-r1, 0, 0], [r1, 0, 0], [0, 0, r1], [0, 0, -r1]].map(([x, y, z]) => new THREE.Vector3(x + g.at[0], y, z + g.at[1])));
+}
+
 const FIST = 0.043, RIBS = 12, SEG = 48, FREE = 30; // половина кулака; рёбра стержня; граней вокруг; отрезков между кулаками
 
 /** Осевая линия гибкого стержня справа налево: точки, направления и сторона, куда смотрит первое ребро. */
@@ -239,5 +311,5 @@ function texture(cv: HTMLCanvasElement) {
 }
 
 /** Всё, что собирает этот файл: вид снаряда → сборка. */
-export type HandworkGear = LeverBell | Sledgehammer | FlexBar | FatGrips | HubPlate;
-export const HANDWORK = { leverbell, sledgehammer, flexbar, fatgrips, hubplate };
+export type HandworkGear = LeverBell | Sledgehammer | FlexBar | FatGrips | HubPlate | RiceBucket;
+export const HANDWORK = { leverbell, sledgehammer, flexbar, fatgrips, hubplate, ricebucket };

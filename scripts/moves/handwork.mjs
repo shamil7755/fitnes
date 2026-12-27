@@ -1,5 +1,5 @@
 // Кисти, хват и предплечья: рычаги с грузом на одном конце, пронация и супинация, удержания, резинки, гибкий стержень, рис.
-import { BENCH, FLEX, HOLD, KNEEL, LIFTS, SIDES, STANCE, V, X, Y, along, at, breath, breathing, cm, deg, elbowTo, flexLap, frameOf, lerp, lever, loose, offKnee, onEdge, oneArm, rad, right, round, smooth, tempo, turnHand, turnOf } from './lib/handwork.mjs';
+import { BENCH, FLEX, HOLD, KNEEL, LIFTS, SIDES, STANCE, V, X, Y, along, at, blend, breath, breathing, cm, deg, elbowTo, flexLap, frameOf, lerp, lever, loose, offKnee, onEdge, oneArm, rad, right, round, smooth, tempo, turnHand, turnOf } from './lib/handwork.mjs';
 import { stand } from './lib/base.mjs';
 import { Body } from './lib/body.mjs';
 import { cycle } from './lib/cycle.mjs';
@@ -10,6 +10,8 @@ import { strap } from './lib/bands-ring.mjs';
 import { corner, onFeet } from './lib/hinge-bar.mjs';
 import { root } from './lib/solve.mjs';
 import { SOFT } from './lib/gait.mjs';
+import { openHand } from './lib/hands.mjs';
+import { FIST, onKnees } from './lib/prone.mjs';
 
 /** Кисть к большому пальцу поднимают сгибатель и разгибатели у лучевой кости, к мизинцу — у локтевой. */
 const RADIAL = { flexor_carpi_radialis: 1, extensor_carpi_radialis_longus: 1, extensor_carpi_radialis_brevis: 1, thumb_extensors: 0.6, flexor_digitorum_superficialis: 0.5, flexor_digitorum_profundus: 0.5, brachioradialis: 0.4 };
@@ -223,5 +225,42 @@ export const moves = {
     const move = cycle(b, log, { rhythm, pose, levels: right({ extensor_digitorum: 1, thumb_extensors: 1, interossei_hand: 0.8, extensor_carpi_radialis_longus: 0.4, extensor_carpi_radialis_brevis: 0.4, extensor_carpi_ulnaris: 0.4 }), gear: (frames, tracks) => [tips.gear(tracks, log)], warm: false });
     tips.drift(move.frames, log);
     return move;
+  },
+
+  // На коленях перед ведром, кисть в рисе: кулак сжимается, предплечье поворачивает его в обе стороны, потом пальцы раскрываются и расходятся
+  'n1716': (fig, log) => {
+    const b = new Body(fig), mat = 0.012, bucket = { kind: 'ricebucket', at: [-0.035, 0.205], r: [0.118, 0.15], height: 0.365, level: 0.325 };
+    const W = V(-0.055, 0.272, 0.173), fore = V(0.34, -0.86, 0.36).normalize(), L1 = b.rig.joints[b.id('forearm_r')].offset.length(), L2 = b.joint('forearm_r').distanceTo(b.joint('hand_r')), E = W.clone().addScaledVector(fore, -L2);
+    const kneel = onKnees(b, { floor: mat, half: 0.18 });
+    b.spine = { flexion: [3, 4, 5, 5, 4] }; b.neck = { flexion: [5, 5, 5] };
+    for (const s of SIDES) Object.assign(b.arm[s], { protraction: 8, elevation: 0 });
+    let lean = 30, r;
+    for (let i = 0; i < 5; i++) { // плечо ровно дотягивается до локтя; сам сустав смещается вслед за рукой, поэтому в несколько проходов
+      lean = root((v) => { b.pitch = v; kneel.set(-36); return b.joint('upper_arm_r').distanceTo(E) - L1; }, lean - 3, lean, 1e-5, 14);
+      if (!i) b.aim('r', { u: E.clone().sub(b.joint('upper_arm_r')).normalize(), m: fore, bend: 50, twist: 0 });
+      r = b.reach('r', (h) => [at(h.wrist, W), at(h.elbow, E, 300), (h.a.supination + 118) * 0.5, h.a.hand * 0.5, h.a.deviation * 0.5], { stiff: 0.1 });
+    }
+    offKnee(b, { k: 0.42, up: V(0.2, 1, 0.8), dir: V(-0.9, -0.6, 0.6), pole: V(1, 0.2, -0.6) }, log)(0);
+    const open = openHand(fig, { spread: 11, curl: [6, 8, 6] }).fingers, tips = ['index', 'middle', 'ring', 'little', 'thumb'].map((n) => n + '_03_r'), breathe = breathing(b, { amount: 0.35 });
+    log(`таз наклонён на ${lean.toFixed(1)}°, рука: ошибка ${r.error.toFixed(1)}, плечо ${b.joint('upper_arm_r').toArray().map(cm).join(' ')}, локоть ${b.joint('forearm_r').toArray().map(cm).join(' ')}, ${b.text()}`);
+    const rhythm = tempo([{ id: 'top', dur: 0.5 }, { id: 'down', dur: 1 }, { id: 'touch', dur: 3.2 }, { id: 'up', dur: 1.1 }]), [, , still] = rhythm.phases;
+    /** Поворот предплечья, °: в одну сторону, в другую и обратно. */
+    const turned = (t) => { const x = (t - still.from) / (still.to - still.from), ends = [0, 1, -1, 0], at0 = [0.05, 0.28, 0.72, 0.95], i = x < at0[1] ? 0 : x < at0[2] ? 1 : 2; return 48 * lerp(ends[i], ends[i + 1], smooth((x - at0[i]) / (at0[i + 1] - at0[i]))); };
+    const pose = (u, t = 0) => {
+      breathe(breath(t, rhythm.total, 1));
+      const a = b.arm.r, shut = blend(open, FIST, 1 - u), late = blend(open, FIST, smooth((0.65 - u) / 0.65)); // большой палец ложится последним
+      a.fixed = undefined; a.supination += turned(t);
+      b.fingers.r = Object.fromEntries(Object.entries(shut).map(([k, v]) => [k, k.startsWith('thumb') ? late[k] : v]));
+      return { at: {}, tracks: {} };
+    };
+    const skin = b.patch('кисть', /^(hand|(index|middle|ring|little|thumb)_0\d)(_ease\d)?_r$/);
+    for (const [name, u, t] of [['раскрыта', 1, 0], ['кулак', 0, 1.6], ['повёрнута в одну сторону', 0, 1.5 + 3.2 * 0.28], ['в другую', 0, 1.5 + 3.2 * 0.72]]) {
+      pose(u, t);
+      const P = b.surface(skin); let low = 1, wall = 1;
+      for (let i = 0; i < P.length; i += 3) { low = Math.min(low, P[i + 1]); wall = Math.min(wall, bucket.r[0] + (bucket.r[1] - bucket.r[0]) * P[i + 1] / bucket.height - Math.hypot(P[i] - bucket.at[0], P[i + 2] - bucket.at[1])); }
+      log(`${name}: низ кисти ${cm(low)} см, до стенки ${cm(wall)} см, ${b.text()}; кончики ${tips.map((n) => b.joint(n).toArray().map(cm).join(' ')).join(' | ')}`);
+    }
+    const levels = right({ flexor_digitorum_superficialis: 1, flexor_digitorum_profundus: 1, extensor_digitorum: 1, interossei_hand: 0.8, thumb_extensors: 0.7, flexor_pollicis_longus: 0.7, pronator_teres: 0.7, supinator: 0.7, extensor_carpi_radialis_brevis: 0.6, extensor_carpi_ulnaris: 0.6, flexor_carpi_radialis: 0.6, flexor_carpi_ulnaris: 0.6, brachioradialis: 0.5 });
+    return cycle(b, log, { rhythm, pose, levels, gear: () => [{ ...bucket, wrist: [round(W.x - fore.x * 0.064), round(W.z - fore.z * 0.064)] }, { kind: 'mat', width: 0.6, length: 0.69, thick: mat, z: -0.28 }], warm: false });
   },
 };
