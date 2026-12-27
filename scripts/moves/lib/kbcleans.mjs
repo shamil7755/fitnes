@@ -2,6 +2,8 @@
 // центр тяжести вместе со снарядами — над серединой стоп. Рукоять задана от плеча, поворот кисти — вокруг предплечья.
 // Шар висит под рукоятью, пока рука не пройдёт под неё, а потом лежит на тыльной стороне предплечья и сквозь руку не проходит.
 import * as THREE from 'three';
+import { mixFingers, onSphere } from './balls.mjs';
+import { KNURL } from './elbow.mjs';
 import { gripFor } from './grip.mjs';
 import { openHand } from './hands.mjs';
 import { legLength } from './jumps-air.mjs';
@@ -12,18 +14,21 @@ import { Doll, V, along, at, cm, deg, elbowTo, flip, lerp, rad, ride, round, s5 
 
 /** Гиря: радиус шара, его середина и дно под рукоятью, м — как KETTLEBELLS в src/body/gear/squats2.ts. */
 export const KETTLE = { 8: { ball: 0.078, drop: 0.144, low: 0.214 }, 12: { ball: 0.088, drop: 0.156, low: 0.236 }, 16: { ball: 0.096, drop: 0.166, low: 0.253 }, 20: { ball: 0.104, drop: 0.175, low: 0.27 }, 24: { ball: 0.111, drop: 0.182, low: 0.284 } };
+/** Гиря с широкой дужкой под обе ладони — как SWINGBELLS в src/body/gear/swings.ts; гантель: половина размера головы (столько от пола до рукояти) и её длина, рукоять между головами. */
+const WIDE = { 12: { ball: 0.09, drop: 0.162, low: 0.243 }, 16: { ball: 0.099, drop: 0.172, low: 0.261 } }, HEX = { 8: [0.05, 0.062], 10: [0.054, 0.068], 12: [0.058, 0.074], 16: [0.065, 0.082], 20: [0.071, 0.09], 24: [0.076, 0.097] }, ROD = 0.128;
 const DOWN = V(0, -1, 0), UP = V(0, 1, 0), clone = (v) => v.clone(), p3 = (v) => v.toArray().map(cm).join(' '), copy = (a) => ({ ...a, quat: a.quat.clone(), fixed: a.fixed?.clone() });
 /** Для правой руки — как есть, для левой — отражение. */
 const own = (s) => (s === 'r' ? clone : flip);
 
-/** Каналы тела: сгиб колен, наклон, пятки, изгибы спины и шеи, на сколько центр тяжести впереди середины стоп, таз вбок сверх равновесия. */
-const BODY = ['knee', 'lean', 'heel', 'flex', 'side', 'turn', 'nod', 'tilt', 'face', 'over', 'sway'];
+/** Каналы тела: сгиб колен, наклон, пятки, изгибы спины и шеи, на сколько центр тяжести впереди середины стоп, таз вбок сверх равновесия, стопы над полом (подскок), м. */
+const BODY = ['knee', 'lean', 'heel', 'flex', 'side', 'turn', 'nod', 'tilt', 'face', 'over', 'sway', 'air'];
 /**
  * Каналы рабочей руки, всё как для правой: x, y, z — рукоять от плечевого сустава (x — к середине), roll — поворот кисти вокруг предплечья (0 — хват сверху, 90 — большой палец
  * вперёд или к плечу, 180 — ладонь вверх), flat — рукоять лежит ровно, как на полу (0…1), px, py, pz — куда смотрит локоть, wrist — наклон кисти, slant — рукоять в ладони наискось, °,
- * open — пальцы приоткрыты (0…1), tug — шар тянет вдоль руки, а не вниз (0…1), pr, up — лопатка вперёд и вверх, stand — гиря зажата и стоит дном вверх (0…1, только с firm).
+ * open — пальцы приоткрыты (0…1), tug — шар тянет вдоль руки, а не вниз (0…1), pr, up — лопатка вперёд и вверх, stand — гиря зажата и стоит дном вверх (0…1, только с firm),
+ * palm — вместо рукояти на раскрытой ладони лежит шар (0…1): тогда x, y, z — середина шара, nx, ny, nz — куда смотрит ладонь, ax, ay, az — от большого пальца к мизинцу.
  */
-const HAND = ['x', 'y', 'z', 'roll', 'flat', 'px', 'py', 'pz', 'wrist', 'slant', 'open', 'tug', 'pr', 'up', 'stand'];
+const HAND = ['x', 'y', 'z', 'roll', 'flat', 'px', 'py', 'pz', 'wrist', 'slant', 'open', 'tug', 'pr', 'up', 'stand', 'palm', 'nx', 'ny', 'nz', 'ax', 'ay', 'az'];
 /** Каналы свободной руки (для левой, в мире): куда смотрит плечо, куда сгибается предплечье, сгиб локтя, разворот, лопатка. */
 const FREE = ['ux', 'uy', 'uz', 'mx', 'my', 'mz', 'bend', 'twist', 'pr', 'up'];
 
@@ -34,16 +39,18 @@ export function axisOn(f, roll, lay = 0) {
 }
 
 /**
- * hands: 'r' — работает правая, левая свободна; 'm' — обе одинаково (левая — отражение); 'rl' — каждая по-своему.
+ * hands: 'r' — работает правая, левая свободна; 'm' — обе одинаково (левая — отражение); 'rl' — каждая по-своему; 'one' — обе ладони на одной гире. gear: kettlebell, swingbell (широкая дужка) или dumbbells.
  * keys — узлы: { t, name, stop, числа BODY, r: { числа HAND }, l: { числа HAND или FREE } }; не названное берётся из прошлого узла (as — из узла с этим именем); рука, о которой ничего не сказано, остаётся прямой или на полу, как была. У руки ещё можно указать
  *   floor: [x, z] — гиря стоит на полу (x — от середины к своей стороне, z — от середины стоп): колени сгибаются так, чтобы прямая рука достала до рукояти;
- *   long: доля — рука прямая: y находится сам по x и z; speed: [x, y, z] — скорость рукояти от плеча в этом узле, м/с (null — как получится).
- * phases — отрезки повтора, first — с какого момента цикл начинается; firm — ручка зажата намертво, шар вокруг кисти не ходит. Возвращает то же, что cycle.
+ *   long: доля — рука прямая: y находится сам по x и z; level: y рукояти от пола, м (снаряд летит сам, а тело уходит под него); speed: [x, y, z] — скорость рукояти от плеча в этом узле, м/с (null — как получится).
+ * phases — отрезки повтора, first — с какого момента цикл начинается; firm — ручка зажата намертво, шар вокруг кисти не ходит.
+ * air — [[отпустили, поймали], …]: гиря летит сама по параболе и переворачивается; между двумя полётами она лежит шаром на ладони, rest — как она там повёрнута: { ball: куда от рукояти шар, axis: вдоль рукояти }.
+ * Возвращает то же, что cycle.
  */
-export function bells(fig, log, { kg = 16, hands = 'r', feet, keys, phases, first = 0, levels, slants = [8, 27], firm = false, press = 0.0015, mass = 72, note = 3 }) {
-  const { ball, drop, low } = KETTLE[kg], grips = slants.map((slant) => gripFor(fig, 0.0165, slant, log)), b = new Doll(fig, { ...grips[0], slant: slants[0] });
-  const work = hands === 'r' ? ['r'] : hands === 'm' ? ['r'] : ['r', 'l'], pair = hands === 'm', loose = hands === 'r';
-  const share = kg / mass, total = keys.at(-1).t, mid = b.arch(feet), J = (n) => b.joint(n), soft = openHand(fig, { spread: 0, curl: [22, 26, 14] }).fingers;
+export function bells(fig, log, { kg = 16, gear = 'kettlebell', hands = 'r', feet, keys, phases, first = 0, levels, slants = [8, 27], firm = false, press = 0.0015, mass = 72, note = 3, air = null, rest = null }) {
+  const bar = gear === 'dumbbells', { ball, drop, low } = bar ? { ball: HEX[kg][0], drop: 0, low: HEX[kg][0] } : (gear === 'swingbell' ? WIDE : KETTLE)[kg], grips = slants.map((slant) => gripFor(fig, 0.0165, slant, log)), b = new Doll(fig, { ...grips[0], slant: slants[0] });
+  const work = hands === 'rl' ? ['r', 'l'] : ['r'], pair = hands === 'm' || hands === 'one', loose = hands === 'r', single = loose || hands === 'one';
+  const share = (hands === 'one' ? kg / 2 : kg) / mass, total = keys.at(-1).t, mid = b.arch(feet), J = (n) => b.joint(n), soft = openHand(fig, { spread: 0, curl: [22, 26, 14] }).fingers, bowl = air ? onSphere(fig, ball, {}, log) : null;
   b.trunk({ spine: [0, 0, 0], neck: [0, 0, 0] }); b.hipsAt(V(0, 0.87, 0));
   const ref = { r: onChest(b, J('upper_arm_r')), l: onChest(b, J('upper_arm_l')) };
   b.setArms({ elbow: 5, supination: -80 });
@@ -51,10 +58,10 @@ export function bells(fig, log, { kg = 16, hands = 'r', feet, keys, phases, firs
 
   // ---------- каналы ----------
   const names = { r: HAND, l: loose ? FREE : HAND };
-  let last = { r: {}, l: {} };
+  let last = Object.fromEntries(['r', 'l'].map((s) => [s, Object.fromEntries(names[s].map((n) => [n, 0]))]));
   const full = [];
   for (const k of keys) {
-    const from = k.as ? full.find((v) => v.name === k.as) : last, hand = (s) => ({ ...from[s], speed: undefined, ...(k.as || !k[s] ? {} : { floor: undefined, long: undefined }), ...k[s] });
+    const from = k.as ? full.find((v) => v.name === k.as) : last, hand = (s) => ({ ...from[s], speed: undefined, ...(k.as || !k[s] ? {} : { floor: undefined, long: undefined, level: undefined }), ...k[s] });
     full.push((last = { ...from, stop: false, ...k, name: k.name ?? k.as, r: hand('r'), l: hand('l') }));
   }
   const pack = (v) => [...BODY.map((n) => v[n] ?? 0), ...['r', 'l'].flatMap((s) => names[s].map((n) => v[s][n] ?? 0))];
@@ -70,7 +77,7 @@ export function bells(fig, log, { kg = 16, hands = 'r', feet, keys, phases, firs
   const body = (v, turns = 2) => {
     b.q = null; b.pitch = v.lean; girdle(v);
     b.trunk({ spine: [v.flex, v.side, v.turn], neck: [v.nod, v.tilt, v.face] });
-    const f = { ...feet, r: { ...feet.r, heel: v.heel }, l: { ...feet.l, heel: v.heel } }, d = legLength(b, v.knee);
+    const f = { ...feet, r: { ...feet.r, heel: v.heel, y: v.air }, l: { ...feet.l, heel: v.heel, y: v.air } }, d = legLength(b, v.knee);
     let legs;
     const set = (q) => {
       b.hipsAt(V(sway + v.sway, b.hips().y, q));
@@ -95,7 +102,8 @@ export function bells(fig, log, { kg = 16, hands = 'r', feet, keys, phases, firs
   const grasp = (s, c) => {
     const k = (c.slant - slants[0]) / (slants[1] - slants[0]), [A, B] = grips.map((g) => g.grip), o = 1 - 0.32 * c.open, grip = {};
     for (const n of Object.keys(A)) grip[n] = Object.fromEntries(Object.keys(A[n]).map((a) => [a, lerp(A[n][a], B[n][a], k) * (a === 'flexion' && FINGERS.test(n) ? o : 1)]));
-    b.grasp({ grip, offset: grips[0].offset, slant: c.slant }, pair ? ['r', 'l'] : [s]);
+    const o1 = grips[0].offset, w = c.palm; // раскрывается ладонь быстрее, чем уходит с рукояти
+    b.grasp(w > 1e-4 ? { grip: mixFingers(grip, bowl.grip, s5(Math.min(1, w * 2.2))), offset: o1.map((v, i) => lerp(v, bowl.offset[i], w)), slant: c.slant } : { grip, offset: o1, slant: c.slant }, pair ? ['r', 'l'] : [s]);
   };
   const near = (x, top, w = 0.004) => top - w * Math.log(1 + Math.exp((top - x) / w)); // плавно не больше top
   const goal = (s, c) => { const S = J('upper_arm_' + s), p = spot(s, c), d = p.clone().sub(S), l = d.length(); return S.addScaledVector(d, near(l, LONG) / l); };
@@ -103,7 +111,8 @@ export function bells(fig, log, { kg = 16, hands = 'r', feet, keys, phases, firs
     grasp(s, c);
     const k = own(s), p = goal(s, c), pole = k(V(c.px, c.py, c.pz)), level = (y) => V(-Math.cos(rad(c.roll)), 0, Math.sign(y) * Math.sin(rad(c.roll)));
     const axis = (h) => { const f = k(h.wrist.clone().sub(h.elbow)).normalize(), A = axisOn(f, c.roll, 19 - 0.95 * c.slant); return k(c.flat > 0 ? A.lerp(level(f.y), c.flat).normalize() : A); };
-    const r = b.reach(s, (h) => [at(h.hold, p, 2500), along(h.dir, axis(h)), elbowTo(h, pole, 70)], { iters: 40, wrist: c.wrist, lim: { hand: [-45, 40] }, ...o });
+    const w = c.palm, N = k(V(c.nx, c.ny, c.nz)).normalize(), A = k(V(c.ax, c.ay, c.az)).normalize(), palm = (h) => [along(h.palm, N, 40 * w), along(h.dir, A, 20 * w)];
+    const r = b.reach(s, (h) => [at(h.hold, p, 2500), along(h.dir, axis(h), 57 * (1 - w)), w > 1e-4 ? palm(h) : 0, elbowTo(h, pole, 70)], { iters: 40, wrist: c.wrist, lim: { hand: [-45 - 33 * w, 40] }, ...o });
     return { ...r, p };
   };
   /** Шар в осях кисти: угол от «дальше по руке» (0) к тыльной стороне (90) и к предплечью (180). */
@@ -124,9 +133,14 @@ export function bells(fig, log, { kg = 16, hands = 'r', feet, keys, phases, firs
       for (let i = 0; i < 10; i++) { const t = (lo + hi) / 2; if (gap(t) > 0) lo = t; else hi = t; }
       stop = lo; a = near(a, stop, 5);
     }
-    const d = k(dir(a)), X1 = h.dir.clone().normalize(), Y1 = d.clone().negate(), q = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(X1, Y1, X1.clone().cross(Y1)));
-    return { a, stop, centre: h.hold.clone().addScaledVector(d, drop), d, track: [...h.hold.toArray().map((v) => round(v)), ...q.toArray().map((v) => round(v, 1e5))] };
+    const d = k(dir(a)), hold = h.hold.clone();
+    if (hands === 'one') { hold.x = 0; d.setX(0).normalize(); }
+    return { a, stop, ...bellAt(hold.addScaledVector(d, drop), turned(hands === 'one' ? V(-1, 0, 0) : h.dir, d)) };
   };
+  /** Поворот гири: axis — вдоль рукояти, d — от неё к шару. */
+  const turned = (axis, d) => { const y = d.clone().negate().normalize(), x = axis.clone().addScaledVector(y, -axis.dot(y)).normalize(); return new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(x, y, x.clone().cross(y))); };
+  /** Гиря с серединой шара c и поворотом q: всё, что нужно кадру. */
+  const bellAt = (c, q) => { const hold = c.clone().add(V(0, drop, 0).applyQuaternion(q)); return { centre: c, q, hold, track: [...hold.toArray().map((v) => round(v)), ...q.toArray().map((v) => round(v, 1e5))] }; };
   const relax = (v) => { const c = v.l; b.aim('l', { u: V(c.ux, c.uy, c.uz), m: V(c.mx, c.my, c.mz), bend: c.bend, twist: c.twist }); Object.assign(b.arm.l, { hand: 0, deviation: 0, fixed: undefined }); };
   const place = (v, o = {}, rounds = 2) => {
     let legs; const got = {};
@@ -152,7 +166,7 @@ export function bells(fig, log, { kg = 16, hands = 'r', feet, keys, phases, firs
           body(v, 1);
           const S = own(s)(J('upper_arm_' + s)), R = own(s)(ref[s]()), dx = R.x + c.x - S.x, dz = R.z + c.z - S.z;
           c.y = S.y - R.y - Math.sqrt(Math.max(0.01, (LONG * c.long) ** 2 - dx * dx - dz * dz));
-        }
+        } else if (c.level) { body(v); c.y = c.level - ref[s]().y; }
       }
     }
     return ride(full.map((v) => [v.t, pack(v), ...(v.stop ? [pack(v).map(() => 0)] : v.r.speed || v.l.speed ? [slopes(v)] : [])]));
@@ -175,27 +189,79 @@ export function bells(fig, log, { kg = 16, hands = 'r', feet, keys, phases, firs
   for (let i = 0; i < 3; i++) place(full[0]);
   go = settle(); // теперь руки держат гири, и центр тяжести считается вместе с ними
 
+  let now = 0;
+  /** Привести тело к моменту s маленькими шагами: так рука не перескакивает на другое решение. */
+  const to = (s) => {
+    let way = (s - now + total) % total;
+    if (way < total - 0.1) while (way > 0.05) { way -= 1 / 30; place(open(go((s - way + total) % total))); }
+    now = s;
+    const v = open(go(s));
+    return { v, ...place(v) };
+  };
+
+  // ---------- полёт: гиря летит сама, руки её догоняют ----------
+  const lie = rest && turned(V(...rest.axis), V(...rest.ball)), arcs = [];
+  const laid = () => { const c = b.hand('r').hold.clone(); if (hands === 'one') c.x = 0; return { a: 0, stop: null, ...bellAt(c, lie) }; };
+  const inAir = (t) => (air ?? []).findIndex(([p, q]) => t > p + 1e-6 && t < q - 1e-6), onPalm = (t) => !!air && t > air[0][0] + 1e-6 && t < air[1][1] - 1e-6;
+  const bell = (h, c, t) => {
+    const i = inAir(t);
+    if (i < 0) return onPalm(t) ? laid() : lay(h, c);
+    const [p, q] = air[i], T = q - p, x = (t - p) / T, { from, to } = arcs[i];
+    return { a: 0, stop: null, ...bellAt(from.centre.clone().lerp(to.centre, x).add(V(0, 4.905 * T * T * x * (1 - x), 0)), from.q.clone().slerp(to.q, lerp(x, s5(x), 0.3))) };
+  };
+  if (air) {
+    const [[a0, a1], [b0, b1]] = air, held = (t) => lay('r', to(t).v.r), still = (t) => { to(t); return laid(); }, ends = [], speeds = [];
+    for (const [when, how, side] of [[a0, held, -1], [a1, still, 1], [b0, still, -1], [b1, held, 1]]) { // side — с какой стороны от этого момента гиря в руке
+      const by = how(when + side * 0.02), end = how(when);
+      ends.push(end); speeds.push(end.centre.clone().sub(by.centre).multiplyScalar(-side * 50));
+    }
+    for (const i of [0, 1]) {
+      const [p, q] = air[i], T = q - p, from = ends[2 * i], to = ends[2 * i + 1], [v, w] = speeds.slice(2 * i), way = to.centre.clone().sub(from.centre).divideScalar(T), say = (u) => u.toArray().map((n) => n.toFixed(2)).join(' ');
+      arcs.push({ from, to });
+      log(`полёт ${p}–${q} с: шар ${p3(from.centre)} → ${p3(to.centre)}, поворот ${deg(from.q.angleTo(to.q)).toFixed(0)}°; скорость в начале ${say(way.clone().add(V(0, 4.905 * T, 0)))} (рука вела ${say(v)}), в конце ${say(way.clone().add(V(0, -4.905 * T, 0)))} (рука дальше ведёт ${say(w)})`);
+    }
+  }
+
+  /** Гантель у пола стоит на грани (они через 60°), а из шести таких поворотов выбран тот, где на картинке списка надпись не вверх ногами. */
+  const badge = (frames) => {
+    const at0 = b.upright('r', frames[0].world), i = Math.round((total - first) * 30) % frames.length;
+    if (!full[0].r.floor) return at0;
+    const low = b.upright('r', frames[i].world), side = Math.PI / 3;
+    return round(low + Math.round((at0 - low) / side) * side);
+  };
+
   // ---------- кадры ----------
-  const rhythm = shifted({ total, phases, u: () => 0 }, first), was = {}, rows = [], seen = [];
+  const rhythm = shifted({ total, phases, u: () => 0 }, first), was = {}, rows = [], seen = [], missed = [];
   const res = fast(b, log, {
-    rhythm, levels, gear: () => (work.length > 1 || pair ? [{ kind: 'floorbells', kg, tracks: ['bellR', 'bellL'] }] : [{ kind: 'kettlebell', kg }]),
+    rhythm, levels, grips: bar ? (work.length > 1 ? 'rl' : 'r') : '',
+    gear: (frames) => (bar ? [{ kind: 'dumbbells', kg, r: KNURL, spin: badge(frames), ...(loose ? { only: 'r' } : {}) }] : single ? [{ kind: gear, kg }] : [{ kind: 'floorbells', kg, tracks: ['bellR', 'bellL'] }]),
     pose: (_, t) => {
-      const s = (t + first) % total, v = open(go(s)), { legs, got } = place(v), tracks = {}, at2 = {}, info = [];
-      for (const h of pair ? ['r', 'l'] : work) {
-        const c = pair ? v.r : v[h], l = lay(h, c), key = work.length > 1 || pair ? (h === 'r' ? 'bellR' : 'bellL') : 'bell', w = was[key], q = l.track;
+      const s = (t + first) % total, { v, legs, got } = to(s), tracks = {}, at2 = {}, info = [], flies = inAir(s) >= 0;
+      for (const h of pair && !single ? ['r', 'l'] : work) {
+        const c = pair ? v.r : v[h];
+        if (got[h] && !flies) { at2[h] = got[h].p; missed.push([b.hand(h).hold.distanceTo(got[h].p), s]); }
+        if (bar) { const H = b.hand(h); info.push(...[-1, 1].map((e) => [h, { a: 0, stop: null, centre: H.hold.clone().addScaledVector(H.dir, (e * (ROD + HEX[kg][1])) / 2) }])); continue; }
+        const l = bell(h, c, s), key = single ? 'bell' : h === 'r' ? 'bellR' : 'bellL', w = was[key], q = l.track;
         if (w && w[3] * q[3] + w[4] * q[4] + w[5] * q[5] + w[6] * q[6] < 0) for (let i = 3; i < 7; i++) q[i] = -q[i];
         was[key] = tracks[key] = q; info.push([h, l]);
-        if (got[h]) at2[h] = got[h].p;
       }
       seen.push({ s, balls: info.map(([, l]) => l.centre), holds: info.map(([h]) => b.hand(h).hold) });
       const past = seen.at(-2), speed = past ? seen.at(-1).holds.map((h, i) => (h.y - past.holds[i].y) * 30) : [];
-      rows.push(`${s.toFixed(2)} к ${legs.map((l) => l.knee.toFixed(0)).join('/')}${legs.some((l) => l.miss > 0.5) ? ' НОГА НЕ ДОСТАЁТ' : ''} накл ${v.lean.toFixed(0)}` + info.map(([h, l], i) => (pair && h === 'l' ? '' : ` | ${h} рук ${p3(b.hand(h).hold)} (${speed[i]?.toFixed(1)} м/с) лок ${p3(b.hand(h).elbow)} шар ${l.a.toFixed(0)}/${l.stop?.toFixed(0) ?? '—'}° ${p3(l.centre)} сгиб ${b.arm[h].elbow.toFixed(0)} суп ${b.arm[h].supination.toFixed(0)} кисть ${b.arm[h].hand.toFixed(0)}/${b.arm[h].deviation.toFixed(0)} ош ${got[h]?.error.toFixed(1)}`)).join(''));
+      let fly = '';
+      if (flies) { // кисть, пока гиря летит, не должна задевать ни шар, ни дужку
+        const l = info[0][1], P = b.surface(skin.r), H = l.hold, X1 = V(1, 0, 0).applyQuaternion(l.q); let toH = Infinity; const q = V(0, 0, 0);
+        for (let i = 0; i < P.length; i += 3) { q.set(P[i], P[i + 1], P[i + 2]).sub(H); toH = Math.min(toH, q.addScaledVector(X1, -Math.max(-0.075, Math.min(0.075, q.dot(X1)))).length()); }
+        fly = `\n        летит: рука до шара ${(toBall(P, l.centre, ball) * 1000).toFixed(0)}, до рукояти ${((toH - 0.0165) * 1000).toFixed(0)} мм, рукоять ${p3(H)}`;
+      }
+      rows.push(`${s.toFixed(2)} к ${legs.map((l) => l.knee.toFixed(0)).join('/')}${legs.some((l) => l.miss > 0.5) ? ' НОГА НЕ ДОСТАЁТ' : ''} накл ${v.lean.toFixed(0)} плечо ${cm(J('upper_arm_r').y)}` + info.map(([h, l], i) => ((pair && h === 'l') || (bar && i % 2) ? '' : ` | ${h} рук ${p3(b.hand(h).hold)} (${speed[i]?.toFixed(1)} м/с) лок ${p3(b.hand(h).elbow)} шар ${l.a.toFixed(0)}/${l.stop?.toFixed(0) ?? '—'}° ${p3(l.centre)} сгиб ${b.arm[h].elbow.toFixed(0)} суп ${b.arm[h].supination.toFixed(0)} кисть ${b.arm[h].hand.toFixed(0)}/${b.arm[h].deviation.toFixed(0)} ош ${got[h]?.error.toFixed(1)}`)).join('') + fly);
       return { tracks, at: at2 };
     },
   });
-  const n = res.frames.length, cut = seen.slice(-n);
+  const n = res.frames.length, cut = seen.slice(-n), far = missed.slice(-n * work.length).sort((p, q) => q[0] - p[0])[0];
+  log(`дальше всего ладонь от рукояти: ${(far[0] * 1000).toFixed(2)} мм на ${far[1].toFixed(2)} с`);
   for (const v of full) log(`узел ${v.t.toFixed(2)} ${v.name ?? ''}: колени ${v.knee.toFixed(0)}, наклон ${v.lean.toFixed(0)}, рукоять от плеча ${work.map((s) => p3(V(v[s].x, v[s].y, v[s].z))).join(' | ')}`);
-  log('ход: ' + rows.slice(-n).filter((_, i) => i % note === 0).join('\n     '));
+  const lines = rows.slice(rows.length - n), tight = (r) => Number(r.match(/ош ([\d.]+)/)?.[1]) > 1.5; // каждый note-й кадр, весь полёт и все кадры, где кисть не дотянулась
+  log('ход: ' + lines.filter((r, i) => i % note === 0 || r.includes('\n') || tight(r)).join('\n     '));
   // просветы: шар до ног, корпуса, головы, пола и второго шара; предплечье до корпуса
   const parts = { ноги: b.patch('ноги', /^(pelvis|thigh|shin|foot|toes)/), корпус: b.patch('корпус', /^(spine|clavicle|scapula)/), голова: b.patch('голова', /^(head|neck)/), ...(loose ? { 'левая рука': b.patch('левая', /^(upper_arm|forearm|radius|hand)(_ease\d)?_l$/) } : {}) };
   const worst = {}, less = (k, g, s) => { const w = (worst[k] ??= [Infinity, 0, []]); if (g < w[0]) { w[0] = g; w[1] = s; } if (g < -0.001) w[2].push(s); };
@@ -203,7 +269,8 @@ export function bells(fig, log, { kg = 16, hands = 'r', feet, keys, phases, firs
     const { s, balls } = cut[i];
     for (const [k, part] of Object.entries(parts)) { const P = b.surface(part, f.world); for (const c of balls) less(k, toBall(P, c, ball), s); }
     for (const c of balls) less('пол', c.y - (low - drop), s);
-    if (balls.length > 1) less('вторая гиря', balls[0].distanceTo(balls[1]) - 2 * ball, s);
+    const near2 = bar ? 2 : 1;
+    for (const p of balls.slice(0, near2)) for (const q of balls.slice(near2)) less('второй снаряд', p.distanceTo(q) - 2 * ball, s);
   });
   log('просветы шара, мм: ' + Object.entries(worst).map(([k, [g, s, bad]]) => `${k} ${(g * 1000).toFixed(0)} (${s.toFixed(2)} с${bad.length ? `; ЗАХОДИТ ${[...new Set(bad)].map((t) => t.toFixed(2)).join(' ')}` : ''})`).join(', '));
   const top = cut.reduce((m, x, i) => (Math.max(...x.balls.map((c) => c.y)) > Math.max(...cut[m].balls.map((c) => c.y)) ? i : m), 0);
