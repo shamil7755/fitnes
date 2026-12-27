@@ -37,7 +37,7 @@ export const moves = {
 
   // Опускание больше четырёх секунд; внизу стопы встают на ступень, и человек запрыгивает с неё обратно в упор
   'n100681': (fig, log) => {
-    const { b, P } = onBars(fig, log, { slant: SLANT }), top = 0.28, heel = 42, feet = footing(b, { x: 0.1, z: -0.06, y: top, yaw: 6, heel, swing: 6, knee: 86, rise: 0.02 }), UP = 0.95;
+    const { b, P } = onBars(fig, log, { slant: SLANT }), top = 0.28, heel = 42, feet = footing(b, { x: 0.1, z: -0.06, y: top + 0.002, yaw: 6, heel, swing: 6, knee: 86, rise: 0.02 }), UP = 0.95;
     let legs = () => feet.air(1);
     const place = dipper(b, P, [LOW, HIGH], { after: () => legs() }), rise = (x) => part(x, 0.04, 0.66);
     // толчок: пятки поднимаются вместе с тазом; носки отрываются, когда нога уже прямая
@@ -46,7 +46,7 @@ export const moves = {
     let off = 1, from;
     for (let x = 0; x < 1; x += 0.01) { legs = push; place(rise(x)); if (feet.hip().y >= feet.reach()) { off = x; from = feet.last.clone().sub(feet.hip()); break; } }
     log(`носки отрываются через ${(off * UP).toFixed(2)} с после начала толчка, плечи тогда над жердью ${cm(b.joint('upper_arm_r').y - P.y)} см`);
-    const time = timeline([['down', 4.6], ['stand', 0.85], ['up', UP], ['top', 0.6]], 2.1), back = 0.75;
+    const time = timeline([['down', 4.6], ['stand', 1], ['up', UP], ['top', 0.6]], 2.1), back = 0.75;
     const pose = (t) => {
       const { id, x } = time.at(t), gone = id === 'up' ? (x - off) * UP : id === 'top' ? (1 - off) * UP + x * 0.6 : 0;
       legs = id === 'down' ? () => feet.air(1) : id === 'stand' ? () => (x < 0.7 ? feet.air(1 - s5(x / 0.7)) : feet.stand(heel * (1 - part(x, 0.68, 1)))) : gone <= 0 ? push : () => feet.air(part(gone / back, 0, 1), from);
