@@ -82,6 +82,8 @@ export function swerve(b, s, A, C, B, k) {
 }
 /** Рука s по направлениям в осях груди: aim — от плеча к запястью, m — куда сгибается локоть, bend — на сколько; twist и straight — как в inLine. */
 export const reachOut = (b, s, aim, m, o = {}) => { const C = chest(b); return inLine(b, s, C.dir(own(s, aim)), C.dir(own(s, m)), o); };
+/** Пальцы между двумя наборами углов: k = 0 — A, 1 — B. */
+export const fingersAt = (A, B, k) => Object.fromEntries([...new Set([...Object.keys(A), ...Object.keys(B)])].map((f) => { const p = A[f] ?? {}, q = B[f] ?? {}; return [f, Object.fromEntries([...new Set([...Object.keys(p), ...Object.keys(q)])].map((n) => [n, lerp(p[n] ?? 0, q[n] ?? 0, k)]))]; }));
 /** Рука — точно в место { p, q }; pole — куда смотрит локоть. */
 export function arm(b, s, { p, q }, pole, log, name = '', opts = {}) {
   const r = armTo(b, s, { p, q, pole }, opts);
@@ -172,4 +174,12 @@ export function raise(b, f, { wide = 0.03, bend = 5, straight = 1 } = {}) {
 export function report(b, log, name, legs, s = 'r') {
   const K = b.joint('shin_' + s), A = b.joint('foot_' + s);
   log(`${name}: колени ${SIDES.map((e) => b.leg[e].shin.flexion.toFixed(0)).join(' и ')}°${legs ? `, не достаёт ${legs.map((l) => l.miss.toFixed(1)).join(' и ')} мм` : ''}, таз ${say(b.hips())}, центр тяжести ${say(b.com())}, колено ${s} над голеностопом ${cm(K.x - A.x)} и ${cm(K.z - A.z)} см, плечи ${say(b.joint('upper_arm_r'))} и ${say(b.joint('upper_arm_l'))}`);
+}
+
+// ---------- нога на весу ----------
+/** Снимок ноги и нога между двумя снимками: k = 0 — A, 1 — B; knee — ещё сгиб колена по дороге, °. */
+export const legState = (b, s) => { const l = b.leg[s], q = (o) => o?.quat?.clone() ?? new THREE.Quaternion(); return { thigh: q(l.thigh), knee: l.shin.flexion ?? 0, foot: q(l.foot), toes: q(l.toes) }; };
+export function legBetween(b, s, A, B, k, knee = 0) {
+  const mix = (n) => ({ quat: A[n].clone().slerp(B[n], k) });
+  b.leg[s] = { thigh: mix('thigh'), shin: { flexion: lerp(A.knee, B.knee, k) + knee }, foot: mix('foot'), toes: mix('toes') };
 }
