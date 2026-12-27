@@ -1,6 +1,5 @@
 // Стойка на одной ноге на полусфере BOSU: шаг вверх с пола, колено свободной ноги поднято, купол чуть ходит под стопой, а тело это гасит, потом шаг назад на пол.
-import * as THREE from 'three';
-import { V, deg, rad, round, tempo } from './kit.mjs';
+import { V, round, tempo } from './kit.mjs';
 import { Body, X, Z, cm, spin } from './body.mjs';
 import { curve, loop, onBall } from './jumps-air.mjs';
 import { LOOSE, ease, hullOf, swingArm, tracks, trunk, under } from './plyo-body.mjs';

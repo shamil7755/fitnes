@@ -1,7 +1,7 @@
 // Прыжки вверх на месте на двух ногах: с махом рук, со штангой на спине, подскок с быстрым подседом.
 // Отсчёт времени — от отрыва: t = 0 — стопы оторвались, air — полёт, потом приземление, стойка, новый подсед и в конце круга снова отрыв.
 import { V, deg, rad, tempo } from './kit.mjs';
-import { cm, flip, flipQ } from './body.mjs';
+import { cm, flipQ } from './body.mjs';
 import { G, balance, curve, foot, leap, loop, onBall } from './jumps-air.mjs';
 import { hullOf, tracks, trunk, under } from './plyo-body.mjs';
 import { clamped } from './walks-drill.mjs';
@@ -74,4 +74,3 @@ export function vertical(fig, log, { b, T, air, from, stance, z = 0.07, at, knee
   res.extra.hull = hullOf(b, res.frames);
   return res;
 }
-export { flip };

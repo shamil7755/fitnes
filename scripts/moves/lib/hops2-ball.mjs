@@ -1,5 +1,5 @@
 // Лицом вниз на фитболе: живот на мяче, руки шагают по полу вперёд, мяч катится под телом без скольжения, прямые ноги поднимаются в линию с корпусом.
-import { V, rad, round, tempo } from './kit.mjs';
+import { V, round, tempo } from './kit.mjs';
 import { Body, SIDES, X, cm, flip, flipQ, spin } from './body.mjs';
 import { curve, loop } from './jumps-air.mjs';
 import { ease, hullOf, mover, tracks, under } from './plyo-body.mjs';

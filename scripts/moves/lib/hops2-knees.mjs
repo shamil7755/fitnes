@@ -2,7 +2,7 @@
 // подъём из приседа и спокойное опускание на колени по одной ноге. t = 0 — отрыв, круг кончается новым отрывом.
 import { V, deg, lerp, rad, tempo } from './kit.mjs';
 import { Body, cm, flip, flipQ } from './body.mjs';
-import { G, balance, curve, foot, leap, loop, onBall } from './jumps-air.mjs';
+import { G, balance, curve, foot, loop, onBall } from './jumps-air.mjs';
 import { LOOSE, ease, hullOf, swingArm, tracks, trunk, under } from './plyo-body.mjs';
 import { knees, lowest } from './prone.mjs';
 import { anglesOf, byAngles } from './hops2-jump.mjs';
