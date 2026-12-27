@@ -1,14 +1,20 @@
 // Самомассаж: тело едет по валику или мячу вперёд-назад, опора — ладони, предплечья, стопы. Валик катится вдвое медленнее тела и не скользит.
 // Сидя (propped, seatRoll, ballSeat), лицом вниз на предплечьях (proneRoll), на боку (sideRoll), на голенях (shinRoll), бедро в стороне (groinRoll), на спине (backRoll).
 import * as THREE from 'three';
-import { V, lerp, rad, round, tempo } from './kit.mjs';
-import { Body, SIDES, X, Y, Z, at, cm, elbowTo, facing, flip, flipQ, sign, xyz } from './body.mjs';
+import { V, lerp, rad, round, s5 } from './kit.mjs';
+import { Body, SIDES, X, Y, Z, along, at, cm, elbowTo, facing, flip, flipQ, sign, xyz } from './body.mjs';
 import { footTurn } from './asana-pose.mjs';
+import { ring, strap } from './bands-ring.mjs';
 import { cycle } from './cycle.mjs';
+import { gripFor } from './grip.mjs';
 import { dress, openHand, planted } from './hands.mjs';
 import { FIST, forearm, tiptoe } from './prone.mjs';
 import { footOnShin } from './quadruped.mjs';
 import { armSpan, elbowBack, palmDown } from './yoga-floor.mjs';
+import { air as airLeg } from './supine.mjs';
+import { layLeg, lieDown, matUnder } from '../stretch2.mjs';
+import { lay } from '../../../src/body/gear/bands.ts';
+import { heelLeg, holder, sitter } from './calves4-strap.mjs';
 import { F, ROLL, SHORT, SLOW, SOFT, bisect, lift, mat, rolled, table, where } from './rollers.mjs';
 import { touches } from './still-stretcha.mjs';
 import { legSpan } from './stretch-pose.mjs';
@@ -316,4 +322,112 @@ export function groinRoll(fig, log, { way = [0.15, 0.265], half = [0.18, 0.14], 
   const gapTo = (x, re, name) => { const P = b.surface(b.patch(name, re)); let m = Infinity; for (let i = 0; i < P.length; i += 3) if (Math.abs(P[i + 2] - rz) < roll.length / 2) m = Math.min(m, Math.hypot(P[i] - x, P[i + 1] - F - roll.r) - roll.r); return (m * 1000).toFixed(0); };
   for (const u of [1, 0.5, 0]) { const o = pose(u, 80), h = b.joint('thigh_r'); log(`u ${u}: корпус ${b.pitch.toFixed(0)}°, плечи ${xyz(b.joint('upper_arm_r'))} | ${xyz(b.joint('upper_arm_l'))}, таз ${xyz(h)}, колено ${xyz(b.joint('shin_r'))}, голеностоп ${xyz(b.joint('foot_r'))}, валик ${rx(u).toFixed(3)} (${cm(h.x - rx(u))} от таза), z ${rz.toFixed(3)}; предплечья ${o.r.r.error.toFixed(1)} ${o.r.l.error.toFixed(1)}, локти мимо ${cm(b.joint('forearm_r').distanceTo(place3.r.E))} ${cm(b.joint('forearm_l').distanceTo(place3.l.E))}, ${b.text()} | ${b.text('l')}; правое колено ${o.leg.knee.toFixed(0)}, левое ${o.l.knee.toFixed(0)}/${o.l.miss.toFixed(0)}, носок z ${toe.ball.z.toFixed(3)}; до валика: бедро ${gapTo(rx(u), /^thigh(_ease\d)?_r$/, 'бедро r')}, корпус ${gapTo(rx(u), /^(pelvis|spine)/, 'живот')}, левое бедро ${gapTo(rx(u), /^thigh(_ease\d)?_l$/, 'бедро l')}, голень ${gapTo(rx(u), /^(shin|foot|toes).*_r$/, 'голень и стопа r')}; живот над ковриком ${(b.gap(b.patch('живот', /^(pelvis|spine)/), Y, F) * 1000).toFixed(0)}, голень ${(b.gap(b.patch('голень и стопа r', /^(shin|foot|toes).*_r$/), Y, F) * 1000).toFixed(0)}`); }
   return cycle(b, log, { rhythm, pose: (u) => { pose(u, 30); const x = rx(u); return { tracks: { roll: [round(x), round(F + roll.r), round(rz), round((rx(0.5) - x) / roll.r)] } }; }, levels, gear: () => [roll, { ...mat(...place), width }] });
+}
+
+/** Лента на голеностопе передней ноги тянет его назад, к низу стойки: res — готовое движение, away — где стойка по z, low — на какой высоте лента на ней. */
+export function pulledBack(fig, log, res, { above = 0.078, x = -0.1, away = -1.36, low = 0.07, post = 0.026, width = 0.042, floor = [-0.12, 1.5] }) {
+  // тело уже поставлено по кадрам: кожа под лентой и её место берутся из них
+  const b = new Body(fig); b.world = () => res.frames[0].world;
+  const band = strap('band', [ring(b, 'r', 'shin', { above, reach: 0.03 }), { at: [x, low, away], r: post }], { width, thick: 0.004, tight: 1.35 });
+  const tracks = {};
+  for (const f of res.frames) for (const [k, v] of Object.entries(band.tracks(f.world))) (tracks[k] ??= []).push(v);
+  band.drift(res.frames, log);
+  const g = band.gear(tracks, log);
+  // лента и вторая нога: сколько между ними
+  const part = b.patch('левая нога', /^(thigh|shin|foot|toes)(_ease\d)?_l$/); let near = 9;
+  res.frames.forEach((f, i) => { if (i % 6) return; const P = fig.surface(f.world, part).P, at = Object.fromEntries(Object.entries(tracks).map(([k, l]) => [k, l[i]])); for (const rib of lay(g, { at }).ribs) for (const p of rib) for (let j = 0; j < P.length; j += 3) near = Math.min(near, Math.hypot(P[j] - p.x, P[j + 1] - p.y, P[j + 2] - p.z)); });
+  log(`от ленты до левой ноги не меньше ${cm(near)} см`);
+  return { ...res, extra: { ...res.extra, tracks: { ...res.extra.tracks, ...tracks }, gear: [g, { kind: 'post', x, z: away, r: post, height: 0.36 }, mat(...floor)] } };
+}
+
+/**
+ * Лёжа на спине: левая нога на коврике, правая прямая поднята, резина огибает стопу под пальцами, концы — в кулаках. leg, knee, point — угол ноги от пола, сгиб колена и носок от себя [начало, растяжение];
+ * hands — где кулаки в растяжении (от середины вбок, вверх, вдоль), slack — насколько резина короче в начале (доля).
+ */
+export function lyingBand(fig, log, { leg = [74, 94], knee = [6, 4], point = [6, -6], hands = [0.12, 0.288, -0.345], slack = 0.06, width = 0.04, thick = 0.003, tight = 1.25 }) {
+  const b = new Body(fig), { grip, offset } = gripFor(fig, 0.009, 0, log), mix = (a, u) => (Array.isArray(a[0]) ? a[0].map((v, i) => lerp(v, a[1][i], u)) : lerp(a[0], a[1], u));
+  b.grasp({ grip, offset });
+  const shape = (u) => { b.spine = { flexion: mix([[1, 1, 0, -2, -2], [2, 2, 0, -2, -2]], u) }; for (const s of SIDES) Object.assign(b.arm[s], { protraction: mix([14, 4], u), elevation: mix([2, -2], u) }); };
+  let heel;
+  const legs = (u) => { const l = layLeg(b, 'l', { x: 0.12, z: heel, bend: 6 }), a = mix(leg, u), k = mix(knee, u); heel ??= l.z; return [l, airLeg(b, 'r', { thigh: a + k / 2, shin: a - k / 2, x: 0.06, point: mix(point, u), out: 0.06, yaw: 4 })]; };
+  const lying = table(6, (u) => { shape(u); legs(u); return lieDown(b, -0.36); });
+  heel = undefined; // тело уже на месте: пятка встаёт так, чтобы нога была прямой
+  const body = (u) => { shape(u); const [pitch, neck, y, z] = lying(u); b.pitch = pitch; b.neck = { flexion: neck }; b.shift.set(0, y, z); return legs(u); };
+  body(1);
+  const wrap = ring(b, 'r', 'foot', { above: 0.034, reach: 0.034 }), pole = V(-0.8, -0.7, 0), side = (p, s) => (s === 'r' ? p : flip(p));
+  wrap.skin.r = wrap.skin.r.map((row) => row.map((v) => round(v + 2.5, 10))); // запас: лента лежит на подошве, а не в ней
+  const ball = () => V(...wrap.pose(b.world()).slice(0, 3)), f1 = ball(), h1 = V(-hands[0], hands[1], hands[2]), L = f1.distanceTo(h1.clone().setX(f1.x)), d1 = h1.clone().sub(f1).setX(0).normalize();
+  const place = (u, iters = 60) => {
+    body(u);
+    const f = ball(), S = b.joint('upper_arm_r'), d0 = S.clone().add(V(0, 0.05, 0.1)).sub(f).setX(0).normalize(), c = f.clone().addScaledVector(d0.lerp(d1, u).normalize(), L * (1 - slack * (1 - u))), out = {};
+    for (const s of SIDES) {
+      const p = c.clone().setX(f.x + sign(s) * hands[0]), dir = V(sign(s) * 0.15, -0.8, 0.6).normalize(), P = side(pole.clone(), s);
+      const r = b.reach(s, (h) => [at(h.hold, p, 2000), along(h.dir, dir, 8), elbowTo(h, P, 40)], { iters, wrist: 0, stiff: 3, lim: { hand: [-32, 32], deviation: [-15, 20], supination: [-140, -20] } });
+      out[s] = p; out[s + 'e'] = r.error;
+    }
+    return out;
+  };
+  body(1);
+  for (const s of SIDES) b.setArm(s, { flexion: 50, abduction: 15, elbow: 90, supination: -80 });
+  place(1, 200);
+  for (const u of [1, 0.5, 0]) { const o = place(u, 100); log(`u ${u}: таз ${xyz(b.hips())}, стопа ${xyz(ball())}, плечо ${xyz(b.joint('upper_arm_r'))}, кулаки ${xyz(o.r)} | ${xyz(o.l)}, ошибки ${o.re.toFixed(1)} ${o.le.toFixed(1)}, ${b.text('r')}, локоть над ковриком ${cm(b.gap(b.patch('рука r', ARM_R), Y, F))}`); }
+  const gear = (_, tracks) => {
+    const over = [{ fist: 'r' }, { track: 'towel', skin: wrap.skin }, { fist: 'l' }], hand = (g) => ({ p: V(...g), q: new THREE.Quaternion(...g.slice(3)) });
+    const all = tracks.towel.map((towel, i) => lay({ over, width, thick, rest: 9 }, { at: { towel }, grip: hand(tracks.grip[i]), gripL: hand(tracks.gripL[i]) }).length), rest = round(Math.min(...all) / tight);
+    log(`резина между кулаками ${cm(Math.min(...all))}–${cm(Math.max(...all))} см, в покое ${cm(rest)}`);
+    body(1);
+    return [matUnder(b), { kind: 'band', over, width, thick, rest }];
+  };
+  return { b, pose: (u) => { const { r, l } = place(u); return { at: { r, l }, tracks: { towel: wrap.pose(b.world()) } }; }, gear };
+}
+
+/**
+ * Сидя, правая нога прямая, пятка на коврике: резина охватывает верх стопы у пальцев, ветви идут под пяткой назад в кулаки, тяга на себя уводит носок от себя.
+ * up — наклон подошвы к полу [начало, растяжение], ° (90 — носок вверх); fists — где правый и левый кулак [в начале, в растяжении]; lean — наклон корпуса вперёд; wide — ветвь от середины пятки, м.
+ */
+export function toeStretch(fig, log, { up = [82, 40], curl = [0, 12], left = 0.36, lean = [17, 11], fists = { r: [[-0.265, 0.14, 0.5], [-0.275, 0.17, 0.4]], l: [[0.075, 0.14, 0.5], [0.09, 0.17, 0.4]] }, wide = 0.037, width = 0.034, thick = 0.0028, tight = 1.15, tail = 0.13 } = {}) {
+  const b = holder(fig, log), sit = sitter(b), R = heelLeg(b, 'r', { x: 0.1 }), L = heelLeg(b, 'l', { x: left, yaw: 10, pole: V(0.1, 1, 0) });
+  const shape = (u) => {
+    b.pitch = lerp(...lean, u); b.spine = { flexion: [5, 5, 5, 4, 3] }; b.neck = { flexion: 4 };
+    for (const s of SIDES) Object.assign(b.arm[s], { protraction: lerp(12, 3, u), elevation: -2 });
+  };
+  const legs = (u) => { const l = [R.set(lerp(...up, u)), L.set(72)]; b.leg.r.toes = { flexion: lerp(...curl, u) }; return l; };
+  const body = (u, times) => { shape(u); return sit(() => legs(u), times); };
+  shape(0.5); sit(() => legs(0.5)); R.lay(60); L.lay(72); body(0.5);
+  const wrap = ring(b, 'r', 'foot', { above: 0.034, reach: 0.034 });
+  wrap.skin.r = wrap.skin.r.map((row) => row.map((v) => round(v + 1.5, 10)));
+  // где на подошве начинаются ветви: самые дальние от тела точки кольца в стороне wide / 2 от середины стопы
+  const w0 = b.world(), v0 = wrap.pose(w0), P0 = V(...v0), Q0 = new THREE.Quaternion(...v0.slice(3)), axis = b.joint('toes_r', w0).sub(b.joint('foot_r', w0)).normalize(), out = X.clone().cross(axis).normalize();
+  if (out.z < 0) out.negate();
+  const row = wrap.skin.r[(wrap.skin.r.length - 1) / 2], from = [-1, 1].map((k) => { let best = 0, top = -Infinity; for (let i = 0; i < 180; i++) { const a = (i / 180) * Math.PI * 2, x = (a / (Math.PI * 2)) * row.length, j = Math.floor(x), r = lerp(row[j % row.length], row[(j + 1) % row.length], x - j) / 1000, q = V(Math.sin(a) * r, 0, Math.cos(a) * r).applyQuaternion(Q0), v = q.dot(out) - 4 * Math.abs(q.x - k * wide * 0.55); if (v > top) { top = v; best = a; } } return round(best); });
+  const heel = (u, s) => { const a = b.joint('foot_r'); return V(a.x + sign(s) * wide, F + lerp(0.022, 0.012, u), a.z + lerp(0.05, 0.024, u)); };
+  const pole = { r: V(-0.8, -0.6, -0.3), l: V(0.8, -0.6, -0.3) }, spot = (s, u) => V(...fists[s][0]).lerp(V(...fists[s][1]), u);
+  const arms = (u, iters) => Object.fromEntries(SIDES.flatMap((s) => {
+    const p = spot(s, u), d = heel(u, s).sub(p).normalize(), dir = Y.clone().negate().addScaledVector(d, 1.1).normalize();
+    const r = b.reach(s, (h) => [at(h.hold, p, 2000), along(h.dir, dir, 5), elbowTo(h, pole[s], 40)], { iters, wrist: 0, stiff: 2, lim: { hand: [-32, 32], deviation: [-25, 30], supination: [-150, -20] } });
+    return [[s, p], [s + 'e', r.error]];
+  }));
+  for (const s of SIDES) b.aimAt(s, spot(s, 0.5).add(V(0, 0.03, -0.07)), pole[s], 0);
+  arms(0.5, 200);
+  const tracks = (u) => ({ toe: wrap.pose(b.world()), heelR: heel(u, 'r').toArray().map((v) => round(v)), heelL: heel(u, 'l').toArray().map((v) => round(v)) });
+  for (const u of [0.5, 0, 0.5, 1]) { const l = body(u), o = arms(u, 100); log(`u ${u}: таз ${xyz(b.hips())}, плечи ${xyz(b.joint('upper_arm_r'))} | ${xyz(b.joint('upper_arm_l'))}, колени ${l.map((v) => `${v.knee.toFixed(0)}/${v.miss.toFixed(0)}`).join(' ')}, голеностоп ${xyz(b.joint('foot_r'))}, пальцы ${xyz(b.joint('toes_r'))}, кулаки ${xyz(o.r)} | ${xyz(o.l)}, ошибки ${o.re.toFixed(1)} ${o.le.toFixed(1)}, ${b.text('r')} | ${b.text('l')}; ${touches(b, ['кисть l/бедро r', 'кисть l/бедро l', 'кисть l/голень r', 'кисть r/бедро r', 'предплечье l/бедро l', 'предплечье l/бедро r', 'предплечье r/бедро r'])}`); }
+  const gear = (_, t) => {
+    // длина ветви: от кольца на подошве до края пятки и до кулака — как её рисует toepull
+    const end = (g, left) => { const x = V(1, 0, 0).applyQuaternion(new THREE.Quaternion(...g.slice(3))).multiplyScalar(0.047).add(V(...g)); return left ? flip(x) : x; };
+    const start = (toe, a) => { const x = (a / (Math.PI * 2)) * row.length, j = Math.floor(x), r = lerp(row[j % row.length], row[(j + 1) % row.length], x - j) / 1000; return V(Math.sin(a) * r, 0, Math.cos(a) * r).applyQuaternion(new THREE.Quaternion(...toe.slice(3))).add(V(...toe)); };
+    const all = t.toe.map((toe, i) => [[from[0], t.heelR[i], end(t.grip[i])], [from[1], t.heelL[i], end(t.gripL[i], true)]].map(([a, h, e]) => { const c = V(...h); return start(toe, a).distanceTo(c) + c.distanceTo(e); })), one = all.map(([p, q]) => (p + q) / 2), rest = round(Math.min(...one) / tight);
+    log(`ветви: правая ${cm(Math.min(...all.map((v) => v[0])))}–${cm(Math.max(...all.map((v) => v[0])))}, левая ${cm(Math.min(...all.map((v) => v[1])))}–${cm(Math.max(...all.map((v) => v[1])))} см, в покое ${cm(rest)}`);
+    return [{ kind: 'toepull', skin: wrap.skin, from, width, thick, rest, tail }, { ...mat(0.36, 1.6), width: 1.1 }];
+  };
+  return { b, pose: (u) => { body(u); const { r, l } = arms(u, 40); return { at: { r, l }, tracks: tracks(u) }; }, gear };
+}
+
+/** Ритм по ступеням: steps — [id, секунды, куда приходит u]; между ступенями ход плавный. u начинается с last — того, чем кончается повтор. */
+export function stairs(steps) {
+  let from = 0, was = steps.at(-1)[2];
+  const list = steps.map(([id, dur, to]) => { const p = { id, from: round(from), to: round(from += dur), a: was, b: to }; was = to; return p; }), total = round(from);
+  return {
+    total, phases: list.map(({ id, from: f, to }) => ({ id, from: f, to })),
+    u(t) { const x = ((t % total) + total) % total, p = list.find((k) => x < k.to) ?? list.at(-1); return lerp(p.a, p.b, s5((x - p.from) / (p.to - p.from))); },
+  };
 }

@@ -1,6 +1,9 @@
 // Раскатка на ролике и мяче, растяжка с резиной.
 import { V, tempo } from './lib/kit.mjs';
-import { F, backRoll, ballSeat, groinRoll, proneRoll, reachLeg, seatRoll, shinRoll, sideRoll } from './lib/rollers2.mjs';
+import { F, backRoll, ballSeat, groinRoll, lyingBand, proneRoll, pulledBack, reachLeg, seatRoll, shinRoll, sideRoll, stairs, toeStretch } from './lib/rollers2.mjs';
+import { breath, hold } from './lib/stretch-pose.mjs';
+import { cycle } from './lib/cycle.mjs';
+import { moves as calves3 } from './calves3.mjs';
 
 const SIDES = ['r', 'l'];
 
@@ -35,4 +38,23 @@ export const moves = {
 
   // Лицом вниз на предплечьях, бедро отведено: тело едет вбок, валик лежит вдоль тела под внутренней стороной бедра
   'n1531': (fig, log) => groinRoll(fig, log, { levels: { 'abductors@r': 1 } }),
+
+  // Полувыпад на одном колене: лента от низа стойки тянет голеностоп передней ноги назад, колено идёт вперёд за носок
+  'n1536': (fig, log) => {
+    const res = calves3['n1495'](fig, log);
+    return pulledBack(fig, log, { ...res, extra: { ...res.extra, levels: { 'soleus@r': 1, 'gastrocnemius_medial@r': 0.6, 'gastrocnemius_lateral@r': 0.6, 'tibialis_anterior@r': 0.4 } } }, {});
+  },
+
+  // Лёжа на спине: прямая нога поднята, резина на стопе, на каждом выдохе нога приближается ещё немного
+  'n1540': (fig, log) => {
+    const M = lyingBand(fig, log, {});
+    const rhythm = stairs([['hold', 2.6, 1], ['down', 1.8, 0], ['touch', 0.4, 0], ['up', 1.4, 0.45], ['rest', 1.2, 0.42], ['up', 1.3, 0.78], ['rest', 1.2, 0.75], ['up', 1.3, 1]]);
+    return cycle(M.b, log, { rhythm, grips: 'rl', pose: (u, t) => M.pose(u - (t < 2.6 ? 0.03 * Math.sin((Math.PI * t) / 2.6) ** 2 : 0)), levels: { 'hamstring@r': 1, 'gastrocnemius_medial@r': 0.6, 'gastrocnemius_lateral@r': 0.6 }, gear: M.gear });
+  },
+
+  // Сидя, нога вытянута: резина охватывает верх стопы, концы тянут под пяткой назад, носок уходит от себя
+  'n1225': (fig, log) => {
+    const M = toeStretch(fig, log);
+    return cycle(M.b, log, { rhythm: hold(1.8), grips: 'rl', pose: (u, t) => M.pose(u - 0.03 * breath(t)), levels: { 'tibialis_anterior@r': 1, 'extensor_digitorum_longus@r': 0.8, 'extensor_hallucis_longus@r': 0.8 }, gear: M.gear });
+  },
 };
