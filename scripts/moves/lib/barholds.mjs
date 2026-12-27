@@ -1,7 +1,7 @@
 // Висы, удержания и леверы на перекладине: кисти стоят на месте, позу тела задают опорные положения, а его место — сгиб локтя и центр тяжести под перекладиной.
 import * as THREE from 'three';
 import { V, lerp, tempo } from './kit.mjs';
-import { Body, SIDES, X, cm, toLine } from './body.mjs';
+import { Body, SIDES, X, along, at, cm, elbowTo, toLine } from './body.mjs';
 import { cycle } from './cycle.mjs';
 import { OVER, pullUp } from './hang.mjs';
 import { breath } from './handwork.mjs';
@@ -44,29 +44,67 @@ export function holdUp(fig, log, { rhythm, leg, after, depth = 1, times = 2, ...
 }
 
 /**
- * Тело проходит опорные позы keys от виса (k = 0) до удержания (k = 1) и обратно. Поля позы — как у posture из lib/muscleup.mjs, и ещё elbow — сгиб локтя, °, pole — куда он смотрит,
+ * Тело проходит опорные позы keys от k = 0 до k = 1 и обратно (в ритме k = 1 — удержание или усилие). Поля позы — как у posture из lib/muscleup.mjs, и ещё elbow — сгиб локтя, °, pole — куда он смотрит,
  * hand — наклон кисти, over — где вдоль z центр тяжести. P — правая рукоять, axis — её направление. depth — глубина вдоха, пока поза стоит, °.
+ * y — плечевые суставы ниже перекладины, м, вместо elbow: у согнутой руки высота от сгиба локтя почти не зависит; null — взять то, что вышло при elbow.
+ * lead — позы от обычного виса до keys[0]: их тело проходит до начала, чтобы подбор не сорвался. note(b) — что ещё написать в журнал.
  */
-export function throughKeys(fig, log, { hold, P, axis = OVER, keys, rhythm, depth = 0.9, times = 2, levels, gear, lim, soft, n = 24, r = 0.0155, fit }) {
-  const b = new Body(fig, hold), raw = track(keys), dur = holdTime(rhythm);
-  const put = (p, o) => { posture(b, p); return straightArms(b, { P, axis, pole: p.pole, straight: p.elbow, wrist: p.hand ?? 0, over: p.over ?? 0, ...(lim ? { lim } : {}) }, o); };
-  posture(b, raw(0));
+export function throughKeys(fig, log, { hold, P, axis = OVER, lead = [], keys, rhythm, depth = 0.9, times = 2, levels, gear, lim, soft, n = 24, r = 0.0155, note = () => '', fit, grips = '' }) {
+  const b = new Body(fig, hold), dur = holdTime(rhythm);
+  const put = (p, o) => {
+    posture(b, p);
+    if (p.y !== undefined && p.y !== null) return byHeight(b, { P, axis, ...p, lim }, o);
+    return straightArms(b, { P, axis, pole: p.pole, straight: p.elbow, wrist: p.hand ?? 0, over: p.over ?? 0, ...(lim ? { lim } : {}) }, o);
+  };
+  const tell = (k, e) => { const { gap } = near(b, P.y, r); log(`${k}: ошибка ${e.error.toFixed(1)}, ладонь мимо на ${(1000 * b.hand('r').hold.distanceTo(P)).toFixed(2)} мм, ${say(b)}, от тела до перекладины ${cm(gap)}${note(b)}`); };
+  const first = lead[0] ?? keys[0];
+  posture(b, first);
   b.aim('r', { u: V(-0.25, 1, 0.05).normalize(), m: X, bend: 8, twist: 0 });
   b.mirror('r', ['arm']);
   b.shift.y = P.y - 0.59 - b.joint('upper_arm_r').y;
+  put(first, { times: 8, iters: 150 });
+  if (lead.length) {
+    const { y, ...end } = keys[0], way = track([...lead.map((p, i) => ({ ...p, k: i / lead.length })), { ...end, k: 1 }]), m = 10 * lead.length;
+    for (let i = 1; i <= m; i++) put(way(i / m), { times: i < m ? 3 : 8, iters: 60 });
+  }
+  const raw = track(keys.map((p) => (p.y === null ? { ...p, y: b.joint('upper_arm_r').y - P.y } : p)));
   const ways = [0], spots = [];
   for (let i = 0; i <= n; i++) {
     const e = put(raw(i / n), { times: i ? 5 : 8, iters: i ? 60 : 150 });
     const now = ['upper_arm_r', 'thigh_r', 'foot_r', 'forearm_r'].map((j) => b.joint(j));
     if (i) ways.push(ways.at(-1) + now.reduce((t, q, j) => t + q.distanceTo(spots[j]) * [1, 1, 0.6, 1][j], 0));
     spots.splice(0, 4, ...now);
-    if (i % 3 === 0) log(`${(i / n).toFixed(2)}: ошибка ${e.error.toFixed(1)}, ладонь мимо на ${(1000 * b.hand('r').hold.distanceTo(P)).toFixed(2)} мм, ${say(b)}, до перекладины ${cm(clear(b, P.y, r))}`);
+    if (i % Math.ceil(n / 8) === 0 || i === n) tell((i / n).toFixed(2), e);
   }
   const flow = flowing(raw, ways, soft);
-  return cycle(b, log, {
-    rhythm, levels, gear: () => gear,
-    pose: (u, t) => { const p = flow(u), a = u > 0.999 ? depth * breath(t, dur, times) : 0; put(a ? inhale(p, a) : p, { times: 3, iters: 25 }); return { at: { r: P } }; },
+  if (rhythm.u(0) < 0.5) for (let i = 1; i <= 12; i++) put(flow(1 - i / 12), { times: 4, iters: 60 });
+  let close = { gap: Infinity };
+  const res = cycle(b, log, {
+    rhythm, levels, grips, gear: () => gear,
+    pose: (u, t) => {
+      const p = flow(u), a = u > 0.999 ? depth * breath(t, dur, times) : 0;
+      put(a ? inhale(p, a) : p, { times: 3, iters: 25 });
+      const c = near(b, P.y, r);
+      if (c.gap < close.gap) close = { ...c, t };
+      return { at: { r: P } };
+    },
   });
+  log(`ближе всего к перекладине: ${cm(close.gap)} см на ${close.t.toFixed(2)} с, место ${close.where.toArray().map((v) => v.toFixed(2)).join(' ')}`);
+  if (fit) res.extra.fit = fit;
+  return res;
+}
+/** Плечевые суставы — на y от перекладины, центр тяжести — под ней, руки сгибаются сколько нужно. */
+function byHeight(b, { P, axis, pole, y, hand = 0, over = 0, lim }, { times = 3, iters = 30 } = {}) {
+  let r;
+  const arm = () => { b.shift.y += P.y + y - b.joint('upper_arm_r').y; r = b.reach('r', (h) => [at(h.hold, P), along(h.dir, axis), elbowTo(h, pole, 160)], { wrist: hand, iters, lim: { hand: [-40, 40], ...lim } }); b.mirror('r', ['arm']); };
+  for (let i = 0; i < times; i++) { arm(); b.shift.z += over - b.com().z; }
+  arm();
+  return r;
+}
+/** Сколько от тела (без рук) до поверхности перекладины, м, и где это место. */
+export function near(b, y, r = 0.0155) {
+  const { gap, where } = toLine(b.surface(b.patch('all', /^(pelvis|spine|scapula|clavicle|neck|head|thigh|shin|foot|toes)/, (p) => Math.abs(p[0]) < 0.24)), V(-0.2, y, 0), V(0.2, y, 0));
+  return { gap: gap - r, where };
 }
 
 /**

@@ -1,5 +1,5 @@
 // Висы, удержания и леверы на турнике.
-import { V, lerp } from './lib/kit.mjs';
+import { V, lerp, tempo } from './lib/kit.mjs';
 import { gripFor } from './lib/grip.mjs';
 import { OVER, UNDER, legs } from './lib/hang.mjs';
 import { HOLD, holdUp, offFeet, throughKeys } from './lib/barholds.mjs';
@@ -13,6 +13,13 @@ const held = (fig, slant, log, r = BAR.r) => ({ ...gripFor(fig, r, slant, log), 
 const PULL = { lean: [1, -7], spine: [[0, 0], [0, -1], [-1, -2], [-1, -3], [0, -2]], neck: [[-1, 3], [-1, 3], [-1, 3]], protraction: [4, -13], elevation: [6, -9], pole: [V(-1, 0, 0.25), V(-0.55, -1, 0.1)] };
 const calm = (thigh, knee = 6) => (b, k) => legs(b, { thigh: lerp(2, thigh, k), spread: 0.6, knee: lerp(8, knee, k), foot: lerp(-30, -36, k) });
 const RIG = [{ kind: 'highbar', ...BAR }];
+
+/** Леверы: перекладина ниже, чтобы тело было крупнее в кадре; r — радиус, height — ось. */
+const low = (height) => ({ height, r: BAR.r }), rig = (height) => [{ kind: 'highbar', ...low(height) }], OUT = V(-1, 0, 0);
+/** Вис перед леверами (колени согнуты: перекладина невысоко), колени у груди и прямое тело вровень с полом, лицом вверх. */
+const HANG = { pitch: -4, spine: [1, 0, -1, -1, 0], neck: [1, 1, 1], pro: 0, up: -4, thigh: 36, knee: 102, foot: -30, spread: 1, turn: 2, elbow: 4, pole: V(-1, 0, 0.1) };
+const TUCKED = { pitch: -84, spine: [4, 4, 3, 2, 1], neck: [3, 4, 4], pro: -2, up: -9, thigh: 108, knee: 120, foot: -30, spread: 1, turn: 6, elbow: 4, pole: OUT };
+const FLAT = { pitch: -90, spine: [1, 1, 0, 0, 0], neck: [3, 4, 4], pro: -2, up: -10, thigh: 1, knee: 2, foot: -44, spread: 0.3, turn: 0, elbow: 4, pole: OUT };
 
 export const moves = {
   // ---------- вис ----------
@@ -80,4 +87,33 @@ export const moves = {
       levels: { forearm: 1, latissimus_dorsi: 0.6, teres_major: 0.35, trapezius_lower: 0.35, brachialis: 0.2 }, gear: [{ kind: 'highbar', height: H, r: BAR.r }, G],
     });
   },
+
+  // ---------- леверы ----------
+  // Передний вис: через группировку в прямую линию, лицом вверх
+  'n1211': (fig, log) => throughKeys(fig, log, {
+    hold: held(fig, 14, log), P: V(-0.25, 1.82, 0), rhythm: HOLD({ hold: 4.2, down: 2.6, touch: 0.6, up: 2.8 }), depth: 0.7,
+    keys: [{ k: 0, ...HANG }, { k: 0.3, ...HANG, pitch: -30, spine: [3, 3, 2, 1, 0], neck: [1, 1, 1], up: -7, thigh: 84, knee: 112, foot: -30, turn: 4 }, { k: 0.62, ...TUCKED }, { k: 1, ...FLAT }],
+    levels: { latissimus_dorsi: 1, rectus_abdominis: 0.9, teres_major: 0.7, deltoid_posterior: 0.5, trapezius_lower: 0.5, trapezius_middle: 0.4, obliques: 0.35, triceps_long: 0.3, gluteus_maximus: 0.3, forearm: 0.3 }, gear: rig(1.82),
+  }),
+
+  // Подтягивание в леверe: тело всё время вровень с полом, локти идут вниз, перекладина приходит к низу живота
+  'n1214': (fig, log) => throughKeys(fig, log, {
+    hold: held(fig, 14, log), P: V(-0.27, 1.56, 0), rhythm: tempo([{ id: 'top', dur: 0.5 }, { id: 'down', dur: 2 }, { id: 'touch', dur: 0.5 }, { id: 'up', dur: 1.4 }]), n: 16,
+    lead: [HANG, { ...TUCKED }],
+    keys: [{ k: 0, ...FLAT, y: null }, { k: 0.5, ...FLAT, pro: -8, y: -0.32, pole: V(-0.85, -0.6, 0.05) }, { k: 1, ...FLAT, pro: -14, up: -9, y: -0.165, pole: V(-0.7, -1, 0.1) }],
+    levels: { latissimus_dorsi: 1, rectus_abdominis: 0.9, teres_major: 0.8, deltoid_posterior: 0.55, trapezius_middle: 0.5, trapezius_lower: 0.5, rhomboids: 0.5, biceps: 0.5, brachialis: 0.45, obliques: 0.35, forearm: 0.3 }, gear: rig(1.56),
+  }),
+
+  // Из верхней точки подтягивания плечи уходят назад, тело ложится вровень с полом; потом обратно к перекладине
+  'n1213': (fig, log) => throughKeys(fig, log, {
+    hold: held(fig, 15, log), P: V(-0.28, 1.78, 0), rhythm: tempo([{ id: 'touch', dur: 1.1 }, { id: 'up', dur: 1.7 }, { id: 'top', dur: 0.6 }, { id: 'down', dur: 2.2 }]),
+    lead: [HANG, { ...TUCKED }],
+    keys: [
+      { k: 0, ...FLAT, y: null },
+      { k: 0.35, ...FLAT, pitch: -66, spine: [1, 0, 0, -1, -1], neck: [2, 3, 3], pro: -8, up: -9, y: -0.3, pole: V(-0.8, -1, 0) },
+      { k: 0.7, ...FLAT, pitch: -34, spine: [0, -1, -1, -2, -1], neck: [2, 3, 3], pro: -12, up: -9, thigh: 4, y: -0.18, pole: V(-0.7, -1, 0.05) },
+      { k: 1, ...FLAT, pitch: -7, spine: [0, -1, -2, -3, -2], neck: [3, 3, 3], pro: -13, up: -9, thigh: 9, knee: 5, foot: -36, y: -0.08, pole: V(-0.55, -1, 0.1) },
+    ],
+    levels: { latissimus_dorsi: 1, rectus_abdominis: 0.85, teres_major: 0.8, deltoid_posterior: 0.5, trapezius_middle: 0.5, trapezius_lower: 0.5, rhomboids: 0.45, biceps: 0.55, brachialis: 0.5, obliques: 0.35, forearm: 0.3 }, gear: rig(1.78),
+  }),
 };
