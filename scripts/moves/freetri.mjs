@@ -23,8 +23,8 @@ const pause = (more) => tempo(LOW.map((p) => ({ ...p, dur: more[p.id] ?? p.dur }
 const OVERHEAD = { triceps: 1, deltoid_anterior: 0.3, abs: 0.2 };
 const DECK = { top: 0.47, tilt: 15, width: 0.29, thick: 0.075, head: -0.42, length: 1.2 };
 
-/** Прямая скамья, на конце которой сидят. */
-const SEAT = { kind: 'bench', top: 0.43, width: 0.28, length: 1.1, thick: 0.08, from: -1.0, alone: true };
+/** Короткая прямая скамья, на конце которой сидят: длинная не помещалась в кадр рядом с человеком. */
+const SEAT = { kind: 'bench', top: 0.43, width: 0.28, length: 0.8, thick: 0.08, from: -0.7, alone: true };
 /** Ладони друг к другу, рукоять гантели. */
 const held = (fig, log, slant = 6) => new Body(fig, { ...gripFor(fig, KNURL, slant, log), slant });
 /** Сидя на конце скамьи, корпус лежит почти на бёдрах, спина прямая, взгляд вперёд. */
