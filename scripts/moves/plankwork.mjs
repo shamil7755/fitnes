@@ -6,7 +6,8 @@ import { moves as PUSHUPS } from './pushups.mjs';
 import { plankHop } from './lib/plankwork-hop.mjs';
 import { widow } from './lib/plankwork-widow.mjs';
 import { ring, spiderCrawl } from './lib/plankwork-crawl.mjs';
-import { AHEAD, Body, F, SIDES, V, X, armTo, cm, flip, fromTop, legSpan, lerp, lowPlank, minimize, mixAll, onForearms, onToes, openHand, part, rad, reverse, shape, shoulders, sideDip, straight, tempo, turnOf, walkOut, weight, wristOf, xyz } from './lib/plankwork.mjs';
+import { ballTap, ballTuck } from './lib/plankwork-ball.mjs';
+import { AHEAD, Body, F, SIDES, TALL, V, X, armTo, cm, flip, fromTop, legSpan, lerp, lowPlank, minimize, mixAll, onForearms, onToes, openHand, part, rad, reverse, shape, shoulders, sideDip, straight, tempo, turnOf, walkOut, weight, wristOf, xyz } from './lib/plankwork.mjs';
 
 const CORE = { rectus_abdominis: 1, external_oblique: 0.55, internal_oblique: 0.55, transversus_abdominis: 0.55 };
 const OBLIQUE = { rectus_abdominis: 0.8, external_oblique: 1, internal_oblique: 1, transversus_abdominis: 0.7 };
@@ -112,6 +113,23 @@ export const moves = {
 
   // Ладони стоят, обе стопы разом прыгают к рукам и обратно
   'n1231': (fig, log) => plankHop(fig, log, { levels: { ...CORE, rectus_abdominis: 0.9, quadriceps: 0.6, iliacus: 0.35, psoas_major: 0.35, deltoid_anterior: 0.45, calves: 0.4, serratus_anterior: 0.3, gluteal: 0.3 }, gear: [mat(-0.5, 1.95, 0.72)] }),
+
+  // ---------- ноги на фитболе ----------
+  // Голени на мяче, колени тянутся к груди, мяч катится вперёд под голенями и по полу
+  'n262': (fig, log) => {
+    const T = ballTuck(fig, log, { line: TALL, tuck: { spine: [9, 10, 9, 8, 6], neck: [4, 4, 4], protraction: 15, elevation: 2 }, thigh: 95, tilt: 31, s0: 0.215, point: 68 }), { b, pose } = T, ball = { kind: 'ball', r: T.r, flat: 0.012 };
+    for (const u of [0, 0.1, 0.25, 0.5, 0.75, 1]) log(`${u}: ${T.text(pose(u))}`);
+    { const N = 40; let sum = 0, most = 0; for (let i = 0; i < N; i++) { const e = T.slip(i / N, (i + 1) / N); sum += e; most = Math.max(most, Math.abs(sum)); } log(`голень проскользнула по мячу: ${sum.toFixed(1)} мм, самое большее ${most.toFixed(1)} мм`); }
+    return cycle(b, log, { rhythm: fromTop(1, 1.8, 0.4, 1.5), pose, gear: () => [ball, mat(-0.13, 0.95, 0.66)], levels: { ...CORE, deltoid_anterior: 0.5, serratus_anterior: 0.35, iliacus: 0.35, psoas_major: 0.35, rectus_femoris: 0.35 } });
+  },
+
+  // Одна прямая нога уходит с мяча вбок и касается пола, вторая голень лежит на мяче; ноги меняются
+  'n960': (fig, log) => {
+    const T = ballTap(fig, log, { line: TALL }), { b } = T, rhythm = taking([{ id: 'up', dur: 1.5 }, { id: 'top', dur: 0.4 }, { id: 'down', dur: 1.4 }, { id: 'touch', dur: 0.7 }], { first: 1 }), lean = weight(rhythm);
+    const pose = (t) => T.pose({ r: Math.min(1, rhythm.u(t, 'r')), l: Math.min(1, rhythm.u(t, 'l')) }, lean(t));
+    for (const t of [0, 0.7, 0.9, 1.1, 1.3, 1.6, 2.1, 3]) log(`${t}: ${T.text(pose(t))}`);
+    return cycle(b, log, { rhythm, pose: (u, t) => ({ tracks: pose(t).tracks }), gear: () => [{ kind: 'ball', r: T.r, flat: 0.012 }, mat(-0.13, 0.95, 0.66)], levels: { ...CORE, deltoid_anterior: 0.5, gluteus_medius: 0.5, gluteus_maximus: 0.45, serratus_anterior: 0.3 } });
+  },
 
   // ---------- на боку ----------
   // Таз опускается почти до коврика и поднимается чуть выше прямой линии
