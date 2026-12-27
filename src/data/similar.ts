@@ -3,7 +3,7 @@ import { kitFor, needs, offers, type Answers } from './builder';
 import { iconGroup } from './catalog';
 import type { Exercise } from './db';
 import { restKind, trackOf } from './kind';
-import { moveOf } from '../body/moves';
+import { moveOf } from '../body/shows';
 import { stillOf } from '../body/stills';
 import { worksOf, type Levels } from '../body/works';
 

@@ -7,7 +7,7 @@ import { trackOf } from './kind';
 import { POPULAR } from './popular';
 import { some } from './say';
 import { TWINS } from './twins';
-import { moveOf } from '../body/moves';
+import { moveOf } from '../body/shows';
 import { stillOf } from '../body/stills';
 
 // ── Ответы ──

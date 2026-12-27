@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import { reader } from './moves/lib/vite.mjs';
 
 const server = await reader();
-const [S, { CONCEPTS }, { TWINS }, { EXTRA }, { SEED_EXERCISES, GROUPS }, { moveOf }, { stillOf }, { PLANS, finder }] = await Promise.all(['data/search', 'data/words', 'data/twins', 'data/extra', 'data/catalog', 'body/moves/index', 'body/stills', 'data/plans'].map((f) => server.ssrLoadModule(`/src/${f}.ts`)));
+const [S, { CONCEPTS }, { TWINS }, { EXTRA }, { SEED_EXERCISES, GROUPS }, { moveOf }, { stillOf }, { PLANS, finder }] = await Promise.all(['data/search', 'data/words', 'data/twins', 'data/extra', 'data/catalog', 'body/shows', 'body/stills', 'data/plans'].map((f) => server.ssrLoadModule(`/src/${f}.ts`)));
 await server.close();
 const rows = [...SEED_EXERCISES.map((e) => [undefined, e.name, e.groups, e.equipment]), ...JSON.parse(fs.readFileSync('src/data/exercises.json', 'utf8')), ...EXTRA.map((r, i) => [90000 + i, ...r])];
 rows.push([99000, 'Упражнения Кегеля', ['pelvic'], 'Без снаряда']);

@@ -7,7 +7,7 @@ import { GROUPS } from './catalog';
 import { POPULAR } from './popular';
 import { TWINS } from './twins';
 import { CONCEPTS, type Concept, type Kind } from './words';
-import { moveOf } from '../body/moves';
+import { moveOf } from '../body/shows';
 import { stillOf } from '../body/stills';
 
 let all: Exercise[] | undefined;
