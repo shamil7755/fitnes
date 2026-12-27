@@ -63,8 +63,8 @@ export const moves = {
     const lean = 62, b = stand(new Body(fig, held(fig, log)), { feet: { x: 0.15, z: 0, yaw: 10 }, hip: 0.81, lean, spine: [-1, -1, 0, 0, 0], neck: [-7, -7, -7] }, log), z = b.joint('upper_arm_r').z;
     const c = Math.cos(rad(lean)), n = Math.sin(rad(lean)), front = V(0, -n, c), up = V(0, c, n);
     return cables(b, log, {
-      way: (u, s, sh) => ({ dir: arc(V(-1, 0, 0).addScaledVector(front, 0.1), V(-0.06 - sh.x, 0, 0).addScaledVector(front, 0.56).addScaledVector(up, -0.05), u), elbow: lerp(19, 16, u), pole: arc(up.clone().multiplyScalar(-0.2).addScaledVector(front, -1), V(-1, 0, 0).addScaledVector(front, -0.1), u), axis: up.clone().negate() }),
-      pulley: { x: 1.13, y: 1.96, z: z + 0.2 }, shoulders: GIRDLE, rhythm: wide(FLY), levels: MIDDLE,
+      way: (u, s, sh) => ({ dir: arc(V(-1, 0, 0).addScaledVector(front, 0.1), V(-0.06 - sh.x, 0, 0).addScaledVector(front, 0.56).addScaledVector(up, -0.05), u), elbow: lerp(18, 14, u), pole: arc(up.clone().multiplyScalar(-0.2).addScaledVector(front, -1), V(-1, 0, 0).addScaledVector(front, -0.1), u), axis: up.clone().negate() }),
+      pulley: { x: 1.13, y: 1.96, z: z + 0.28 }, shoulders: GIRDLE, rhythm: wide(FLY), levels: MIDDLE,
     });
   },
 
@@ -104,14 +104,14 @@ export const moves = {
     const n = V(0, Math.cos(rad(tilt)), Math.sin(rad(tilt))), down = V(0, -n.z, n.y), at = (sh, x, k, d) => V(-x, sh.y, sh.z).addScaledVector(n, k).addScaledVector(down, d);
     return cables(b, log, {
       way: (u, s, sh) => ({ p: at(sh, lerp(0.34, 0.1, u), lerp(0.13, 0.56, u), lerp(0.1, 0.03, u)), pole: arc(V(-0.55, 0, 0).addScaledVector(down, 0.8).addScaledVector(n, -0.7), V(-0.7, 0, 0).addScaledVector(down, 0.8), u), axis: down.clone().add(V(-0.3, 0, 0)) }),
-      pulley: { x: 1.13, y: 0.5, z: -0.3 }, shoulders: SHUT, rhythm: shut(PRESS), picked: 4, gear: [inclineGear(b, bench, { adjust: true })], levels: { ...UPPER, triceps: 0.5 },
+      pulley: { x: 1.13, y: 0.5, z: -0.1 }, shoulders: SHUT, rhythm: shut(PRESS), picked: 4, gear: [inclineGear(b, bench, { adjust: true })], levels: { ...UPPER, triceps: 0.5 },
     });
   },
 
   // Обе кисти впереди; правая рука уходит в сторону и возвращается, потом то же делает левая
   'n680': (fig, log) => {
-    const b = stand(new Body(fig, held(fig, log)), { feet: STEP, hip: 0.843, lean: 14, spine: [1, 1, 1, 0, -1], neck: [-6, -6, -6] }, log), z = b.joint('upper_arm_r').z, pulley = [1.13, 1.96, round(z - 0.2)];
-    const way = (u, sh) => ({ dir: arc(V(-0.97, -0.02, 0.1), V(-0.058 - sh.x, -0.27, 0.51), u), elbow: 27, pole: arc(V(0, 0.1, -1), V(-1, 0.1, -0.2), u), axis: V(0, -1, 0) });
+    const b = stand(new Body(fig, held(fig, log)), { feet: STEP, hip: 0.843, lean: 14, spine: [1, 1, 1, 0, -1], neck: [-6, -6, -6] }, log), z = b.joint('upper_arm_r').z, pulley = [1.13, 1.96, round(z - 0.1)];
+    const way = (u, sh) => ({ dir: arc(V(-0.97, -0.02, 0.1), V(-0.058 - sh.x, -0.27, 0.51), u), elbow: 25, pole: arc(V(0, 0.1, -1), V(-1, 0.1, -0.2), u), axis: V(0, -1, 0) });
     return tugs(b, log, {
       sides: { r: { way, wheel: V(-pulley[0], pulley[1], pulley[2]), shoulders: GIRDLE }, l: { way, wheel: V(...pulley), shoulders: GIRDLE } },
       rhythm: turnsHigh([{ id: 'down', dur: 2.0 }, { id: 'touch', dur: 0.35 }, { id: 'up', dur: 1.4 }, { id: 'top', dur: 1.0 }], { first: 1 }),
@@ -135,18 +135,18 @@ export const moves = {
   },
 
   // Свободная рука держится за поручень: жим вперёд и чуть вниз
-  'n1417': (fig, log) => oneArm(fig, log, { wheel: [-1.25, 1.94, -0.75], from: [-0.2, -0.15, 0.17], to: [-0.03, -0.25, 0.485], pole: [V(-0.5, -0.9, -0.6), V(-0.4, -1, -0.3)], axis: [V(-0.75, -0.6, 0.25), V(-0.75, -0.6, 0.25)], lean: 9, levels: { 'pectoralis_major_abdominal@r': 1, 'pectoralis_major_sternocostal@r': 1, 'pectoralis_major_clavicular@r': 0.5, 'triceps@r': 0.5, 'deltoid_anterior@r': 0.45 } }),
+  'n1417': (fig, log) => oneArm(fig, log, { wheel: [-1.05, 1.94, -0.6], from: [-0.2, -0.15, 0.17], to: [-0.03, -0.25, 0.485], pole: [V(-0.5, -0.9, -0.6), V(-0.4, -1, -0.3)], axis: [V(-0.75, -0.6, 0.25), V(-0.75, -0.6, 0.25)], lean: 9, levels: { 'pectoralis_major_abdominal@r': 1, 'pectoralis_major_sternocostal@r': 1, 'pectoralis_major_clavicular@r': 0.5, 'triceps@r': 0.5, 'deltoid_anterior@r': 0.45 } }),
   // То же, но ролик у пола, и жим вперёд и чуть вверх
-  'n1421': (fig, log) => oneArm(fig, log, { wheel: [-0.95, 0.4, -0.8], from: [-0.2, -0.17, 0.17], to: [-0.02, -0.02, 0.54], pole: [V(-0.8, -0.6, -0.6), V(-1, -0.3, -0.3)], axis: [V(-0.75, -0.2, 0.6), V(-0.83, -0.1, 0.5)], lean: 5, levels: { 'pectoralis_major_clavicular@r': 1, 'pectoralis_major_sternocostal@r': 0.8, 'pectoralis_major_abdominal@r': 0.3, 'triceps@r': 0.5, 'deltoid_anterior@r': 0.55 } }),
+  'n1421': (fig, log) => oneArm(fig, log, { wheel: [-0.85, 0.4, -0.65], from: [-0.2, -0.17, 0.17], to: [-0.02, -0.02, 0.54], pole: [V(-0.8, -0.6, -0.6), V(-1, -0.3, -0.3)], axis: [V(-0.75, -0.2, 0.6), V(-0.83, -0.1, 0.5)], lean: 5, levels: { 'pectoralis_major_clavicular@r': 1, 'pectoralis_major_sternocostal@r': 0.8, 'pectoralis_major_abdominal@r': 0.3, 'triceps@r': 0.5, 'deltoid_anterior@r': 0.55 } }),
 
   // Спиной к ролику вполоборота, левая рука держится за вторую башню: жим наискось через середину тела
   'n1308': (fig, log) => {
     const b = stand(new Body(fig, held(fig, log, 18)), { feet: STEP, hip: 0.846, lean: 5, spine: [0, 0, 0, 0, 0], neck: [-1, -1, -1] }, log), sh = b.joint('upper_arm_l'), z = sh.z;
-    const duo = { at: [-0.57, round(z - 0.208)], turn: -20 }, y = [1.22, 1.86], rail = { y: 1.17, half: 0.1, out: 0.065, r: HANDLE };
+    const duo = { at: [-0.583, round(z - 0.168)], turn: -16 }, y = [1.16, 1.86], rail = { y: 1.17, half: 0.1, out: 0.065, r: HANDLE };
     Object.assign(b.arm.l, { protraction: 2, elevation: -4 });
     grab(b, 'l', { p: onDuo(duo, V(1.205, rail.y, 0.035 + rail.out)), axis: V(0, -1, 0), pole: V(0.5, -1, -0.2) }, log);
     return tugs(b, log, {
-      sides: { r: { wheel: onDuo(duo, V(-1.13, y[0], 0)), shoulders: SHUT, way: (u, sh) => ({ p: V(lerp(-0.2, 0.115, u), sh.y + lerp(-0.17, -0.05, u), sh.z + lerp(0.16, 0.465, u)), pole: arc(V(-0.5, -1, -0.5), V(-0.35, -1, -0.2), u).add(V(-0.9, 0.45, 0).multiplyScalar(u * (1 - u))), axis: V(-0.05, -1, 0) }), fore: 10, firm: 30, stiff: 2 } },
+      sides: { r: { wheel: onDuo(duo, V(-1.13, y[0], 0)), shoulders: SHUT, way: (u, sh) => ({ p: V(lerp(-0.2, 0.09, u), sh.y + lerp(-0.17, -0.06, u), sh.z + lerp(0.16, 0.49, u)), pole: arc(V(-0.5, -1, -0.5), V(-0.35, -1, -0.2), u).add(V(-0.9, 0.45, 0).multiplyScalar(u * (1 - u))), axis: V(-0.05, -1, 0) }), fore: 14, firm: 26, stiff: 2 } },
       rhythm: shut(PRESS), levels: { 'chest@r': 1, 'triceps@r': 0.5, 'deltoid_anterior@r': 0.5 },
       gear: (rope) => [{ kind: 'cabduo', ...duo, side: 1.13, y, r: HANDLE, rope: [rope.r, null], picked: [5, 5], rail }],
     });
@@ -158,10 +158,12 @@ export const moves = {
     const hand = onWaist(b, 'l', {}, log), body = (k) => { b.spine.rotation = lerp(-1.4, 1.8, k); b.neck.rotation = lerp(0.6, -0.8, k); hand(14); };
     body(0);
     Object.assign(b.arm.r, { protraction: 0, elevation: -4 });
-    return turnOut(b, log, {
+    const res = turnOut(b, log, {
       from: 42, to: -54, u: V(-0.14, -1, 0.12).normalize(), side: -1, far: 1.2, ahead: 0.3, body, rhythm: wide([{ id: 'up', dur: 1.5 }, { id: 'top', dur: 0.6 }, { id: 'down', dur: 2.2 }, { id: 'touch', dur: 0.3 }]),
       levels: { 'chest@r': 1, 'latissimus_dorsi@r': 0.55, 'teres_major@r': 0.5, 'subscapularis@r': 0.5, 'deltoid_anterior@r': 0.55, 'forearm@r': 0.3 },
     });
+    res.extra.gear[0].pulley = 1.16; // чуть выше кисти: на уровне груди
+    return res;
   },
 
   // Эспандер вокруг стойки за спиной: трубка огибает плечо, когда руки сходятся
@@ -171,7 +173,7 @@ export const moves = {
     for (let i = 0; i <= 24; i++) { const a = (i / 24) * Math.PI; ring.push(-(R - 1e-4) * Math.sin(a) + r * Math.sin(a), y, post.z + (R - r) * Math.cos(a)); }
     const skin = b.patch('band side', /^(spine|scapula|clavicle|neck|upper_arm|forearm|radius)/, (p) => p[0] < 0.01), end = V(0, y, post.z - R);
     return tugs(b, log, {
-      sides: { r: { wheel: V(-R, y, post.z), shoulders: GIRDLE, way: (u, sh) => ({ dir: arc(V(-1, -0.03, 0.05), V(-0.06 - sh.x, -0.08, 0.56), u), elbow: lerp(20, 26, u), pole: arc(V(0, 0.05, -1), V(-1, 0.05, -0.2), u), axis: V(0, -1, 0) }) } },
+      sides: { r: { wheel: V(-R, y, post.z), shoulders: GIRDLE, way: (u, sh) => ({ dir: arc(V(-1, -0.03, 0.05), V(-0.06 - sh.x, -0.08, 0.56), u), elbow: lerp(20, 26, u), pole: arc(V(0, 0.05, -1), V(-1, 0.05, -0.2), u), axis: V(0, -1, 0) }), firm: 30 } },
       mirror: true, rhythm: wide([{ id: 'up', dur: 1.5 }, { id: 'top', dur: 1.0 }, { id: 'down', dur: 2.3 }, { id: 'touch', dur: 0.3 }]), levels: MIDDLE,
       tracks: () => {
         const w = b.world(), { hold } = b.hand('r', w), P = b.surface(skin, w), all = new Float32Array(P.length + ring.length);
