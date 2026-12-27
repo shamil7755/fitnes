@@ -1,14 +1,17 @@
 // Растяжка и подвижность спины.
-import { V, lerp, rad, round, tempo } from './lib/kit.mjs';
-import { Body, SIDES, Y, cm } from './lib/body.mjs';
+import { V, lerp, rad, round, s5, tempo } from './lib/kit.mjs';
+import { Body, SIDES, Y, cm, taking } from './lib/body.mjs';
 import { gripFor } from './lib/grip.mjs';
 import { cycle } from './lib/cycle.mjs';
 import { openHand } from './lib/hands.mjs';
 import { LOOSE } from './lib/posterior-arms.mjs';
 import { chestLift } from './lib/posterior2-prone.mjs';
 import { prone } from './lib/raises-prone.mjs';
-import { touches } from './lib/yoga-floor.mjs';
+import { palmDown, shape, shinDown, touches } from './lib/yoga-floor.mjs';
 import { F, aloft, course, hovering, later, taut, wing } from './lib/mobback-prone.mjs';
+import { halfKneel } from './lib/cablats1.mjs';
+import { elbowTurn, opening, squatTurn } from './lib/mobback-turn.mjs';
+import { beyond, chestToWall, deepening, elbowsUp, mixAll, sideReach, sitBack, slideAway } from './lib/mobback-lean.mjs';
 
 const mat = (z, length, width = 0.7) => ({ kind: 'mat', width, length, thick: F, z });
 /** Дыхание, пока поза держится: на вдохе грудь чуть выше. */
@@ -97,6 +100,142 @@ export const moves = {
       pose: (u, t) => { lay(4, -breathing(t, 5)); return { at: { r: P.put(u) } }; },
       levels: { lower_back: 1, latissimus_dorsi: 0.8, teres_major: 0.6, trapezius_lower: 0.6, trapezius_middle: 0.6, rhomboids: 0.5, deltoid_posterior: 0.5, gluteus_maximus: 0.5, biceps: 0.3 },
       gear: () => [mat(-0.1, 1.95, 0.78), { kind: 'mbktaut', half, r: R, flat: [0.1, 0.014], tail: 0.11 }],
+    });
+  },
+
+  // ---------- растяжка с опорой для рук ----------
+  // На коленях перед скамьёй поперёк: локти на ней, ладони вместе, голова висит между руками; грудь уходит вниз, кисти — к лопаткам
+  'n1135': (fig, log) => {
+    const b = new Body(fig), top = 0.45, edge = 0.63, from = { low: 0.61, spine: [2, 2, 2, 1, 1], neck: [16, 16, 16], fold: 4, blade: [6, 4] }, to = { low: 0.505, spine: [-1, -3, -5, -5, -4], neck: [21, 21, 21], fold: 54, blade: [10, 12] };
+    const P = elbowsUp(b, { knee: { x: 0.1, z: 0, inward: 0.02 }, elbow: { x: 0.15, z: edge + 0.03 }, top, edge, form: (w) => mixAll(from, to, w) }, log);
+    for (const w of [0, 0.33, 0.67, 1, 1.05]) P.report(w);
+    const rhythm = tempo([{ id: 'hold', dur: 3 }, { id: 'down', dur: 2 }, { id: 'touch', dur: 0.5 }, { id: 'up', dur: 2.2 }]), w = deepening(rhythm, { by: 0.05, lift: 0.05 });
+    return cycle(b, log, {
+      rhythm, pose: (_, t) => void P.put(w(t)),
+      levels: { latissimus_dorsi: 1, triceps: 0.9, teres_major: 0.8, pectoralis_major_sternocostal: 0.4, deltoid_posterior: 0.35 },
+      gear: () => [mat(-0.1, 1.1, 0.6), { kind: 'bench', top, width: 0.3, length: 1.15, thick: 0.08, from: -0.575, alone: true, at: [0, round(edge + 0.15), 90] }],
+    });
+  },
+
+  // У торца скамьи: локти стоят на нём и всё время согнуты, таз отходит к пяткам, грудь опускается и остаётся внизу
+  'n1448': (fig, log) => {
+    const b = new Body(fig), top = 0.45, edge = 0.54, from = { low: 0.6, spine: [3, 3, 3, 2, 1], neck: [18, 18, 18], fold: 8, blade: [6, 4] }, to = { low: 0.5, spine: [0, -2, -4, -4, -4], neck: [21, 21, 21], fold: 26, blade: [8, 12] };
+    const P = elbowsUp(b, { knee: { x: 0.11, z: 0, inward: 0.02 }, elbow: { x: 0.14, z: edge + 0.03 }, top, edge, form: (w) => mixAll(from, to, w) }, log);
+    for (const w of [0, 0.33, 0.67, 1, 1.12]) P.report(w);
+    const rhythm = tempo([{ id: 'hold', dur: 6.4 }, { id: 'down', dur: 1.9 }, { id: 'touch', dur: 0.4 }, { id: 'up', dur: 2 }]), w = deepening(rhythm, { by: 0.12, lift: 0.08, breaths: 2 });
+    return cycle(b, log, {
+      rhythm, pose: (_, t) => void P.put(w(t)),
+      levels: { latissimus_dorsi: 1, triceps: 0.9, teres_major: 0.8, pectoralis_major_sternocostal: 0.35, deltoid_posterior: 0.35 },
+      gear: () => [mat(-0.12, 1.1, 0.6), { kind: 'bench', top, width: 0.35, length: 1.15, thick: 0.08, from: -0.575, alone: true, at: [0, round(edge + 0.575), 180] }],
+    });
+  },
+
+  // Ладони на стене выше плеч: таз уходит назад, прямые руки вытягиваются над головой, грудь опускается между ними
+  'n1691': (fig, log) => {
+    const b = new Body(fig), wall = 0.88, from = { pitch: 34, spine: [1, 1, 1, 1, 1], neck: [-3, -3, -3], knee: 6, bend: 14, blade: [8, 4] }, to = { pitch: 74, spine: [0, -2, -4, -5, -4], neck: [-1, 0, 1], knee: 12, bend: 4, blade: [6, 14] };
+    const P = chestToWall(b, { feet: { x: 0.11, z: 0, yaw: 6 }, hand: { x: 0.19, y: 1.42 }, wall, form: (w) => mixAll(from, to, w) }, log);
+    for (const w of [0, 0.25, 0.5, 0.75, 1, 1.08]) P.report(w);
+    const rhythm = tempo([{ id: 'hold', dur: 6 }, { id: 'down', dur: 2 }, { id: 'touch', dur: 0.4 }, { id: 'up', dur: 2.2 }]), w = deepening(rhythm, { by: 0.08, lift: 0.05, breaths: 2 });
+    return cycle(b, log, {
+      rhythm, pose: (_, t) => void P.put(w(t)),
+      levels: { latissimus_dorsi: 1, teres_major: 0.8, pectoralis_major_sternocostal: 0.6, pectoralis_major_abdominal: 0.6, triceps_long: 0.4, deltoid_posterior: 0.35 },
+      gear: () => [{ kind: 'wall', z: wall, width: 1.4, height: 2.1 }],
+    });
+  },
+
+  // Сидя, прямые руки в пол позади пальцами назад: стопы переступают, таз скользит вперёд, плечи опускаются
+  'n1516': (fig, log) => {
+    const b = new Body(fig), from = { z: 0, spine: [2, 3, 3, 3, 2], neck: [3, 3, 3], blade: [-2, 4], bend: 4 }, to = { z: 0.21, spine: [1, 1, 0, -1, -1], neck: [5, 6, 6], blade: [-10, 8], bend: 3 };
+    const step = (x, a, c) => { const k = Math.min(1, Math.max(0, (x - a) / (c - a))); return { go: k * k * (3 - 2 * k), up: Math.sin(Math.PI * k) ** 2 * 0.035 }; };
+    let now = 0;
+    const legs = () => SIDES.map((s) => { const m = s === 'r' ? step(now, 0.04, 0.5) : step(now, 0.42, 0.9); return b.step(s, { x: 0.13, z: 0.5 + 0.21 * m.go, y: F + m.up, yaw: 8, pole: V(s === 'r' ? -0.15 : 0.15, 1, 0) }); });
+    const P = slideAway(b, { hand: { x: 0.2, z: -0.4 }, turn: V(-0.42, 0, -1), form: (w) => { now = w; return mixAll(from, to, w); }, legs }, log);
+    for (const w of [0, 0.25, 0.5, 0.75, 1, 1.06]) P.report(w);
+    const rhythm = tempo([{ id: 'hold', dur: 4.4 }, { id: 'down', dur: 2.6 }, { id: 'touch', dur: 0.5 }, { id: 'up', dur: 2.8 }]), w = deepening(rhythm, { by: 0.06, lift: 0.05 });
+    return cycle(b, log, {
+      rhythm, pose: (_, t) => void P.put(w(t)),
+      levels: { deltoid_anterior: 1, pectoralis_major_clavicular: 0.8, pectoralis_major_sternocostal: 0.6, biceps: 0.6, coracobrachialis: 0.4 },
+      gear: () => [mat(0.1, 1.73, 0.66)],
+    });
+  },
+
+  // Руки держат перекладину, стопы остаются на полу: колени сгибаются, тело повисает на прямых руках, и вес тянет широчайшие
+  'n1572': (fig, log) => {
+    const r = 0.016, slant = 12, b = new Body(fig, { ...gripFor(fig, r, slant, log), slant }), height = 1.74, P0 = V(-0.29, height, 0), by = 0.06;
+    const from = { z: -0.07, pitch: 4, spine: [1, 1, 1, 1, 1], neck: [0, 0, 0], blade: [4, 4], bend: 91, wrist: 4 }, to = { z: -0.25, pitch: 15, spine: [3, 4, 4, 3, 2], neck: [4, 4, 4], blade: [8, 18], bend: 4, wrist: 8 };
+    const P = sitBack(b, { P: P0, feet: { x: 0.13, z: 0.08, yaw: 8 }, form: beyond(from, to, { z: -0.262, blade: [10, 25], neck: [6, 6, 6] }, by) }, log);
+    for (const w of [0, 0.25, 0.5, 0.75, 1, 1.06]) P.report(w);
+    const rhythm = tempo([{ id: 'hold', dur: 6 }, { id: 'down', dur: 2 }, { id: 'touch', dur: 0.4 }, { id: 'up', dur: 2.2 }]), w = deepening(rhythm, { by, lift: 0.04, breaths: 2 });
+    return cycle(b, log, {
+      rhythm, grips: 'r', pose: (_, t) => { P.put(w(t)); return { at: { r: P0, l: V(0.29, height, 0) } }; },
+      levels: { latissimus_dorsi: 1, teres_major: 0.8, trapezius_lower: 0.4, rhomboids: 0.35, triceps_long: 0.35 },
+      gear: () => [{ kind: 'lowbar', height, z: 0, half: 0.6, r }],
+    });
+  },
+
+  // Стоя: рука поднимается через сторону над головой, корпус наклоняется в другую сторону; потом наоборот
+  'n1532': (fig, log) => {
+    const b = new Body(fig), S = sideReach(b, { feet: { x: 0.17, z: 0, yaw: 10 }, tall: 0.872, bend: [6, 7, 7, 6, 4], neck: 3, shift: 0.05, over: 4, soft: openHand(fig, LOOSE) }, log);
+    for (const w of [0, 0.3, 0.6, 1, 1.06]) { const { legs, work } = S.put(Math.min(1, w), w), c = b.com(); log(`${w}: колени ${legs.map((k) => k.knee.toFixed(0)).join(' ')}°, центр тяжести ${cm(c.x)}:${cm(c.z)}, кисть r ${b.joint('hand_r').toArray().map(cm).join(':')}, предплечье ${work.supination.toFixed(0)}°, кисть l ${b.joint('hand_l').toArray().map(cm).join(':')}, до бедра ${S.near().hand.toFixed(0)} мм, рука до головы ${S.near().head.toFixed(0)} мм`); }
+    // touch — поднимается рука, up — наклон, down — корпус выпрямляется, и рука опускается
+    const rhythm = taking([{ id: 'touch', dur: 1.6 }, { id: 'up', dur: 1.8 }, { id: 'hold', dur: 2 }, { id: 'down', dur: 2.5 }], { first: 2 }), ease = (x) => s5(Math.min(1, Math.max(0, x)));
+    return cycle(b, log, {
+      rhythm, pose: (_, t) => {
+        const p = rhythm.phases.find((f) => t < f.to) ?? rhythm.phases.at(-1), x = t - p.from, k = x / (p.to - p.from);
+        if (p.id === 'touch') S.put(ease(x / 2.1), 0, p.side);
+        else if (p.id === 'up') S.put(ease((x + 1.6) / 2.1), ease(k), p.side);
+        else if (p.id === 'hold') S.put(1, 1 + 0.06 * Math.sin(Math.PI * k) ** 2, p.side);
+        else S.put(1 - ease((x - 0.4) / 2.1), 1 - ease(k / 0.72), p.side);
+      },
+      levels: { latissimus_dorsi: 1, external_oblique: 1, internal_oblique: 0.6, quadratus_lumborum: 0.6, teres_major: 0.5 },
+      gear: () => [],
+    });
+  },
+
+  // ---------- повороты грудного отдела ----------
+  // На четвереньках, левая кисть у затылка: локоть уходит под грудь к опорной руке, потом раскрывается к потолку
+  'n1136': (fig, log) => {
+    const b = new Body(fig), H = openHand(fig, { spread: 4 }), base = 0.485, palm = palmDown(H, { x: 0.13, z: base / 2, yaw: 4 }), spot = shinDown(fig, { x: 0.1, z: -base / 2 });
+    shape(b, { spine: [1, 1, 0, -1, -1], neck: [-3, -3, -3] }); b.pitch = 90; b.hipsAt(V(0, 0.47, -base / 2));
+    const from = { turn: -36, look: -10, spine: [2, 3, 3, 3, 2], neck: [3, 3, 3], prop: [0, -2], blade: [16, 2], pole: [-0.12, -0.2, 1] }, to = { turn: 46, look: 34, spine: [0, 0, 0, 0, 0], neck: [-3, -3, -3], prop: [14, -2], blade: [-16, 0], pole: [-1, 0.15, -0.3] };
+    const P = elbowTurn(b, { palm, spot, form: (u) => { const f = mixAll(from, to, u); return { ...f, pole: V(...f.pole) }; } }, log);
+    b.fingers.r = H.fingers;
+    for (const u of [0, 0.25, 0.5, 0.75, 1]) P.report(u);
+    touches(b, log, 'итог');
+    return cycle(b, log, {
+      rhythm: tempo([{ id: 'hold', dur: 1 }, { id: 'down', dur: 2.4 }, { id: 'touch', dur: 0.4 }, { id: 'up', dur: 2.4 }]), pose: (u) => void P.put(u),
+      levels: { obliques: 1, rhomboids: 0.8, trapezius_middle: 0.8, lower_back: 0.6, latissimus_dorsi: 0.4, deltoid_posterior: 0.35 },
+      gear: () => [mat(-0.1, 1.73, 0.7)],
+    });
+  },
+
+  // На правом колене правым боком к стене: левая рука раскрывается в сторону и назад, грудь и взгляд идут за ней, таз не двигается
+  'n1499': (fig, log) => {
+    const b = new Body(fig), H = openHand(fig, { spread: 2, curl: [6, 8, 6] });
+    for (const s of SIDES) b.fingers[s] = H.fingers;
+    halfKneel(b, log, { lean: 0, thigh: 2 });
+    const put = opening(b, { H, turn: 48, look: 30, open: [-15.6, 154] });
+    for (const v of [0, 0.25, 0.5, 0.75, 1]) { const r = put(v); log(`${v}: кисти ${b.joint('hand_l').toArray().map(cm).join(':')} и ${b.joint('hand_r').toArray().map(cm).join(':')}, предплечья ${r.l.supination.toFixed(0)}° ${r.r.supination.toFixed(0)}°`); }
+    // раскрывание — одно движение: первая половина на вдохе (touch), вторая на выдохе (up)
+    const rhythm = tempo([{ id: 'hold', dur: 1.4 }, { id: 'down', dur: 2.8 }, { id: 'touch', dur: 1.7 }, { id: 'up', dur: 1.8 }]), ease = (x) => s5(Math.min(1, Math.max(0, x))), at = rhythm.phases.find((p) => p.id === 'touch').from;
+    return cycle(b, log, {
+      rhythm, pose: (_, t) => { put(t < 1.4 ? 1 + 0.02 * Math.sin((Math.PI * t) / 1.4) ** 2 : t < at ? 1 - ease((t - 1.4) / 2.8) : ease((t - at - 0.3) / 3.2)); },
+      levels: { 'pectoralis_major_sternocostal@l': 1, 'pectoralis_major_clavicular@l': 0.8, 'deltoid_anterior@l': 0.6, obliques: 0.8, rhomboids: 0.6, trapezius_middle: 0.6, lower_back: 0.4 },
+      gear: () => [mat(-0.12, 1.4, 0.6), { kind: 'wall', x: -0.38, z: 0.05, turn: 90, width: 1.7, height: 1.75 }],
+    });
+  },
+
+  // Глубокий присед, пятки на полу: правая кисть держит левую голень у голеностопа, грудь раскрывается влево, и левый локоть смотрит вверх
+  'n1624': (fig, log) => {
+    const b = new Body(fig);
+    const from = { lean: 56, spine: [6, 6, 6, 5, 3], neck: [-6, -6, -6], turn: -4, look: 0, prop: [16, 2], blade: [6, 0], elbow: [1, -0.4, 0] }, to = { lean: 43, spine: [3, 3, 2, 1, 0], neck: [-6, -6, -6], turn: 60, look: 36, prop: [16, 4], blade: [-18, 6], elbow: [1, 0.9, -0.5] };
+    const palm = { at: [0.11, -0.07], dir: [-1, 0.15] }, palmUp = { at: [0.11, -0.07], dir: [-0.85, -0.5] };
+    const P = squatTurn(b, { foot: { x: 0.21, yaw: 28, knee: 32 }, bend: 136, form: (u) => ({ ...mixAll(from, to, u), palm: u < 0.5 ? palm : palmUp }) }, log);
+    for (const u of [0, 0.25, 0.5, 0.75, 1]) P.report(u);
+    return cycle(b, log, {
+      rhythm: tempo([{ id: 'hold', dur: 1.4 }, { id: 'down', dur: 2.3 }, { id: 'touch', dur: 0.5 }, { id: 'up', dur: 2.3 }]), pose: (u) => void P.put(u),
+      levels: { obliques: 1, rhomboids: 0.8, trapezius_middle: 0.8, lower_back: 0.6, adductor_longus: 0.5, adductor_magnus: 0.5, gluteus_maximus: 0.4 },
+      gear: () => [],
     });
   },
 };
