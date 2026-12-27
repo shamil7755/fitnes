@@ -26,7 +26,7 @@ function onPad(fig, log, { slant = 12, side, twist, wrist = () => 2, range = [20
   let pad;
   const res = curling(fig, log, { b, rhythm, arm, levels, gear: () => [], near: (_, frames) => {
     pad = scottBench(padUnder(b, frames, log));
-    log(`гантель над подушкой: ${bellToPad(b, frames, { ...pad, top: V(0, pad.pad[0], pad.pad[1]) }, kg)}`);
+    log(`гантель над подушкой: ${bellToPad(b, frames, { ...pad, top: V(0, pad.pad[0], pad.pad[1]) }, kg)}, между гантелями не меньше ${Math.min(...frames.map((f) => Number(apart(b, f.world, kg))))} см`);
   } });
   res.extra.gear = [...dumbbells(kg)(b, res.frames), pad];
   return res;
@@ -42,9 +42,9 @@ export const moves = {
 
   // Вниз — ладонями вниз, внизу кисти разворачиваются, вверх — ладонями вверх, наверху разворачиваются обратно
   'n879': (fig, log) => {
-    const rhythm = tempo([{ id: 'down', dur: 2.2 }, { id: 'touch', dur: 1.0 }, { id: 'up', dur: 1.4 }, { id: 'top', dur: 1.4 }]), [, touch, , top] = rhythm.phases;
-    const twist = (k, t) => (t < touch.from ? OVER : t < touch.to ? lerp(OVER, 88, ease(t - touch.from, 0.08, 0.92)) : t < top.from ? 88 : lerp(88, OVER, ease(t - top.from, 0.15, 1.05)));
-    return onPad(fig, log, { slant: 10, rhythm, twist, wrist: (w) => Math.min(0, w * 0.1), range: [20, 118], levels: { ...BI, brachioradialis: 1, forearm: 0.6 } });
+    const rhythm = tempo([{ id: 'down', dur: 2.2 }, { id: 'touch', dur: 1.3 }, { id: 'up', dur: 1.4 }, { id: 'top', dur: 1.7 }]), [, touch, , top] = rhythm.phases;
+    const twist = (k, t) => (t < touch.from ? OVER : t < touch.to ? lerp(OVER, 88, ease(t - touch.from, 0.08, 1.22)) : t < top.from ? 88 : lerp(88, OVER, ease(t - top.from, 0.15, 1.3)));
+    return onPad(fig, log, { slant: 10, side: -0.1, rhythm, twist, wrist: (w) => Math.min(0, w * 0.1), range: [20, 118], levels: { ...BI, brachioradialis: 1, forearm: 0.6 } });
   },
 
   // Удержание: предплечья чуть выше горизонтали, гриф почти стоит на месте
@@ -81,9 +81,9 @@ export const moves = {
   // По очереди: ладонь по пути разворачивается вверх
   'n11': (fig, log) => {
     const b = onBench(new Body(fig, held(fig, 12, log)), { ...LYING, feet: { x: 0.24, z: 0.72, yaw: 18 } }, log), u = hang(0.16, 0), m = square(u, V(-0.12, 0, 1));
-    const rhythm = taking([{ id: 'up', dur: 1.3 }, { id: 'top', dur: 0.5 }, { id: 'down', dur: 1.8 }, { id: 'touch', dur: 0.2 }], { first: 1 });
+    const rhythm = taking([{ id: 'up', dur: 1.6 }, { id: 'top', dur: 0.6 }, { id: 'down', dur: 2.0 }, { id: 'touch', dur: 0.2 }], { first: 1 });
     return curling(fig, log, {
-      b, rhythm, turns: true, grips: 'rl', levels: BI, arm: (k) => { const bend = lerp(8, 126, k); return { u, m, bend, twist: lerp(4, 88, ease(bend, 18, 96)), wrist: 2 }; },
+      b, rhythm, turns: true, grips: 'rl', levels: BI, arm: (k) => { const bend = lerp(8, 126, k); return { u, m, bend, twist: lerp(4, 88, ease(bend, 8, 112)), wrist: 2 }; },
       gear: (body, frames) => [...dumbbells(10, { spinL: body.upright('l', frames[0].world) })(body, frames), inclined(body)],
     });
   },
