@@ -3,6 +3,7 @@ import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
+import { fitView, FOV, hullOf, spotsOf } from './frame';
 import { buildGear, type Gear, type Sample } from './gear';
 import { cssColor, levelOf, lum, makePalette, paintFigure, sculptMaterial, type FlexUniforms, type LineUniforms } from './sculpt';
 
@@ -33,6 +34,8 @@ export interface Move {
   lever?: number[];
   /** Отрезки повтора: down и touch — растяжение, up — усилие, top — пауза наверху, hold — удержание. side — работает одна сторона. */
   phases: { id: string; from: number; to: number; side?: 'r' | 'l' }[];
+  /** Ещё моменты, секунды, когда снаряд должен поместиться в кадр: обычно хватает фазы up. */
+  fit?: number[];
   /** Какие мышцы работают: 0…1; «@r» и «@l» в конце — только с одной стороны. */
   levels: Record<string, number>;
   gear: Gear[];
@@ -82,7 +85,7 @@ export function createStage(el: HTMLElement, move: Move, { view, still = false, 
   el.appendChild(renderer.domElement);
 
   const scene = new THREE.Scene();
-  const camera = new THREE.PerspectiveCamera(26, 1, 0.05, 30);
+  const camera = new THREE.PerspectiveCamera(FOV, 1, 0.05, 30);
   scene.add(camera);
   const pm = new THREE.PMREMGenerator(renderer), room = new RoomEnvironment(), env = pm.fromScene(room, 0.04).texture;
   pm.dispose();
@@ -193,35 +196,11 @@ export function createStage(el: HTMLElement, move: Move, { view, still = false, 
   controls.minPolarAngle = 0.15;
   controls.maxPolarAngle = Math.PI / 2 - 0.03;
   // Что должно поместиться в кадр: тело, скамья или тренажёр целиком, снаряды внизу, наверху и на полпути.
-  const work = move.phases.filter((p) => p.id === 'up');
-  const spots = work.length ? work.flatMap((p) => [0, 0.25, 0.5, 0.75, 1].map((k) => Math.round((p.from + (p.to - p.from) * k) * move.fps) % move.count)) : [0];
-  const points = [
-    ...move.hull.flatMap(([x, y, z]) => (move.sided ? [new THREE.Vector3(x, y, z)] : [new THREE.Vector3(x, y, z), new THREE.Vector3(-x, y, z)])),
-    ...gear.extent(spots.map((i) => sample(i))),
-  ];
+  const points = [...hullOf(move), ...gear.extent(spotsOf(move).map((i) => sample(i)))];
   gear.weld();
   // Широкий тренажёр не помещается в обычную область теней: для него она больше, а карта теней подробнее.
   if (points.some((p) => Math.abs(p.x) > 1.4)) { cast(2.35); key.shadow.camera.updateProjectionMatrix(); key.shadow.mapSize.set(3072, 3072); }
-  /** Точка и расстояние, при которых всё нужное вписано в кадр с этой стороны. */
-  const fit = ({ az, el: up, at, dist }: View) => {
-    const a = THREE.MathUtils.degToRad(az), e = THREE.MathUtils.degToRad(up);
-    const back = new THREE.Vector3(-Math.sin(a) * Math.cos(e), Math.sin(e), Math.cos(a) * Math.cos(e));
-    if (at && dist) { const target = new THREE.Vector3(...at); return { target, position: target.clone().addScaledVector(back, dist), d: dist }; }
-    const right = new THREE.Vector3(0, 1, 0).cross(back).normalize(), upv = back.clone().cross(right);
-    const ty = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) * (1 - 2 * margin), tx = ty * camera.aspect;
-    const target = new THREE.Vector3(0, 0.55, 0.25);
-    let d = 4;
-    for (let it = 0; it < 24; it++) {
-      let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
-      for (const p of points) {
-        const v = p.clone().sub(target), depth = d - v.dot(back), x = v.dot(right) / depth / tx, y = v.dot(upv) / depth / ty;
-        x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y);
-      }
-      target.addScaledVector(right, ((x0 + x1) / 2) * tx * d * 0.8).addScaledVector(upv, ((y0 + y1) / 2) * ty * d * 0.8);
-      d *= 1 + (Math.max(x1 - x0, y1 - y0) / 2 - 1) * 0.8;
-    }
-    return { target, position: target.clone().addScaledVector(back, d), d };
-  };
+  const fit = (v: View) => fitView(points, v, camera.aspect, margin);
   let current = view, fly = 0;
   const look = (v: View, slow = true) => {
     current = v;
