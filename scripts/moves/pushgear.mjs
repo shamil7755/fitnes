@@ -15,14 +15,14 @@ const WORK = { chest: 1, triceps: 0.5, deltoid_anterior: 0.5, abs: 0.25 };
 const KNURL = 0.0165;
 
 /**
- * Руки на грифе в машине Смита: half — середина ладони от середины грифа, axis — вдоль грифа от большого пальца к мизинцу правой руки, tilt — наклон пясти,
+ * Руки на грифе, который лежит в низких стойках: half — середина ладони от середины грифа, axis — вдоль грифа от большого пальца к мизинцу правой руки, tilt — наклон пясти,
  * down — на сколько ниже плеч гриф касается груди, near — от его оси до кожи внизу (если между ними кисти — больше). how, blades, levels — как в dip.
  */
 function onBar(fig, log, { half, under = false, tilt, slant = 12, down, near = 0.018, how, blades, levels, bend }) {
   const y = 0.62, r = SHAFT, H = handle(fig, log, { r, slant, axis: V(under ? 1 : -1, 0, 0), tilt }), b = new Prone(fig, { hand: H, floor: 0, feet: { x: 0.105 } }), soles = [51, 47];
   const low = barUnder(b, (h) => { b.blades(blades?.[0] ?? -13); b.lay({ at: V(0, h, 1), phi: soles[0] }); }, { y, near, down }), z = low.z, spot = H.on(V(-half, y, z)), bar = [round(y), round(z)];
   log(`гриф в ${(z * 100).toFixed(1)} см впереди носков, плечи внизу на ${(low.y * 100).toFixed(1)}`);
-  return dip(b, log, { spot, soles, low: low.y, from: [0.8, 1.12], how, blades, levels, bend, tracks: () => ({ bar }), gear: () => [{ kind: 'smith', z: round(z), half: 0.6, height: 1.9, plates: [], stop: round(y - 0.03) }] });
+  return dip(b, log, { spot, soles, low: low.y, from: [0.8, 1.12], how, blades, levels, bend, tracks: () => ({ bar }), gear: () => [{ kind: 'lowbar', height: y, z: round(z), half: 0.6, r, hooks: true }, { kind: 'barbell', plates: [] }] });
 }
 
 /** Планка на предплечьях (low) и прямые руки с теми же ладонями (top): локти внизу — точно под плечами, предплечья лежат на коврике. half — ладонь от середины, м. */
@@ -86,7 +86,7 @@ export const moves = {
   'n1555': (fig, log) => {
     const H = palm(fig, log, 10), b = new Prone(fig, { hand: H, feet: { x: 0.1 } }), kg = 10, plate = onBack(b, { r: 0.1625, w: 0.03, down: 0.165 });
     return dip(b, log, {
-      spot: placed(H, 0.3, 1.142), low: (o) => o.gapOf() - 0.035, how: { straight: elbow(38), bent: elbow(45, 0.75) }, levels: { ...WORK, abs: 0.35 }, time: [['touch', 0.2], ['up', 1.4], ['top', 0.4], ['down', 2.2]],
+      spot: placed(H, 0.3, 1.142), low: (o) => o.gapOf() - 0.035, how: { straight: elbow(38), bent: elbow(45, 0.75) }, levels: { ...WORK, abs: 0.35 }, time: [['down', 2.2], ['touch', 0.2], ['up', 1.4], ['top', 0.4]],
       watch: () => `блин ${plate().map((v) => v.toFixed(3)).join(' ')}`, tracks: () => ({ plate: plate() }), gear: (o) => [mat(o, { from: -0.12, width: 1 }), { kind: 'oneplate', kg }],
     });
   },
@@ -97,7 +97,7 @@ export const moves = {
     const toes = (u) => roll * (1 - u); // носки едут вместе с верхом мяча, его середина — вдвое медленнее
     return dip(b, log, {
       spot, soles: [77, 72], from: [0.24, 0.5], low: (o) => Math.min(over(o, MAT), over(o, MAT, 'face')) - 0.035, how: { straight: elbow(55), bent: elbow(58, 0.75) }, levels: { ...WORK, deltoid_anterior: 0.6, abs: 0.35 },
-      lay: (u) => { b.feet = { r: { x: 0.078, z: toes(u) }, l: { x: 0.078, z: toes(u) } }; return {}; }, time: [['touch', 0.25], ['up', 1.4], ['top', 1], ['down', 2]],
+      lay: (u) => { b.feet = { r: { x: 0.078, z: toes(u) }, l: { x: 0.078, z: toes(u) } }; return {}; }, time: [['down', 2], ['touch', 0.25], ['up', 1.4], ['top', 1]],
       tracks: (o, u) => { const d = toes(u) / 2; return { ball: [0, round(R - FLAT), round(d + roll / 4), round(d / R, 1e5)] }; },
       gear: (o) => [mat(o, { from: 0.55, width: 1.14 }), { kind: 'ball', r: R, flat: FLAT }],
     });
@@ -143,7 +143,7 @@ export const moves = {
     const time = clock([['touch', 0.3], ['up', 1.3], ['top', 0.4], ['down', 1.8]]);
     return film(b, log, {
       dur: time.total, phases: time.phases, levels: { ...WORK, abs: 0.2 }, pose: (t) => { const k = time.k(t); pose(k.id === 'touch' ? 0 : k.id === 'top' ? 1 : k.id === 'up' ? ease(k.x, 0, 1) : 1 - ease(k.x, 0, 1)); },
-      gear: () => [{ kind: 'wall', z: far, width: 1.2, height: 1.95 }],
+      gear: () => [{ kind: 'wall', z: far, width: 1.2, height: 1.85 }],
     });
   },
 

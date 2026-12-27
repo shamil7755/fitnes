@@ -59,7 +59,7 @@ export function barUnder(b, put, { y, near, down }, from = 0.85) {
  * Блин лежит на верху спины: радиус r, толщина w, его середина — на down м ниже плеч вдоль корпуса. Наклон — такой, чтобы он опирался и верхним, и нижним краем (находится один раз, в первой позе),
  * а высоту каждый раз задаёт самое высокое место спины под ним; sink — насколько мышцы под ним мнутся. Возвращает функцию: семь чисел для снаряда — середина и поворот, ось блина — x.
  */
-export function onBack(b, { r, w, down, sink = 0.006 }) {
+export function onBack(b, { r, w, down, sink = 0.003 }) {
   let slope = null;
   return () => {
     const W = b.world(), a = rad(b.pitch), head = V(0, Math.cos(a), Math.sin(a)), n = V(0, Math.sin(a), -Math.cos(a)), c = b.chest(W).addScaledVector(head, -down), P = b.surface(b.patch('верх спины', /^(spine|scapula|clavicle|neck|head|upper_arm)/), W), v = V(0, 0, 0), pts = [];
@@ -100,7 +100,7 @@ export function sideways(b, { x, y, phi, twist = 0, ...how }) {
   return b.lay({ at: V(x, y, Math.sqrt(b.chest().z ** 2 - x * x)), twist, ...how, phi: null });
 }
 
-export const TEMPO = [['touch', 0.3], ['up', 1.4], ['top', 0.4], ['down', 2.1]];
+export const TEMPO = [['down', 2.1], ['touch', 0.3], ['up', 1.4], ['top', 0.4]];
 /**
  * Отжимание от опоры. spot — место кистей, soles — угол подошв к полу внизу и вверху, low(b) — сколько ещё до нижней точки, м (0 — она), или сама высота плеч внизу, bend — сгиб локтя вверху, how — куда смотрят локти,
  * blades — лопатки внизу и вверху, lay(u) — остальное для Prone.lay, from — между какими высотами плеч искать, more(t, u) — остальное в кадре. time — отрезки повтора, показ начинается с первого.
