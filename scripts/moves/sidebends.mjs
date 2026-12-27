@@ -1,25 +1,25 @@
 // Наклоны в сторону и повороты стоя, скручивания с весом, подъёмы корпуса с жимом. Помощники — lib/sidebends*.mjs.
 import { cycle } from './lib/cycle.mjs';
-import { behindEars, liftsText, matGear } from './lib/supine.mjs';
-import { chestHug, curling, deep, lean, levelAt, onBench, overInsteps, sitting } from './lib/crunches.mjs';
+import { deg, rad, round } from './lib/kit.mjs';
+import { along, toLine } from './lib/body.mjs';
+import { minimize, root } from './lib/solve.mjs';
+import { behindEars, liftsText, lieDown, matGear } from './lib/supine.mjs';
+import { chestHug, curling, deep, lean, levelAt, onBench, overInsteps, reachTo, sitting } from './lib/crunches.mjs';
 import { CLOSED, floorReport, leg, legDir } from './lib/pilates-supine.mjs';
 import { cushion, glide as curve, rolling } from './lib/pilates2-mat.mjs';
 import { evenly } from './lib/pilates-roll.mjs';
-import { minimize, root } from './lib/solve.mjs';
 import { F, fromTop, share, swing } from './lib/situps-floor.mjs';
-import { armsText, ballHold, chestBell, facing, plateHold } from './lib/sidebends-floor.mjs';
-import { flankSeat, romanSeat } from './lib/sidebends-seat.mjs';
 import { armTo, wristOf } from './lib/flow-limbs.mjs';
 import { dress, openHand } from './lib/hands.mjs';
+import { lay } from './lib/stretch-touch.mjs';
 import { gripFor } from './lib/grip.mjs';
 import { KNURL } from './lib/elbow.mjs';
 import { yoke } from './lib/lunges3-bar.mjs';
 import { footing as steadyText } from './lib/lunge-kit.mjs';
-import { along } from './lib/body.mjs';
-import { deg, rad, round } from './lib/kit.mjs';
-import { BEND, Body, SIDES, TURN, V, Y, arc, cm, elbowTo, feetOn, gripTo, legText, lerp, onSpot, part, pivoted, poised, side, sideQ, spread, stepper, sum, taking, tempo, xyz } from './lib/sidebends.mjs';
-import { X, Z, flip, spin, toLine } from './lib/body.mjs';
-import { lieDown } from './lib/supine.mjs';
+import { BEND, Body, SIDES, TURN, V, X, Y, Z, arc, cm, elbowTo, feetOn, flip, gripTo, legText, lerp, onSpot, part, pivoted, poised, side, sideQ, spin, spread, stepper, taking, tempo, xyz } from './lib/sidebends.mjs';
+import { armsText, ballHold, chestBell, facing, plateHold, track } from './lib/sidebends-floor.mjs';
+import { flankSeat, romanSeat } from './lib/sidebends-seat.mjs';
+import { ballParts, plateAtHead, sideOnBall } from './lib/sidebends-ball.mjs';
 
 const SIDE = { external_oblique: 1, internal_oblique: 1, rectus_abdominis: 0.7 };
 const ABS = { rectus_abdominis: 1, external_oblique: 0.45 };
@@ -357,6 +357,25 @@ export const moves = {
     return cycle(b, log, {
       rhythm: fromTop(1, 1.7, 0.3, 1.3), pose: (u) => ({ tracks: { lean: [round(S.put(u).a, 1e5)] } }), gear: () => [S.gear],
       levels: { 'external_oblique@r': 1, 'internal_oblique@r': 1, 'external_oblique@l': 0.35, 'internal_oblique@l': 0.35, rectus_abdominis: 0.5, lower_back: 0.4 },
+    });
+  },
+  // Левым боком на мяче, ноги ножницами; корпус поднимается вбок, таз остаётся на мяче и чуть прокатывает его. Правая ладонь прижимает блин к голове, левая лежит на косых мышцах
+  'n853': (fig, log) => {
+    const kg = 5, b = new Body(fig), trunk = (k, u) => { b.spine = { flexion: [1, 1, 1, 1, 1], side_bend: spread(BEND, k) }; b.neck = { flexion: 1, side_bend: lerp(2.5, -1, u) }; };
+    Object.assign(b.arm.l, { protraction: 28, elevation: 12 }); Object.assign(b.arm.r, { protraction: 4, elevation: 8 });
+    // руки ставятся на прямом корпусе: дальше левая кисть едет с поясницей, правая с блином — с головой
+    trunk(8, 0.5);
+    const belly = b.surface(b.patch('живот справа', /^(pelvis|spine)/, (p) => p[0] < 0)), az = 44, high = 1.075, n = V(-Math.sin(rad(az)), 0, Math.cos(rad(az))), to = V(0, 0, 0);
+    for (let i = 0, m = 0; i < belly.length; i += 3) { const v = V(belly[i], belly[i + 1], belly[i + 2] - 0.05), d = v.dot(n); if (Math.abs(v.y - high) < 0.01 && Math.abs(v.x * n.z - v.z * n.x) < 0.01 && d > m) { m = d; to.copy(v).setZ(v.z + 0.05); } }
+    const left = lay(b, 'l', { host: /^(pelvis|spine)/, to, n, dir: V(-0.72, -0.16, -0.68), hold: 'spine_03', pole: V(0.2, -0.1, 1), wrist: 0, twist: -60, flex: [14, 20], thumb: [0, 30, 8] }, log), P = plateAtHead(b, { kg }, log);
+    log(`левая ладонь у ${xyz(to)}, локоть ${xyz(b.joint('forearm_l'))}, сгиб ${b.arm.l.elbow.toFixed(0)}°`);
+    const arms = () => { const w = b.world(); return [reachTo(b, 'l', { ...left.follow(w), fingers: left.fingers }, V(-0.2, -0.1, 1), 'spine_05'), reachTo(b, 'r', P.hand(b.world()), V(-0.7, -0.3, 1), 'spine_05')]; };
+    const S = sideOnBall(b, { tilt: 40, lift: 3, high: -15, knee: { r: 5, l: 13 }, press: [0.03, 0.004, 0.03], feet: { r: { x: -0.16, edge: 10 }, l: { x: 0.12, edge: 32 } }, bend: (k, u) => { trunk(k, u); arms(); } }, log);
+    const pose = (u) => { const p = S.put(u), r = arms(); return { p, r, tracks: { ball: S.track(p), disc: track(P.plate()) } }; };
+    for (const u of [0, 0.25, 0.5, 0.75, 1]) { const { p, r } = pose(u); log(`u ${u}: корпус под ${lean(b).toFixed(0)}°, таз ${xyz(b.hips())}, мяч ${(p.c.z * 1000).toFixed(1)} мм, до мяча ${ballParts(b, p.c)}, ${legText(p.legs)}, ${armsText(b, r.reverse())}, локти ${xyz(b.joint('forearm_r'))} | ${xyz(b.joint('forearm_l'))}, левая кисть в туловище ${deep(b, ARMS.l, TRUNK).toFixed(0)} мм, центр тяжести ${cm(b.com([[kg / 72, P.plate().c]]).z)}`); }
+    return cycle(b, log, {
+      rhythm: fromTop(1, 1.9, 0.3, 1.3), pose: (u) => ({ tracks: pose(u).tracks }), gear: () => [S.gear, { kind: 'heldplate', kg }],
+      levels: { 'external_oblique@r': 1, 'internal_oblique@r': 1, 'external_oblique@l': 0.3, rectus_abdominis: 0.5, lower_back: 0.4, 'gluteus_medius@r': 0.3 },
     });
   },
 };

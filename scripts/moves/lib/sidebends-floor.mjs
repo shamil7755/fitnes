@@ -1,7 +1,7 @@
 // Пресс с весом на коврике: мяч между ладонями, блин за края, гантель у груди. Верх коврика — F.
 import * as THREE from 'three';
-import { V, lerp, rad, round } from './kit.mjs';
-import { Body, SIDES, X, Y, Z, cm, flip, flipQ, spin, xyz } from './body.mjs';
+import { V, rad, round } from './kit.mjs';
+import { SIDES, Y, flip, flipQ } from './body.mjs';
 import { armTo, wristOf } from './flow-limbs.mjs';
 import { onBallHand } from './still-dance.mjs';
 import { bowl } from './squat-goblet.mjs';
@@ -64,4 +64,3 @@ export function chestBell(b, { kg = 16, r, at = [-0.1, 0.235], pole = V(-0.5, -1
   const gap = (part, w = b.world()) => { const { c, up } = now(w); return G.gap(b.surface(part, w), c, up).gap; };
   return { G, set, now, gap, track: (w) => { const { c, up } = now(w); return G.track(c, up); }, move: (d) => { at = [at[0], at[1] + d]; } };
 }
-export { Body, SIDES, THREE, V, X, Y, Z, armTo, cm, flip, flipQ, lerp, rad, round, spin, turnOf, wristOf, xyz };

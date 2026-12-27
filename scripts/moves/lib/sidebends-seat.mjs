@@ -1,6 +1,6 @@
 // Пресс сидя: римский стул и тренажёр для наклонов в сторону. Здесь же — где у снаряда валики, упоры и ось: их места снимаются с самой фигуры.
 import { V, deg, lerp, round } from './kit.mjs';
-import { SIDES, Y, cm, sign, toLine, xyz } from './body.mjs';
+import { SIDES, Y, cm, sign, toLine } from './body.mjs';
 import { root } from './solve.mjs';
 import { air } from './supine.mjs';
 import { lean, turnOf } from './crunches.mjs';
@@ -61,4 +61,3 @@ export function flankSeat(b, { top = 0.5, foot, bend, sink = 0.014 }, log) {
   };
   return { gear: g, touch, put: (u) => { const r = put(u); return { legs: r, a: tilt(b.world()) }; } };
 }
-export { lean, xyz };

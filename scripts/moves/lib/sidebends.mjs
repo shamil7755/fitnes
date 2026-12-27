@@ -1,13 +1,13 @@
 // Наклоны и повороты стоя: стопы на полу, таз почти на месте, наклон делят позвонки, центр тяжести (вместе с грузом) — над опорой.
 // Правая сторона — x < 0. Углы — в градусах, длины — в метрах; доля c от −1 до 1: плюс — работает правая сторона.
 import * as THREE from 'three';
-import { V, deg, lerp, rad, s5, tempo } from './kit.mjs';
-import { Body, SIDES, X, Y, Z, at, cm, elbowTo, flip, flipQ, other, sign, spin, taking, xyz } from './body.mjs';
+import { V, lerp, rad, s5, tempo } from './kit.mjs';
+import { Body, SIDES, X, Y, Z, at, cm, elbowTo, flip, flipQ, spin, taking, xyz } from './body.mjs';
 import { armTo, bones, legBy, footing as soles } from './flow-limbs.mjs';
 import { sway } from './lunge-kit.mjs';
 import { weight } from './plankwork.mjs';
 import { SHIN, THIGH, arc, footTurn } from './yoga-floor.mjs';
-import { minimize, root } from './solve.mjs';
+
 
 export const turnOf = (m) => new THREE.Quaternion().setFromRotationMatrix(m);
 export const side = (s, v) => (s === 'r' ? v.clone() : flip(v));
@@ -122,4 +122,4 @@ export function feetOn(b, foot) {
 /** Колени и промах ног — для отчёта. */
 export const legText = (legs) => `колени ${SIDES.map((s) => legs[s].knee.toFixed(0)).join(' ')}°${SIDES.map((s) => (legs[s].miss > 0.05 ? ` НОГА ${s} НЕ ДОСТАЁТ ${legs[s].miss.toFixed(1)} мм` : '')).join('')}`;
 
-export { Body, SIDES, THREE, V, X, Y, Z, arc, at, cm, deg, elbowTo, flip, flipQ, lerp, minimize, other, rad, root, s5, sign, spin, taking, tempo, xyz };
+export { Body, SIDES, V, X, Y, Z, arc, cm, elbowTo, flip, lerp, spin, taking, tempo, xyz };
