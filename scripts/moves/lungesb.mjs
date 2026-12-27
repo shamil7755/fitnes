@@ -9,6 +9,7 @@ import { walking } from './lib/lunges2-walk.mjs';
 import { barOnBack } from './lib/squat-body.mjs';
 import { railJump, sideLunge, splitSquat } from './lib/lungesb-split.mjs';
 import { barred, edgeRow, stepping, withRod } from './lib/lungesb-step.mjs';
+import { trxSplit } from './lib/lungesb-trx.mjs';
 
 const LEGS = { quads: 1, glute: 0.9, medius: 0.4, hams: 0.4, inner: 0.35, calf: 0.3 };
 /** Выпады в движении: время от нижнего положения — см. walking. */
@@ -109,6 +110,15 @@ export const moves = {
       b, bar, share: 30 / 72, frames: 39, air: 11, start: 9, lift: 0.17, knee: 27, T: { hip: 0.47, heel: 62, shin: 0.08, lean: [6, 10], gap: 0.055 },
       levels: legLevels({ quads: 1, glute: 0.9, medius: 0.4, hams: 0.5, calf: 0.7 }),
       gear: (path) => [{ kind: 'smith', z: round(path[0].z), half: 0.6, height: 2.1, plates, stop: round(Math.min(...path.map((p) => p.y)) - 0.14) }],
+    });
+  },
+  // Подъём задней стопы лежит в люльке петли, крепление сверху позади; почти весь вес — на передней ноге
+  'n816': (fig, log) => {
+    const { b, hands } = atChest(fig, log, { down: 0.1, ahead: 0.27 });
+    return trxSplit(fig, log, {
+      b, set: hands.set, F: 'r', foot: { x: 0.085, z: 0, yaw: 6 }, loop: { height: 0.46, z: [-0.83, -0.63], x: 0.1 }, anchor: [2.2, -0.73], mast: -1.23, base: [-1.47, -0.12], half: 0.42,
+      T: { knee: [100, 13], lean: [26, 8], neck: [-7, -2], drop: [24, 42], curl: [32, 50], side: 0.045, share: [0.66, 0.81], gap: 0.075 },
+      rhythm: [{ id: 'touch', dur: 0.3 }, { id: 'up', dur: 1.4 }, { id: 'top', dur: 0.4 }, { id: 'down', dur: 2.1 }], levels: legLevels({ quads: 1, glute: 0.9, medius: 0.5, hams: 0.4, inner: 0.35 }, 'r'),
     });
   },
 };
