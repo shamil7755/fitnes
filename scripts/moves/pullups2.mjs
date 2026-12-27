@@ -70,7 +70,7 @@ const toChest = (b, k) => {
 // ---------- «лучник» и «печатная машинка»: одна рука согнута, другая прямая ----------
 /** Состояние: k — доля пути вверх, w — насколько тело ушло к правой руке. */
 function archer(fig, log, half) {
-  const R = rolling(fig, { r: BAR.r }, log), pole = { r: [V(-1, 0, 0.25), V(-0.45, -1, 0.05)], l: [V(1, 0, 0.25), V(0.55, -1, 0.1), V(0.3, -0.7, -0.8)] };
+  const R = rolling(fig, { r: BAR.r, open: [12, 58] }, log), pole = { r: [V(-1, 0, 0.25), V(-0.45, -1, 0.05)], l: [V(1, 0, 0.25), V(0.55, -1, 0.1), V(0.3, -0.7, -0.8)] };
   const C = new Climber(fig, {
     hold: R.hold, hands: { r: { p: V(-half, BAR.height, 0), axis: OVER, tight: 30, pole: ({ k }) => pole.r[0].clone().lerp(pole.r[1], k) }, l: { p: V(half, BAR.height, 0), axis: flip(OVER), tight: 30, stiff: 0.3, firm: ({ w }) => lerp(160, 15, soft(w, 0, 0.4)), pole: ({ k, w }) => pole.l[0].clone().lerp(pole.l[1], k).lerp(pole.l[2], w) } },
     posture: (b, { k, w }) => {
@@ -267,7 +267,7 @@ export const moves = {
     return reps(C, log, {
       state: ({ k, x }) => ({ k, w: x, ...(x > 1e-6 ? { far: lerp(even, 11, x) } : { x: 0 }) }), top: 0.11, levels: { ...LATS, biceps_brachii_long: 0.55, biceps_brachii_short: 0.55, brachialis: 0.5 }, gear: () => [{ kind: 'widebar', ...BAR, ahead: true, wide: 1.2 }],
       ready: (b) => { even = b.arm.l.elbow; }, ends: [['вправо', { x: 1 }]],
-      rhythm: course({ k: 1, x: 1 }, [{ id: 'right', dur: 0.35 }, { id: 'cross', dur: 1.8, to: { x: -1 } }, { id: 'left', dur: 0.35 }, { id: 'back', dur: 1, to: { x: 0 } }, { id: 'down', dur: 2, to: { k: 0 } }, { id: 'touch', dur: 0.35 }, { id: 'up', dur: 1.4, to: { k: 1 } }, { id: 'go', dur: 1, to: { x: 1 } }]),
+      rhythm: course({ k: 1, x: 1 }, [{ id: 'right', dur: 0.35 }, { id: 'cross', dur: 2.2, to: { x: -1 } }, { id: 'left', dur: 0.35 }, { id: 'back', dur: 1, to: { x: 0 } }, { id: 'down', dur: 2, to: { k: 0 } }, { id: 'touch', dur: 0.35 }, { id: 'up', dur: 1.4, to: { k: 1 } }, { id: 'go', dur: 1, to: { x: 1 } }]),
     });
   },
 
