@@ -4,6 +4,7 @@
 //   • штанга висит на прямых руках у ног (hang): поза зависит от высоты грифа, а высота — от времени, поэтому скорость штанги задаётся прямо;
 //   • штанга идёт вдоль тела, лежит на плечах или стоит над головой (Path): место грифа считается от плеч, p — доля пути, руки для каждого p найдены заранее.
 // Тело между отрезками тяги ведут кривые по времени: высота таза, наклон, пятки, стопы. Они начинаются с той скоростью, с какой тяга кончилась, поэтому рывков на стыке нет.
+import * as THREE from 'three';
 import { GRIP, V, lerp, rad, round } from './kit.mjs';
 import { Body, SIDES, X, along, at, cm, elbowTo, toLine } from './body.mjs';
 import { ride } from './dbpress-rig.mjs';
@@ -26,6 +27,8 @@ const NECK = [1.3, 1, 0.6];
 /** Гриф на пальцах раскрытой кисти: пальцы под грифом, хват ослаблен. */
 export const OPEN = { slant: 46, curl: [[34, 38, 42, 46], [44, 48, 52, 56], [22, 24, 26, 28]], low: 0.088, thumb: { thumb_01: { flexion: 2, abduction: 22, rotation: 0 }, thumb_02: { flexion: 14 }, thumb_03: { flexion: 22 } } };
 
+/** За сколько секунд до стыка двух путей и после него рука переходит от одного решения к другому. */
+const SEAM = 0.25, TURNS = ['elbow', 'supination', 'hand', 'deviation'];
 const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
 /** Больше из двух, но с плавным переходом шириной k, м. */
 const above = (a, b, k = 0.008) => { const m = Math.max(a, b); return m + k * Math.log(Math.exp((a - m) / k) + Math.exp((b - m) / k)); };
@@ -329,8 +332,29 @@ export class Lifter {
       let legs, r;
       for (let i = 0; i < 2; i++) { legs = this.put({ ...v, girdle: path.girdle(p) }, () => this.spot(path, p)); r = this.arms(path, p, { iters, from: i ? b.arm.r : path.armAt(p), long: path.long }); }
       worst = Math.max(worst, r.error);
+      if (seams) heal(x);
       return { ...r, legs, g, p, v };
     };
+    // На стыке двух путей рука решена дважды, и предплечье бывает повёрнуто чуть по-разному: разница расходится на SEAM с в обе стороны, а не за один кадр.
+    let seams = null;
+    const heal = (x) => {
+      for (const { t, d } of seams) {
+        const u = Math.abs(x - t) / SEAM; if (u >= 1) continue;
+        const k = 0.5 * (1 - u) ** 2 * (1 + 2 * u) * (x < t ? 1 : -1), arm = b.arm.r, q = new THREE.Quaternion().slerp(d.quat, Math.abs(k));
+        arm.quat = (k < 0 ? q.invert() : q).multiply(arm.quat);
+        for (const n of TURNS) arm[n] += d[n] * k;
+      }
+      b.mirror('r', ['arm']);
+    };
+    const ends = segs.slice(0, -1).flatMap((g, i) => {
+      if (g.hang || segs[i + 1].hang) return [];
+      const at = (t) => { pose(t, 80); return copy(b.arm.r); }, A = at(g.to - 1e-4), B = at(g.to + 1e-4), quat = B.quat.clone().multiply(A.quat.clone().invert());
+      if (quat.w < 0) quat.set(-quat.x, -quat.y, -quat.z, -quat.w);
+      const d = { quat, ...Object.fromEntries(TURNS.map((n) => [n, B[n] - A[n]])) }, far = Math.max(2 * Math.acos(Math.min(1, quat.w)) * 180 / Math.PI, ...TURNS.map((n) => Math.abs(d[n])));
+      if (far > 1) log(`стык на ${g.to.toFixed(2)} с: рука расходится на ${far.toFixed(1)}° — сглажено`);
+      return far > 1 ? [{ t: g.to, d }] : [];
+    });
+    seams = ends;
     let from = 0;
     const base = { total, u: () => 0, phases: phases.map(([id, to]) => { const e = { id, from: round(from), to: round(to) }; from = to; return e; }) }, rhythm = first ? shifted(base, first) : base;
     for (const t of marks) { const { bar, legs, error, p } = pose(t, 80), d = 1 / 60, v = (pose(t + d).bar.y - pose(t - d).bar.y) / (2 * d); pose(t, 80); const c = this.C(), H = b.hips(), h = b.hand('r'); log(`${t.toFixed(2)} с: гриф ${cm(bar.y)} ${cm(bar.z)} (${v.toFixed(2)} м/с, от плеч ${cm(bar.y - c.y)} ${cm(bar.z - c.z)}${p === undefined ? '' : `, p ${p.toFixed(2)}`}), таз ${cm(H.y)} ${cm(H.z)}, корпус ${b.pitch.toFixed(0)}°, колени ${legs.map((l) => l.knee.toFixed(0)).join('/')}, локоть ${h.elbow.toArray().map(cm).join(' ')} (${b.arm.r.elbow.toFixed(0)}°), кисть ${b.arm.r.hand.toFixed(0)}/${b.arm.r.deviation.toFixed(0)}, тяжесть ${cm(b.com([[this.share, bar]]).z)}, ошибка ${error.toFixed(1)}${legs.some((l) => l.miss > 0.5) ? `, НОГА НЕ ДОСТАЁТ ${legs.map((l) => l.miss.toFixed(0)).join('/')}` : ''}`); }
