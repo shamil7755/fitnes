@@ -93,9 +93,9 @@ export const moves = {
 
   // Тот же толчок, но тело перелетает через тумбу: на неё встаёт другая нога, а та, что толкала, — на пол по другую сторону
   'n804': (fig, log) => {
-    const H = 1.75, A = 0.5, b = new Body(fig, { grip: LOOSE }), box = crate({ top: 0.3, width: 0.42, depth: 0.5, z: 0.07 }), on = A + 0.29, up = H - 0.2;
+    const H = 1.75, A = 0.5, b = new Body(fig, { grip: LOOSE }), box = crate({ top: 0.3, width: 0.42, depth: 0.5, z: 0.07 }), on = A + 0.29, up = H - 0.2, FROM = 0.36;
     return course(fig, log, {
-      b, S: 0.6, from: 0.2, circle: H, boxes: [box], gear: [box.gear],
+      b, S: 0.6, from: FROM, circle: H, boxes: [box], gear: [box.gear],
       ...mirrored(H, {
         both: pump(H, A, [1.18], 166),
         body: {
@@ -110,7 +110,7 @@ export const moves = {
       }),
       marks: [{ id: 'off', t: 0, leg: 'r', knee: 17, y: 1.4 }, { id: 'land', t: A, leg: 'l', knee: 28, y: 1.3 }, { id: 'touch', t: on + 0.01, leg: 'r', knee: 13, y: 1.02 }, { id: 'low', t: A + 0.47, leg: 'r', knee: 36, y: 0.93 }, { id: 'rest', t: 1.18, leg: 'r', knee: 24, y: 0.95 }, { id: 'dip', t: H - 0.42, leg: 'r', knee: 40, y: 0.9 }, { id: 'go', t: up, leg: 'r', knee: 12, y: 1.05 }],
       flights: [['off', 'land', A]], height: (h) => [...leap(0, A, h.off, h.land), [on, h.touch], [A + 0.45, h.low, 0], [1.18, h.rest, 0], [H - 0.42, h.dip, 0, 5], [up, h.go]], hits: [A, H + A],
-      phases: [{ id: 'up', dur: A - 0.2 }, { id: 'down', dur: 0.45 }, { id: 'touch', dur: 0.3 }, { id: 'up', dur: H - A - 0.75 + A }, { id: 'down', dur: 0.45 }, { id: 'touch', dur: 0.3 }, { id: 'up', dur: H - A - 0.75 + 0.2 }],
+      phases: [{ id: 'up', dur: A - FROM }, { id: 'down', dur: 0.45 }, { id: 'touch', dur: 0.3 }, { id: 'up', dur: H - A - 0.75 + A }, { id: 'down', dur: 0.45 }, { id: 'touch', dur: 0.3 }, { id: 'up', dur: H - A - 0.75 + FROM }],
       levels: { ...LEG, front_deltoids: 0.3, abductors: 0.3 },
     });
   },
@@ -226,7 +226,7 @@ export const moves = {
 
   // Прыжок в глубину: с низкой тумбы на пол и сразу на высокую; потом шагом назад на пол, разворот, шагом на низкую и снова разворот
   'n207': (fig, log) => {
-    const T = 7, DROP = 0.3, FLOOR = 0.24, UP = 0.48, t2 = DROP + FLOOR, t3 = t2 + UP, LOW = 0.3, HIGH = 0.55, GAP = 0.375, F = -0.04, ZH = GAP + 0.21, ZL = -GAP - 0.17, S = { x: 0.1, z: 0, yaw: 6 }, b = new Body(fig, { grip: LOOSE });
+    const T = 7, DROP = 0.3, FLOOR = 0.24, UP = 0.48, t2 = DROP + FLOOR, t3 = t2 + UP, LOW = 0.3, HIGH = 0.55, GAP = 0.375, F = -0.04, ZH = GAP + 0.21, ZL = -GAP - 0.145, S = { x: 0.1, z: 0, yaw: 6 }, b = new Body(fig, { grip: LOOSE });
     const R0 = 2.05, R1 = 2.87, L0 = 2.99, L1 = 3.5, R2 = 3.86, L2 = 4.22, R3 = 4.8, L3 = 5.44, R4 = 5.76, L4 = 6.05, R5 = 6.35, SWAP = 0.02; // правая с тумбы — на пол, левая рядом уже с поворотом, разворот; правая на низкую тумбу, левая рядом, разворот
     const boxes = [crate({ top: LOW, width: 0.56, depth: 0.46, z: -GAP - 0.23 }), crate({ top: HIGH, width: 0.56, depth: 0.5, z: GAP + 0.25 })];
     const psi = curve([[R1 + 0.2, 0, 0], [L1, 34], [R2 + 0.06, 86], [L2, 146], [L2 + 0.32, 180, 0], [R3 + 0.18, 180, 0], [L3, 217], [R4, 292], [L4, 339], [R5 + 0.1, 360, 0]]);
@@ -240,7 +240,7 @@ export const moves = {
       spine: [[0, 4], [DROP + 0.11, 10, 0], [t2, -4], [t2 + 0.25, 17, 0], [t3 + 0.16, 16, 0], [1.8, 0, 0], [2.0, 0, 0], [2.8, 15, 0], [3.65, 1, 0], [L2, 1, 0], [R3 + 0.1, 5, 0], [L3 + 0.1, 0, 0], [T - 0.45, 0, 0]],
       neck: [[0, 4], [DROP, -8], [DROP + 0.11, -18, 0], [t2, -5], [t2 + 0.25, -8, 0], [t3 + 0.16, -22, 0], [1.8, 0, 0], [2.0, 2, 0], [2.7, 8, 0], [3.65, 6, 0], [L2, 10, 0], [R3 + 0.1, 0, 0], [L3 + 0.1, 0, 0], [T - 0.45, 6, 0]], look: [[R1 + 0.1, 0, 0], [L1 + 0.1, 28, 0], [L2, 12], [L2 + 0.25, 0, 0], [R3 + 0.2, 0, 0], [L3 + 0.1, 28, 0], [L4 + 0.2, 0, 0]],
     }, T);
-    const v1 = 1.08, v2 = 0.78;
+    const v1 = 1, v2 = 0.78;
     const z = curve([[0, ZL + 0.16, v1, 0], [DROP, ZL + 0.16 + v1 * DROP, v1, 0], [t2, ZH - 0.05 - v2 * UP, v2, 0], [t3, ZH - 0.05, v2, 0], [t3 + 0.22, ZH + 0.055, 0], [1.8, ZH + 0.045, 0], [2.05, ZH + 0.045, 0], [R1, 0.36, -0.6], [L0 + 0.12, 0.22], [3.38, 0.09], [3.7, 0.045, 0], [L2, 0], [L2 + 0.25, -0.035], [R3, -0.15], [R3 + 0.12, -0.215], [R3 + 0.45, -0.42], [L3 + 0.1, -0.495, 0], [T - 0.45, ZL + 0.05, 0], [T - 0.18, ZL + 0.09]], T);
     const x = curve([[t3 + 0.2, 0, 0], [1.75, 0, 0], [2.12, 0.085, 0], [2.6, 0.075], [L0, -0.045], [3.25, -0.085, 0], [L1, 0], [L1 + 0.2, 0.05, 0], [R2 + 0.08, 0.03], [L2 + 0.02, -0.055], [L2 + 0.22, -0.085, 0], [R3 - 0.02, -0.04], [R3 + 0.16, 0.07], [R3 + 0.36, 0.09, 0], [L3, 0.035], [L3 + 0.16, -0.02], [R4 + 0.14, -0.05, 0], [L4 + 0.02, 0.01], [L4 + 0.16, 0.055, 0], [R5 + 0.16, 0, 0]], T);
     const lift = (t, on, off) => 12 * (1 - ease((t - on) / 0.2)) + 20 * ease((t - off + 0.2) / 0.2), touch = (t, on) => 26 * (1 - ease((t - on) / 0.32)), rise = (t, off, a, len) => a * ease((t - off + len) / len), up = (p) => ({ ...S, floor: HIGH, at: [0, ZH], ...p }), low = (p) => ({ ...S, floor: LOW, at: [0, ZL], swing: shift(LOW), ...p }), flat = (p) => ({ ...S, at: [0, 0.03], swing: shift(0), ...p });
