@@ -43,15 +43,15 @@ export function road(legs, start = 0) {
 
 /** Правая рука принимает положение w (см. участки пути); вместо d и bend можно задать плечо и предплечье по отдельности: upper и fore. */
 export function limb(b, w, iters = 40, lim) {
-  const [f, u] = w.girdle ?? [2, -1], n = (v) => v.clone().normalize();
-  Object.assign(b.arm.r, { protraction: f, elevation: u });
+  const [f, u, up] = w.girdle ?? [2, -1], n = (v) => v.clone().normalize();
+  Object.assign(b.arm.r, { protraction: f, elevation: u, ...(up === undefined ? {} : { upward: up }) }); // поворот лопатки понимает только Girdle
   const line = w.upper ? (h) => [along(h.elbow.clone().sub(h.shoulder).normalize(), n(w.upper), 60), along(h.wrist.clone().sub(h.elbow).normalize(), n(w.fore), 60)]
     : (h) => [along(h.wrist.clone().sub(h.shoulder).normalize(), n(w.d), 60), h.a.elbow - w.bend, elbowTo(h, w.pole, 200)];
   return b.reach('r', (h) => [line(h), along(h.dir, n(w.axis))], { wrist: w.wrist ?? 0, stiff: 2, iters, lim: { hand: [-32, 32], ...lim } });
 }
 
 /**
- * Повтор по дороге: обе руки одинаково или только правая (one). begin — разворот предплечья для начала подбора в висе (hang — это положение, обычно начало первого участка),
+ * Повтор по дороге: обе руки одинаково или только правая (one). begin — разворот предплечья для начала подбора в висе (hang — это положение, обычно начало первого участка); если их несколько, берётся тот, с которого рука встала точнее,
  * lead — [участок, от, до], по которым рука приходит оттуда к началу цикла. body(w, t) — поза тела, live(t, w) — дыхание и напряжение поверх неё.
  */
 export function fly(b, log, { road: r, hang, lead = [], begin = 0, one = false, body, live, levels, gear, grips = 'r', fit, near }) {
@@ -63,8 +63,10 @@ export function fly(b, log, { road: r, hang, lead = [], begin = 0, one = false, 
     if (!one) b.mirror('r', ['arm']);
   };
   const h = hang.upper ? { u: hang.upper, m: hang.fore, bend: deg(hang.upper.angleTo(hang.fore)) } : { u: hang.d, m: hang.pole.clone().negate(), bend: hang.bend };
-  b.aim('r', { ...h, twist: begin });
-  for (let i = 0; i < 3; i++) place(hang, 120, 0);
+  const tries = [begin].flat().map((twist) => { b.aim('r', { ...h, twist }); for (let i = 0; i < 3; i++) place(hang, 120, 0); return { twist, error: limb(b, hang, 60).error, arm: { ...b.arm.r } }; }), best = tries.reduce((p, q) => (q.error < p.error - 0.05 ? q : p));
+  b.arm.r = best.arm;
+  if (tries.length > 1) log(`начало: разворот ${best.twist}° (${tries.map((q) => `${q.twist}: ${q.error.toFixed(1)}`).join(', ')})`);
+  place(hang, 60, 0);
   for (const [way, from, to] of lead) for (let i = 1; i <= 14; i++) place(way(lerp(from, to, i / 14)), 60, 0);
   worst = 0;
   const res = cycle(b, log, { rhythm: r, levels, gear, grips, pose: (_, t) => { const w = r.at(t); live?.(t, w); place(live ? { ...w, ...live(t, w) } : w, 40, t); } });
