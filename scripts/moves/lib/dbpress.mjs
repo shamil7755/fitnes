@@ -2,6 +2,7 @@
 import { V, lerp, rad, round, s5 } from './kit.mjs';
 import { SIDES, along, at, cm, elbowTo, flip } from './body.mjs';
 import { cycle } from './cycle.mjs';
+import { fast } from './swings.mjs';
 import { step } from './delts-press.mjs';
 import { bezier } from './overhead.mjs';
 import { palm, take } from './still-press.mjs';
@@ -54,9 +55,9 @@ export const cruise = (r = 0.3) => (k) => { const f = (x) => r * (x ** 3 - x ** 
  * Рукоять идёт по пути way(v) → { p, axis | turn, pole, wrist } между остановками дороги road; скорость вдоль пути ровная, у остановок — разгон и торможение.
  * range — все места пути; body(v, p) ставит тело, girdle(v) → [вперёд, вверх] — лопатки. from — с какого v начать подбор (там рука просто согнута),
  * begin — место запястья от рукояти и разворот предплечья. one — работает одна правая рука. pace — чем меряется пройденный путь: метры рукояти, градусы локтя
- * и метры локтя на единицу. Возвращает то же, что cycle.
+ * и метры локтя на единицу. quick — быстрое движение, 30 кадров в секунду. Возвращает то же, что cycle.
  */
-export function glide(b, log, { way, body = () => {}, girdle, road, range = [0, 1], from = range[0], begin, levels, gear, grips = 'r', track, stiff = 1, lim, one = false, near, N = 60, pace = [0.3, 60, 0.2] }) {
+export function glide(b, log, { way, body = () => {}, girdle, road, range = [0, 1], from = range[0], begin, levels, gear, grips = 'r', track, stiff = 1, lim, one = false, near, N = 60, pace = [0.3, 60, 0.2], quick = false }) {
   const place = (v, iters) => {
     const w = way(v), [f, u] = girdle(v);
     for (const s of one ? ['r'] : SIDES) Object.assign(b.arm[s], { protraction: f, elevation: u });
@@ -84,7 +85,7 @@ export function glide(b, log, { way, body = () => {}, girdle, road, range = [0, 
   const find = (x, i, j) => { const n = Math.min(N, Math.max(1, table.findIndex((e) => e[i] >= x - 1e-9))), a = table[n - 1], c = table[n]; return a[j] + (c[j] - a[j]) * Math.min(1, Math.max(0, (x - a[i]) / (c[i] - a[i] || 1))); };
   const where = (t) => { const { a, b: z, k, ease = s5 } = road.at(t); return a === z ? a : find(lerp(find(a, 0, 1), find(z, 0, 1), ease(k)), 1, 0); };
   put(seen[Math.round((where(0) - lo) / (hi - lo) * N)].arm);
-  const res = cycle(b, log, { rhythm: road, levels, gear, grips, pose: (_, t) => { const v = where(t), { w } = place(v, 40); return { at: { r: w.p }, tracks: track?.(v, w.p, t) }; } });
+  const res = (quick ? fast : cycle)(b, log, { rhythm: road, levels, gear, grips, pose: (_, t) => { const v = where(t), { w } = place(v, 40); return { at: { r: w.p }, tracks: track?.(v, w.p, t) }; } });
   near?.(res, where);
   return res;
 }

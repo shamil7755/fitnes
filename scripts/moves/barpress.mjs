@@ -8,10 +8,12 @@ import { press } from './lib/row.mjs';
 import { BENCH, overhead, seated } from './lib/delts-press.mjs';
 import { clear } from './lib/overhead.mjs';
 import { FEET, FRONT, barTrack, barbell, bezier, bradford, step, strict } from './lib/barpress.mjs';
+import { balance, behindDrive, delivery, thruster } from './lib/barpress-lifts.mjs';
 
 const R = 0.014;
 /** Повтор начинается внизу: там видно, чем жим отличается от обычного. */
 const LOW = [{ id: 'touch', dur: 0.35 }, { id: 'up', dur: 1.5 }, { id: 'top', dur: 0.4 }, { id: 'down', dur: 2.1 }];
+const LEGS = { rectus_femoris: 0.8, vastus_lateralis: 0.8, vastus_medialis: 0.8, vastus_intermedius: 0.8 };
 const benchOf = (b, bench) => ({ kind: 'upright', ...bench, z: round(b.hinge) });
 
 export const moves = {
@@ -83,4 +85,27 @@ export const moves = {
       gear: (_, { bar }) => { const y = Math.max(...bar.map(([h]) => h)); log(`гриф под упорами на ${cm(y)} см`); return [barbell(10), { kind: 'powercage', half: 0.56, front: 0.36, back: -0.72, height: 2.2, hook: 1.38, stop: round(y + R + 0.033) }]; },
     });
   },
+
+  // Штанга на верху спины: короткий подсед, толчок ногами и дожим руками
+  'n571': (fig, log) => behindDrive(fig, log, {
+    levels: { deltoid_anterior: 1, deltoid_lateral: 0.9, triceps: 0.8, ...LEGS, gluteus_maximus: 0.5, trapezius_upper: 0.5, trapezius_middle: 0.4, serratus_anterior: 0.35, calves: 0.3 }, gear: () => [barbell(15)],
+  }),
+
+  // Толчок с одним шагом: задняя стопа стоит на месте, передняя уходит вперёд, таз опускается под штангу
+  'n369': (fig, log) => balance(fig, log, {
+    levels: { deltoid_anterior: 1, deltoid_lateral: 0.8, ...LEGS, triceps: 0.6, gluteus_maximus: 0.6, trapezius_upper: 0.35, serratus_anterior: 0.35, calves: 0.3 }, gear: () => [barbell(15)],
+  }),
+
+  // «Пугало»: плечи в стороны, предплечья висят; локти проходят под грифом, и он ложится на плечи
+  'n579': (fig, log) => delivery(fig, log, {
+    path: [[0, -0.3, 0.15], [0.2, -0.235, 0.16], [0.4, -0.155, 0.18], [0.6, -0.07, 0.185], [0.8, 0.01, 0.127], [1, 0.034, 0.068]],
+    elbow: [[0, -0.985, -0.1, 0.12], [0.2, -0.9, -0.22, -0.37], [0.4, -0.72, -0.48, -0.5], [0.6, -0.5, -0.8, -0.33], [0.8, -0.2, -0.95, 0.2], [1, 0.06, -0.64, 0.77]],
+    wrist: [[0, 0], [0.2, -8], [0.4, -25], [0.6, -45], [0.8, -65], [1, -75]],
+    levels: { deltoid_anterior: 0.9, deltoid_lateral: 1, trapezius_upper: 0.6, trapezius_middle: 0.4, infraspinatus: 0.35, forearm: 0.3 }, gear: () => [barbell(10)],
+  }),
+
+  // Фронтальный присед и сразу жим: ноги разгоняют штангу, руки дожимают
+  'n1048': (fig, log) => thruster(fig, log, {
+    levels: { rectus_femoris: 1, vastus_lateralis: 1, vastus_medialis: 1, vastus_intermedius: 1, gluteus_maximus: 0.9, deltoid_anterior: 0.9, deltoid_lateral: 0.7, triceps: 0.5, hamstring: 0.4, trapezius_upper: 0.35, serratus_anterior: 0.35, lower_back: 0.3 }, gear: () => [barbell(10)],
+  }),
 };
