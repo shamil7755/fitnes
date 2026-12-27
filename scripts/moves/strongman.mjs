@@ -212,10 +212,10 @@ export const moves = {
     for (const s of SIDES) b.fingers[s] = hand.fingers;
     const chest = { n: [-0.82, -0.12, 0.56], d: [0.54, -0.25, 0.8], pole: [-1, -0.5, 0.05], h: -0.06 }, put = { n: [-1, -0.05, 0.12], d: [0.18, -0.15, 1], pole: [-1, -0.6, -0.2], h: -0.05 }, lap = { n: [-0.7, -0.05, 0.7], d: [0.66, -0.4, 0.6], pole: [-1, 0, 0.1], h: -0.02 }, low = { n: [-0.76, -0.3, 0.55], d: [0.6, -0.6, 0.5], pole: [-1, 0.2, 0.3], h: -0.08 };
     return loading(b, log, {
-      far: 0.8, steps: 5, pace: [0.37, 0.42], dur: { top: 0.6, drop: 1.0, lower: 1.5, lift: 1.6, rise: 1.2 }, home: { x: 0.18, yaw: 14 }, close: { x: 0.14, yaw: 9 }, arch: b.arch({ z: 0, yaw: 10 }), shape, high: [high + tall, edge + 0.24], over: [high + tall + 0.09, edge + 0.13], chest: 1.19, front: 0.82, rest: tall, share: 0.6, bed: 0.045, lean: 0.03,
+      far: 0.8, steps: 5, pace: [0.37, 0.42], dur: { top: 0.6, drop: 1.0, lower: 1.5, lift: 1.6, rise: 1.2 }, home: { x: 0.18, yaw: 14 }, close: { x: 0.14, yaw: 9 }, arch: b.arch({ z: 0, yaw: 10 }), shape, high: [high + tall, edge + 0.24], over: [high + tall + 0.09, edge + 0.13], chest: 1.19, front: 0.75, rest: tall, share: 0.6, bed: 0.045, lean: 0.03,
       pose: {
         chest: { hip: 0.85, lean: -7, spine: [0, -1, -2, -2, -2], neck: 2, girdle: [16, 2] }, load: { hip: 0.866, lean: 8, spine: [0, 0, 0, 0, 0], neck: 0, girdle: [18, 4] }, lap: { hip: 0.46, lean: 12, spine: [1, 2, 3, 3, 2], neck: 0, girdle: [18, 0] },
-        front: { hip: 0.77, lean: 48, spine: [1, 3, 3, 3, 2], neck: -4, girdle: [20, 0] }, floor: { hip: 0.64, lean: 82, spine: [1, 3, 4, 4, 2], neck: -10, girdle: [20, 0] },
+        front: { hip: 0.79, lean: 48, spine: [1, 3, 3, 3, 2], neck: -12, girdle: [20, 0] }, floor: { hip: 0.67, lean: 82, spine: [1, 3, 4, 4, 2], neck: -15, girdle: [20, 0] },
       },
       arms: (m, total, stay) => hug(hand, shape, [[...stay, chest], [...m.top, put], [m.take[1], m.back[1], chest], [...m.lap, lap], [...m.floor, low], [...m.regrip, lap]], total),
       tilt: (m, stay) => [[...stay, -0.08], [...m.top, 0], [m.take[1], m.back[1], -0.08], [...m.lap, 0.14], [m.lower[0] + 0.55, 0.4], [...m.floor, 0], [m.lift[0] + 0.75, 0.4], [...m.regrip, 0.14]].sort((a, c) => a[0] - c[0]),
@@ -226,13 +226,13 @@ export const moves = {
 
   // Кег лежит на боку: кисти на ободах с торцов; с пола на бёдра, там перехват под низ обода, у груди — к платформе
   'n373': (fig, log) => {
-    const G = { r: 0.176, half: 0.26, ring: 0.163 }, grip = 0.013, b = new Body(fig, { ...gripFor(fig, grip, 12, log), slant: 12 }), closed = b.fingers.r, high = 1.0, edge = 0.99, body = G.r + 0.0085, shape = roll(body, G.half - 0.02);
+    const G = { r: 0.176, half: 0.26, ring: 0.163 }, grip = 0.013, b = new Body(fig, { ...gripFor(fig, grip, 12, log), slant: 12 }), closed = b.fingers.r, high = 1.0, edge = 1.03, body = G.r + 0.0085, shape = roll(body, G.half - 0.02);
     const held = { at: 14, turn: 20, pole: [-1, 0.2, -0.2] }, put = { at: 42, turn: 46, pole: [-1, 0, -0.2] }, lap = { at: 28, turn: 32, pole: [-1, 0.2, -0.2] }, low = { at: 42, turn: 38, pole: [-1, 0.3, -0.2] };
     return loading(b, log, {
-      far: 0.86, steps: 5, pace: [0.37, 0.42], dur: { top: 0.6, drop: 1.0, lower: 1.5, lift: 1.6, rise: 1.2 }, home: { x: 0.17, yaw: 12 }, close: { x: 0.14, yaw: 9 }, arch: b.arch({ z: 0, yaw: 10 }), shape, high: [high + body, edge + 0.285], over: [high + body + 0.07, edge + 0.2], chest: 1.21, front: 0.72, rest: body, share: 0.6, lean: 0.03,
+      far: 0.86, steps: 5, pace: [0.37, 0.42], dur: { top: 0.6, drop: 1.0, lower: 1.5, lift: 1.6, rise: 1.2 }, home: { x: 0.17, yaw: 12 }, close: { x: 0.14, yaw: 9 }, arch: b.arch({ z: 0, yaw: 10 }), shape, high: [high + body, edge + 0.245], over: [high + body + 0.07, edge + 0.16], chest: 1.21, front: 0.67, rest: body, share: 0.6, lean: 0.03,
       pose: {
         chest: { hip: 0.85, lean: -8, spine: [0, -1, -2, -2, -2], neck: 2, girdle: [12, 2] }, load: { hip: 0.866, lean: 6, spine: [0, 0, 0, 0, 0], neck: 0, girdle: [16, 4] }, lap: { hip: 0.46, lean: 14, spine: [1, 2, 2, 2, 1], neck: 0, girdle: [14, 0] },
-        front: { hip: 0.7, lean: 56, spine: [0, 1, 2, 2, 1], neck: -6, girdle: [16, 0] }, floor: { hip: 0.565, lean: 86, spine: [1, 2, 2, 2, 1], neck: -10, girdle: [18, 0] },
+        front: { hip: 0.73, lean: 56, spine: [0, 1, 2, 2, 1], neck: -6, girdle: [16, 0] }, floor: { hip: 0.565, lean: 86, spine: [1, 2, 2, 2, 1], neck: -10, girdle: [18, 0] },
       },
       arms: (m, total, stay) => rims({ q: G.ring, x: G.half - 0.012, closed, loose: closed, shape: barrel(G.r, G.half) }, [[...stay, held], [...m.top, put], [m.take[1], m.back[1], held], [...m.lap, lap], [...m.floor, low], [...m.regrip, lap]], total),
       tilt: (m, stay) => [[...stay, 0], [...m.top, -0.14], [m.take[1], m.back[1], 0], [...m.lap, -0.17], [...m.floor, 0.28], [...m.regrip, -0.17]].sort((a, c) => a[0] - c[0]),
