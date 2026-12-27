@@ -1,9 +1,10 @@
 import * as THREE from 'three';
+import { road } from './cardio2';
 import { loaded, PLATES } from './free';
-import { SIDES, type Kit, type P3 } from './kit';
+import { creased, place, SIDES, type Kit, type P3 } from './kit';
 import type { Seat } from './machines';
 
-// Снаряды: рычажные тренажёры для жима с блинами на рогах.
+// Снаряды: рычажные тренажёры для жима с блинами на рогах; сани на стропах с рукоятями.
 
 /**
  * Жим рычагов сидя, вес — блины на рогах. axle — ось рычагов [высота, z], arm — от оси до рукояти, half — середина рукояти от середины тела, r — её радиус.
@@ -13,6 +14,13 @@ import type { Seat } from './machines';
  * bar — рукояти соединены в один гриф.
  */
 export interface PlatePress { kind: 'platepress'; seat: Seat; axle: [number, number]; arm: number; half: number; r: number; from: number; to: number; horn: [number, number]; plates: number[]; post: number | null; bar?: boolean }
+
+/**
+ * Сани на двух стропах с рукоятями, человек стоит к ним спиной; под ним и под санями — полоса, которая едет назад (road — как в cardio2.ts, z — её середина).
+ * eye — кольца на носах полозьев: [от середины, высота]; где они вдоль пути — tracks.sled: [z]. Рукояти стоят в руках (grip и gripL), r — их радиус, yoke — высота треугольника из лямок.
+ * plates — блины на штыре, снизу вверх. Длину строп снаряд не проверяет: сани должны ехать так, чтобы она не менялась.
+ */
+export interface StrapSled { kind: 'strapsled'; eye: [number, number]; r: number; yoke: number; plates: number[]; road: { loop: number; marks: number; top: number; length: number; width: number; z: number } }
 
 const V = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
 const DEG = Math.PI / 180, POST = 0.07;
@@ -134,6 +142,104 @@ export function platepress(k: Kit, g: PlatePress) {
   k.reach.push(({ lever: a = g.from }) => { const c = at(L, a + turn, 0); return SIDES.flatMap((s) => [[0, rp], [0, -rp], [rp, 0], [-rp, 0]].map(([y, z]) => V(s * (xl + 0.2), c[1] + y, c[2] + z)).concat(V(...at(g.arm + 0.02, a, s * (xl + 0.02))))); });
 }
 
+// ---------- сани на стропах ----------
+/** Плоская лента шириной w между точками; flat — куда смотрит её ширина. */
+function webbing(k: Kit, w: number, t: number) {
+  const o = k.add(k.group, new THREE.BoxGeometry(w, 1, t), k.mat('cord')), x = V(0, 0, 0), y = V(0, 0, 0), z = V(0, 0, 0), m = new THREE.Matrix4();
+  o.userData.live = true;
+  o.scale.setScalar(0); // как у троса: пока не натянута, в кадр не вписывается
+  return (a: THREE.Vector3, b: THREE.Vector3, flat: THREE.Vector3) => {
+    y.copy(b).sub(a);
+    o.scale.set(1, y.length(), 1);
+    y.normalize();
+    x.copy(flat).addScaledVector(y, -flat.dot(y)).normalize();
+    z.copy(x).cross(y);
+    o.quaternion.setFromRotationMatrix(m.makeBasis(x, y, z));
+    o.position.copy(a).add(b).multiplyScalar(0.5);
+  };
+}
+
+/** Середина рукояти на столько ближе к мизинцу, чем точка хвата; половина её длины, м. */
+const OFF = 0.007, HALF = 0.066;
+
+export function strapsled(k: Kit, g: StrapSled) {
+  const { group, box, bar, beam, rod, mat, add } = k, F = mat('frame'), S = mat('steel'), P = mat('plate'), R = mat('rubber'), [ex, ey] = g.eye, top = g.road.top;
+  const strip = new THREE.Group();
+  strip.position.z = g.road.z;
+  group.add(strip);
+  road({ ...k, group: strip }, { kind: 'road', ...g.road });
+
+  // сани: в своих осях кольца стоят на z = 0, пол — y = 0, назад — минус z
+  const o = new THREE.Group(), h = ey - top, nose = -0.1, tail = -0.66, pin = -0.38;
+  o.position.y = top;
+  o.userData.moving = true;
+  group.add(o);
+  for (const s of SIDES) {
+    const x = s * ex;
+    // полоз: снизу стальная полоса, нос загнут вверх до кольца, хвост — чуть-чуть
+    box(o, F, 0.062, 0.046, nose - tail, x, 0.032, (nose + tail) / 2, 0.01);
+    box(o, S, 0.068, 0.008, nose - tail, x, 0.0045, (nose + tail) / 2, 0.003);
+    beam(o, S, [x, 0.005, nose + 0.004], [x, h + 0.022, 0.006], 0.068, 0.008, 0.003);
+    beam(o, S, [x, 0.005, tail + 0.004], [x, 0.045, tail - 0.045], 0.068, 0.008, 0.003);
+    beam(o, F, [x, 0.05, nose - 0.05], [x, h - 0.012, -0.03], 0.03, 0.022, 0.005);
+    // кольцо в проушине
+    bar(o, F, [x, h, -0.012], [x, h, 0.012], 0.013, 24);
+    const ring = add(o, new THREE.TorusGeometry(0.017, 0.0042, 12, 32), S, x, h, 0.016);
+    ring.rotation.y = Math.PI / 2;
+  }
+  // поперечины, площадка под вес, блины на штыре
+  for (const z of [nose - 0.055, tail + 0.06]) box(o, F, ex * 2 - 0.05, 0.04, 0.055, 0, 0.034, z, 0.008);
+  bar(o, S, [-ex, h - 0.03, -0.024], [ex, h - 0.03, -0.024], 0.0125, 22);
+  box(o, F, ex * 2 - 0.05, 0.012, 0.4, 0, 0.058, pin, 0.004);
+  let y = 0.0645;
+  for (const kg of g.plates) {
+    const [R0, w] = PLATES[kg], half = w / 2, pts = [[0.026, -half * 0.8], [0.06, -half], [0.075, -half * 0.55], [R0 * 0.78, -half * 0.55], [R0 * 0.84, -half], [R0 - 0.006, -half], [R0, -half + 0.006], [R0, half - 0.006], [R0 - 0.006, half], [R0 * 0.84, half], [R0 * 0.78, half * 0.55], [0.075, half * 0.55], [0.06, half], [0.026, half * 0.8]].map(([a, b]) => new THREE.Vector2(a, b));
+    add(o, creased(new THREE.LatheGeometry(pts, 64)), P, 0, y + half, pin);
+    y += w + 0.001;
+  }
+  bar(o, S, [0, 0.056, pin], [0, y + 0.12, pin], 0.0245, 32);
+  bar(o, F, [0, y + 0.004, pin], [0, y + 0.03, pin], 0.042, 32);
+
+  // стропы: рукоять, треугольник из лямок, прошивка, лента с пряжкой до кольца на санях
+  const part = () => { const e = new THREE.Group(); e.userData.moving = true; group.add(e); return e; };
+  const sides = SIDES.map((s) => {
+    const hand = part(), knot = part(), buckle = part(), hem = part();
+    rod(hand, R, g.r, HALF * 2 - 0.01, OFF);
+    for (const e of SIDES) { rod(hand, R, g.r * 1.3, 0.007, OFF + e * (HALF - 0.006)); rod(hand, S, g.r * 0.8, 0.012, OFF + e * (HALF + 0.003)); }
+    box(knot, R, 0.036, 0.034, 0.014, 0, 0, 0, 0.005);
+    box(buckle, S, 0.042, 0.034, 0.016, 0, 0, 0, 0.005);
+    box(buckle, R, 0.026, 0.05, 0.011, 0, -0.036, 0.006, 0.004);
+    box(hem, R, 0.034, 0.05, 0.012, 0, 0, 0, 0.004);
+    return { s, hand, knot, buckle, hem, line: webbing(k, 0.03, 0.006), webs: SIDES.map((e) => ({ e, set: webbing(k, 0.026, 0.004) })) };
+  });
+  const X = V(1, 0, 0), m = new THREE.Matrix4(), d = V(0, 0, 0), flat = V(0, 0, 0), axis = V(0, 0, 0), across = V(0, 0, 0), p = V(0, 0, 0), eye = V(0, 0, 0), knot = V(0, 0, 0), end = V(0, 0, 0);
+  /** Поставить деталь в точку q: её ось y — вдоль ленты, ширина — как у ленты. */
+  const stand = (e: THREE.Object3D, q: THREE.Vector3) => { const x = flat.clone().addScaledVector(d, -flat.dot(d)).normalize(); e.position.copy(q); e.quaternion.setFromRotationMatrix(m.makeBasis(x, d, x.clone().cross(d))); };
+  k.poses.push((q) => {
+    const z = q.at.sled?.[0];
+    if (z === undefined || !q.grip) return;
+    o.position.z = z;
+    for (const { s, hand, knot: K, buckle, hem, line, webs } of sides) {
+      place(hand, s, q);
+      axis.copy(X).applyQuaternion(hand.quaternion);
+      p.copy(hand.position).addScaledVector(axis, OFF);
+      eye.set(s * ex, ey, z + 0.03);
+      d.copy(eye).sub(p).normalize();
+      knot.copy(p).addScaledVector(d, g.yoke);
+      // лента стоит почти на ребре, наружная сторона чуть смотрит вниз: так её видно и сбоку, и спереди, и сзади
+      flat.copy(X).multiplyScalar(0.5).add(across.copy(X).cross(d).multiplyScalar(s));
+      line(knot, end.copy(eye), flat);
+      stand(K, knot);
+      stand(buckle, end.copy(knot).lerp(eye, 0.3));
+      stand(hem, end.copy(eye).addScaledVector(d, -0.045));
+      across.copy(axis).cross(d).normalize();
+      for (const w of webs) w.set(end.copy(p).addScaledVector(axis, w.e * (HALF + 0.005)), knot.clone().addScaledVector(axis, w.e * 0.006), across);
+    }
+  });
+  const r0 = Math.max(...g.plates.map((kg) => PLATES[kg][0]));
+  k.reach.push(({ at }) => (at.sled ? SIDES.flatMap((s) => [[ex + 0.035, 0, 0.03], [ex + 0.035, 0, tail - 0.05], [r0, y, pin - r0], [r0, y, pin + r0], [0.03, y + 0.12, pin]].map(([x, u, z]) => V(s * x, top + u, at.sled[0] + z))) : []));
+}
+
 /** Всё, что собирает этот файл: вид снаряда → сборка. */
-export type MachpressGear = PlatePress;
-export const MACHPRESS = { platepress };
+export type MachpressGear = PlatePress | StrapSled;
+export const MACHPRESS = { platepress, strapsled };

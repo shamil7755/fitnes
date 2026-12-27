@@ -1,7 +1,8 @@
 // Жимы в машине Смита (вниз головой, пологая и крутая скамья), тяга к подбородку одной рукой, рычажные тренажёры, узкая «бабочка», сани с жимом.
 import { V, lerp, round, tempo } from './lib/kit.mjs';
-import { Y, Z, cm, toLine } from './lib/body.mjs';
+import { Body, Y, Z, cm, toLine } from './lib/body.mjs';
 import { inclineGear, onBench, stand } from './lib/base.mjs';
+import { gripFor } from './lib/grip.mjs';
 import { OVER } from './lib/hang.mjs';
 import { onDecline, toChest } from './lib/presses.mjs';
 import { press, row } from './lib/row.mjs';
@@ -9,6 +10,7 @@ import { loose } from './lib/skulls.mjs';
 import { Girdle } from './lib/traps-shrug.mjs';
 import { barTrack, lift, person } from './lib/barbench.mjs';
 import { HANDLE, inSeat, level, leverPress, seatGear, smith, span } from './lib/machpress.mjs';
+import { sledPress } from './lib/machpress-sled.mjs';
 import { pecDeck } from './lib/seated.mjs';
 import { LYING } from './bench-press.mjs';
 import { INCLINE, SITTING } from './incline-bench-press.mjs';
@@ -126,4 +128,21 @@ export const moves = {
     axle: [1.57, -0.38], start: [0.05, 0.27], half: 0.31, begin: { u: V(-0.6, -0.75, 0.3).normalize(), m: V(0, 0.8, 0.6), bend: 100, twist: -90 }, pole: (u) => V(-0.6, -1, 0.1).lerp(V(-1, -0.4, 0), u), guide: [[0, 1], [0, 1]],
     levels: { deltoid_anterior: 1, deltoid_lateral: 0.8, triceps: 0.55, pectoralis_major_clavicular: 0.35 }, frame: { horn: [0.4, 0], plates: [10], post: -0.4, bar: true },
   }),
+
+  // ---------- сани ----------
+  // Стропы идут от рукоятей назад к саням: шаг к рукоятям, остановка, жим — и сани подъезжают на столько же
+  'n281': (fig, log) => {
+    const slant = 14, r = 0.016, b = new Body(fig, { ...gripFor(fig, r, slant), slant }), eye = [0.25, 0.12], z = 0.5;
+    return sledPress(b, log, {
+      dur: { top: 0.4, down: 1.3, touch: 0.3, up: 1.0 }, at0: [0.3, -0.11, 0.15], x1: 0.26, eye, reach: 1.62,
+      feet: { x: 0.1, yaw: 6, front: 0.07, heel: 27, clear: 0.05 }, body: { hip: 0.846, z, lean: 22, press: 1.5, spine: [0, 0, 0, 0, 0], neck: -4.5, turn: 3, sway: 0.018, bob: 0.014 },
+      begin: { u: V(-0.75, -0.6, -0.3).normalize(), m: V(0.2, 0.4, 1), bend: 100, twist: -90 }, pole: [V(-1, -0.7, 0), V(-1, -0.45, 0)], axis: (u) => { const a = 0.26 * Math.sin(Math.PI * u) + 0.08; return V(-Math.cos(a), 0, Math.sin(a)); },
+      levels: { chest: 1, deltoid_anterior: 0.6, triceps: 0.5, quadriceps: 0.45, gluteal: 0.45, hamstring: 0.2, calves: 0.2, abs: 0.25 },
+      gear: ({ D, hook }) => [{ kind: 'strapsled', eye, r, yoke: 0.2, plates: [20, 10], road: { loop: round(D * 2), marks: 2, top: 0.014, length: round(z + 0.52 - hook[0] + 0.77, 1e2), width: 0.96, z: round((hook[0] - 0.77 + z + 0.52) / 2) } }],
+      near: ({ frames }) => {
+        const com = b.com([], frames[0].world), out = [0, 24].map((i) => { const c = b.com([], frames[i].world); return cm(c.z - z); });
+        log(`центр тяжести впереди таза на ${out.join(' и ')} см, высота ${cm(com.y)}`);
+      },
+    });
+  },
 };
