@@ -74,7 +74,7 @@ const PALM = { ...ARM.rack, roll: 180, palm: 1, x: -0.06, y: 0.06, z: 0.27, nx: 
 const HAMMER = {
   low: { roll: 90, flat: 1, px: -0.3, py: 0, pz: -1, wrist: 0, slant: 8, open: 0, tug: 0, pr: 2, up: -3, palm: 0 },
   bend: { roll: 90, flat: 0, px: -0.4, py: -0.3, pz: -1, wrist: 0, slant: 8, open: 0, tug: 0, pr: 4, up: 2, palm: 0 },
-  rack: { roll: 90, flat: 0.8, x: -0.03, y: 0.115, z: 0.14, px: -0.35, py: -1, pz: 0.45, wrist: -5, slant: 8, open: 0, tug: 0, pr: 8, up: 0, palm: 0 },
+  rack: { roll: 90, flat: 0.8, x: -0.03, y: 0.12, z: 0.145, px: -0.35, py: -1, pz: 0.45, wrist: -5, slant: 8, open: 0, tug: 0, pr: 8, up: 0, palm: 0 },
 };
 /** Корпус ровно: обе руки заняты одинаково. */
 const EVEN = { side: 0, turn: 0, tilt: 0, face: 0, over: 0, sway: 0 };
@@ -114,9 +114,9 @@ export const moves = {
 
   // С замахом: гиря стоит чуть впереди, уходит назад между ног, и разгибание таза бросает её вверх вдоль тела
   'n492': (fig, log) => {
-    const back = { ...BODY.floor, knee: 32, lean: 64, side: -1, turn: 5, nod: -40, r: { ...ARM.low, flat: 0, roll: 48, x: ONE.hang, z: -0.37, long: 1, tug: 1 }, l: { ...FREE.out, ux: 0.8, uy: -0.5, uz: -0.35 } };
+    const back = { ...BODY.floor, knee: 32, lean: 64, side: -1, turn: 5, nod: -40, r: { ...ARM.low, flat: 0, roll: 98, x: 0.162, z: -0.33, long: 1, tug: 1 }, l: { ...FREE.out, ux: 0.8, uy: -0.5, uz: -0.35 } };
     return bells(fig, log, {
-      kg: 16, feet: stance({ x: 0.235, yaw: 24, knee: 31 }), levels: CLEAN,
+      kg: 16, feet: stance({ x: 0.285, yaw: 28, knee: 37 }), levels: CLEAN,
       keys: [
         { t: 0, name: 'у пола', stop: true, ...BODY.floor, r: { ...ARM.low, floor: [0, 0.17] }, l: FREE.out },
         { t: 0.42, name: 'замах', ...back },
@@ -125,7 +125,7 @@ export const moves = {
         ...catchIt(0.86),
         { t: 2.45, stop: true },
         ...cleanDown(2.45).slice(0, 4),
-        { t: 4.1, name: 'между коленей', ...BODY.knees, knee: 32, lean: 54, r: { x: 0.155, z: -0.05, long: 1, roll: 56, tug: 0.6 }, l: FREE.out },
+        { t: 4.1, name: 'между коленей', ...BODY.knees, knee: 32, lean: 54, r: { x: 0.15, z: -0.05, long: 1, roll: 76, tug: 0.6 }, l: FREE.out },
         { t: 4.36, name: 'назад между ног', ...back, lean: 62 },
         floor(5.05), floor(5.4),
       ],
@@ -212,7 +212,7 @@ export const moves = {
     ];
     return bells(fig, log, {
       kg: 12, hands: 'rl', feet: WIDE, levels: PAIR, keys: [...half, ...other(half, T).slice(1)].map((k, i, a) => (i === a.length - 1 ? { ...k, t: 2 * T } : k)),
-      phases: [{ id: 'top', from: 0, to: 0.3 }, { id: 'up', from: 0.3, to: T }, { id: 'top', from: T, to: T + 0.3 }, { id: 'up', from: T + 0.3, to: 2 * T }],
+      phases: [{ id: 'top', from: 0, to: 0.3 }, { id: 'up', from: 0.3, to: T }, { id: 'top', from: T, to: T + 0.3 }, { id: 'up', from: T + 0.3, to: 2 * T }], first: 0.8,
     });
   },
 
@@ -321,6 +321,7 @@ export const moves = {
       { t: 0.97, name: 'приём', ...BODY.soft, ...EVEN, knee: 86, lean: 14, nod: -9, r: { ...HAMMER.rack, x: -0.035, y: 0.105, z: 0.155 } },
       { t: 1.16, name: 'присед', knee: 100, lean: 18, nod: -11, stop: true, r: HAMMER.rack },
       { t: 1.95, name: 'стойка', stop: true, ...BODY.stand, ...EVEN }, { t: 2.6, stop: true },
+      { t: 2.78, name: 'с плеч', r: { ...HAMMER.rack, flat: 0.3, x: -0.045, y: 0.08, z: 0.19, pz: 0, wrist: -2 } },
       { t: 3.05, name: 'гантели вперёд', ...BODY.stand, knee: 8, r: { ...HAMMER.bend, x: -0.08, y: -0.2, z: 0.25, up: 0 } },
       { t: 3.45, name: 'гантели по бокам', ...BODY.stand, knee: 9, lean: 3, r: { ...HAMMER.low, x: -0.105, z: 0.05, long: 0.99, flat: 0.7 } },
       { t: 3.8, name: 'бёдра вниз', ...BODY.thighs, ...EVEN, knee: 24, lean: 32, r: { ...HAMMER.low, x: -0.115, z: 0.03, long: 1 } },
@@ -345,7 +346,8 @@ export const moves = {
         { t: 0.77, name: 'приём', ...BODY.soft, ...EVEN, knee: 35, lean: 7, heel: 0, r: HAMMER.rack },
         { t: 0.9, name: 'мягкие ноги', knee: 38, lean: 8, stop: true },
         { t: 1.3, name: 'стойка', stop: true, ...BODY.stand, ...EVEN }, { t: 1.85, stop: true },
-        { t: 2.27, name: 'гантели вперёд', ...BODY.stand, knee: 8, r: { ...HAMMER.bend, x: -0.075, y: -0.2, z: 0.25, up: 0 } },
+        { t: 2.03, name: 'с плеч', r: { ...HAMMER.rack, flat: 0.3, x: -0.045, y: 0.08, z: 0.19, pz: 0, wrist: -2 } },
+        { t: 2.29, name: 'гантели вперёд', ...BODY.stand, knee: 8, r: { ...HAMMER.bend, x: -0.075, y: -0.2, z: 0.25, up: 0 } },
         { t: 2.68, name: 'гантели по бокам', ...BODY.stand, knee: 8, lean: 1, r: { ...HAMMER.low, x: -0.095, z: 0.04, long: 0.99, flat: 0.7 } },
         { t: 3.45, name: 'вниз к коленям', stop: true, ...hang }, { t: 3.65, stop: true },
       ],
@@ -364,9 +366,9 @@ export const moves = {
         { t: 0.52, name: 'у бёдер', ...BODY.thighs, knee: 24, lean: 26, r: { x: 0.14, z: 0.15, long: 0.998 }, l: FREE.mid },
         { t: 0.6, name: 'разгибание', ...BODY.tall, knee: 8, lean: 6, heel: 9, r: { ...low, roll: 8, flat: 0.8, x: 0.12, z: 0.2, long: 0.99, up: 2 } },
         { t: 0.66, name: 'на носках', ...BODY.tall, heel: 26, r: { ...over, flat: 0.6, x: 0.1, y: -0.455, z: 0.255, px: -0.8, pz: -0.6, up: 10, speed: [null, 2.1, null] } },
-        { t: 0.78, name: 'локоть высоко', ...BODY.tall, knee: 12, lean: 1, heel: 18, r: { ...over, flat: 0.25, x: 0.035, y: -0.18, z: 0.29, py: 0.6, pz: -0.2, up: 12 } },
-        { t: 0.87, name: 'локоть под рукоять', ...BODY.stand, knee: 33, lean: 6, heel: 9, r: { ...over, flat: 0.1, x: 0.005, y: 0.07, z: 0.31, py: 0, pz: 0.05, up: 12 }, l: { ...FREE.out, ux: 0.65, uy: -0.7, uz: 0 } },
-        { t: 0.96, name: 'под гантель', ...BODY.soft, knee: 57, lean: 11, heel: 2, r: { ...over, flat: 0, x: -0.01, y: 0.32, z: 0.25, px: -0.8, py: -0.6, pz: 0.2, up: 12 }, l: { ...FREE.out, ux: 0.75, uy: -0.6, uz: 0.1 } },
+        { t: 0.78, name: 'локоть высоко', ...BODY.tall, knee: 12, lean: 1, heel: 18, r: { ...over, flat: 0.25, x: 0.035, y: -0.18, z: 0.265, py: 0.6, pz: -0.2, up: 12 } },
+        { t: 0.87, name: 'локоть под рукоять', ...BODY.stand, knee: 33, lean: 6, heel: 9, r: { ...over, flat: 0.1, x: 0.005, y: 0.07, z: 0.27, py: 0, pz: 0.05, up: 12 }, l: { ...FREE.out, ux: 0.65, uy: -0.7, uz: 0 } },
+        { t: 0.96, name: 'под гантель', ...BODY.soft, knee: 57, lean: 11, heel: 2, r: { ...over, flat: 0, x: -0.01, y: 0.32, z: 0.22, px: -0.8, py: -0.6, pz: 0.2, up: 12 }, l: { ...FREE.out, ux: 0.75, uy: -0.6, uz: 0.1 } },
         { t: 1.08, name: 'приём', ...BODY.soft, knee: 78, lean: 16, heel: 0, nod: -9, r: high },
         { t: 1.24, name: 'полуприсед', knee: 86, lean: 19, nod: -11, stop: true },
         { t: 1.95, name: 'стойка', stop: true, ...BODY.stand, nod: -2, l: FREE.side }, { t: 2.55, stop: true },

@@ -67,7 +67,7 @@ export const kbcleans: Moves = {
   97: {
     id: 'n97',
     alt: 'Человек стоит прямо и держит гирю у плеча дном вверх: кулак сжимает рукоять, шар стоит над ним',
-    views: [{ name: 'Общий вид', view: { az: 28, el: 8 } }, SIDE, FRONT],
+    views: [{ name: 'Общий вид', view: { az: -24, el: 8 } }, SIDE, BACK],
     beats: LIFT,
     works: ['Предплечья', 'Плечи и бицепс'],
     tips: [
@@ -81,7 +81,7 @@ export const kbcleans: Moves = {
   506: {
     id: 'n506',
     alt: 'Человек стоит прямо: перевёрнутая гиря лежит шаром на раскрытой правой ладони перед плечом',
-    views: [{ name: 'Общий вид', view: { az: 30, el: 10 } }, SIDE, FRONT],
+    views: [{ name: 'Общий вид', view: { az: -28, el: 10 } }, SIDE, BACK],
     beats: LIFT,
     works: HIPS,
     tips: [
@@ -152,7 +152,7 @@ export const kbcleans: Moves = {
   },
   212: {
     id: 'n212',
-    alt: 'Человек чуть наклонился с прямой спиной: одна гиря опускается от груди, другая в это же время идёт вверх от коленей',
+    alt: 'Человек чуть наклонился с прямой спиной: одна гиря опускается от груди к поясу, другая внизу у колена',
     views: [{ name: 'Общий вид', view: { az: 25, el: 10 } }, SIDE, FRONT],
     beats: [{ text: 'Гири навстречу — выдох', phases: ['up'] }, { text: 'Пауза — вдох', phases: ['top'] }],
     works: HIPS,

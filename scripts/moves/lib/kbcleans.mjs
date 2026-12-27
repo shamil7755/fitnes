@@ -12,10 +12,10 @@ import { onChest, stance } from './squat-body.mjs';
 import { fast, shifted, toBall } from './swings.mjs';
 import { Doll, V, along, at, cm, deg, elbowTo, flip, lerp, rad, ride, round, s5 } from './dbpress-rig.mjs';
 
-/** Гиря: радиус шара, его середина и дно под рукоятью, м — как KETTLEBELLS в src/body/gear/squats2.ts. */
-export const KETTLE = { 8: { ball: 0.078, drop: 0.144, low: 0.214 }, 12: { ball: 0.088, drop: 0.156, low: 0.236 }, 16: { ball: 0.096, drop: 0.166, low: 0.253 }, 20: { ball: 0.104, drop: 0.175, low: 0.27 }, 24: { ball: 0.111, drop: 0.182, low: 0.284 } };
+/** Гиря: радиус шара, его середина и дно под рукоятью, половина ширины дужки, м — как KETTLEBELLS в src/body/gear/squats2.ts. */
+export const KETTLE = { 8: { ball: 0.078, drop: 0.144, low: 0.214, half: 0.056 }, 12: { ball: 0.088, drop: 0.156, low: 0.236, half: 0.06 }, 16: { ball: 0.096, drop: 0.166, low: 0.253, half: 0.063 }, 20: { ball: 0.104, drop: 0.175, low: 0.27, half: 0.064 }, 24: { ball: 0.111, drop: 0.182, low: 0.284, half: 0.065 } };
 /** Гиря с широкой дужкой под обе ладони — как SWINGBELLS в src/body/gear/swings.ts; гантель: половина размера головы (столько от пола до рукояти) и её длина, рукоять между головами. */
-const WIDE = { 12: { ball: 0.09, drop: 0.162, low: 0.243 }, 16: { ball: 0.099, drop: 0.172, low: 0.261 } }, HEX = { 8: [0.05, 0.062], 10: [0.054, 0.068], 12: [0.058, 0.074], 16: [0.065, 0.082], 20: [0.071, 0.09], 24: [0.076, 0.097] }, ROD = 0.128;
+const WIDE = { 12: { ball: 0.09, drop: 0.162, low: 0.243, half: 0.09 }, 16: { ball: 0.099, drop: 0.172, low: 0.261, half: 0.09 } }, HEX = { 8: [0.05, 0.062], 10: [0.054, 0.068], 12: [0.058, 0.074], 16: [0.065, 0.082], 20: [0.071, 0.09], 24: [0.076, 0.097] }, ROD = 0.128;
 const DOWN = V(0, -1, 0), UP = V(0, 1, 0), clone = (v) => v.clone(), p3 = (v) => v.toArray().map(cm).join(' '), copy = (a) => ({ ...a, quat: a.quat.clone(), fixed: a.fixed?.clone() });
 /** Для правой руки — как есть, для левой — отражение. */
 const own = (s) => (s === 'r' ? clone : flip);
@@ -48,7 +48,7 @@ export function axisOn(f, roll, lay = 0) {
  * Возвращает то же, что cycle.
  */
 export function bells(fig, log, { kg = 16, gear = 'kettlebell', hands = 'r', feet, keys, phases, first = 0, levels, slants = [8, 27], firm = false, press = 0.0015, mass = 72, note = 3, air = null, rest = null }) {
-  const bar = gear === 'dumbbells', { ball, drop, low } = bar ? { ball: HEX[kg][0], drop: 0, low: HEX[kg][0] } : (gear === 'swingbell' ? WIDE : KETTLE)[kg], grips = slants.map((slant) => gripFor(fig, 0.0165, slant, log)), b = new Doll(fig, { ...grips[0], slant: slants[0] });
+  const bar = gear === 'dumbbells', { ball, drop, low, half } = bar ? { ball: HEX[kg][0], drop: 0, low: HEX[kg][0] } : (gear === 'swingbell' ? WIDE : KETTLE)[kg], grips = slants.map((slant) => gripFor(fig, 0.0165, slant, log)), b = new Doll(fig, { ...grips[0], slant: slants[0] });
   const work = hands === 'rl' ? ['r', 'l'] : ['r'], pair = hands === 'm' || hands === 'one', loose = hands === 'r', single = loose || hands === 'one';
   const share = (hands === 'one' ? kg / 2 : kg) / mass, total = keys.at(-1).t, mid = b.arch(feet), J = (n) => b.joint(n), soft = openHand(fig, { spread: 0, curl: [22, 26, 14] }).fingers, bowl = air ? onSphere(fig, ball, {}, log) : null;
   b.trunk({ spine: [0, 0, 0], neck: [0, 0, 0] }); b.hipsAt(V(0, 0.87, 0));
@@ -245,7 +245,7 @@ export function bells(fig, log, { kg = 16, gear = 'kettlebell', hands = 'r', fee
         if (w && w[3] * q[3] + w[4] * q[4] + w[5] * q[5] + w[6] * q[6] < 0) for (let i = 3; i < 7; i++) q[i] = -q[i];
         was[key] = tracks[key] = q; info.push([h, l]);
       }
-      seen.push({ s, balls: info.map(([, l]) => l.centre), holds: info.map(([h]) => b.hand(h).hold) });
+      seen.push({ s, balls: info.map(([, l]) => l.centre), holds: info.map(([h]) => b.hand(h).hold), bells: bar ? [] : info.map(([, l]) => l) });
       const past = seen.at(-2), speed = past ? seen.at(-1).holds.map((h, i) => (h.y - past.holds[i].y) * 30) : [];
       let fly = '';
       if (flies) { // кисть, пока гиря летит, не должна задевать ни шар, ни дужку
@@ -264,15 +264,26 @@ export function bells(fig, log, { kg = 16, gear = 'kettlebell', hands = 'r', fee
   log('ход: ' + lines.filter((r, i) => i % note === 0 || r.includes('\n') || tight(r)).join('\n     '));
   // просветы: шар до ног, корпуса, головы, пола и второго шара; предплечье до корпуса
   const parts = { ноги: b.patch('ноги', /^(pelvis|thigh|shin|foot|toes)/), корпус: b.patch('корпус', /^(spine|clavicle|scapula)/), голова: b.patch('голова', /^(head|neck)/), ...(loose ? { 'левая рука': b.patch('левая', /^(upper_arm|forearm|radius|hand)(_ease\d)?_l$/) } : {}) };
+  const foot = half * (gear === 'swingbell' ? ball * 0.66 / half : 0.86), neck = -drop + Math.sqrt(Math.max(0, ball * ball - foot * foot)), arch = [[-foot, neck], [-half, 0], [half, 0], [foot, neck]];
+  /** От точек тела до дужки гири, м. */
+  const toArch = (P, { hold, q }) => {
+    const inv = q.clone().invert(), p = V(0, 0, 0); let m = Infinity;
+    for (let i = 0; i < P.length; i += 3) {
+      p.set(P[i], P[i + 1], P[i + 2]).sub(hold); if (p.lengthSq() > 0.06) continue;
+      p.applyQuaternion(inv);
+      for (let k = 0; k < 3; k++) { const [[ax, ay], [bx, by]] = [arch[k], arch[k + 1]], dx = bx - ax, dy = by - ay, t = Math.max(0, Math.min(1, ((p.x - ax) * dx + (p.y - ay) * dy) / (dx * dx + dy * dy))); m = Math.min(m, Math.hypot(p.x - ax - t * dx, p.y - ay - t * dy, p.z)); }
+    }
+    return m - 0.0165;
+  };
   const worst = {}, less = (k, g, s) => { const w = (worst[k] ??= [Infinity, 0, []]); if (g < w[0]) { w[0] = g; w[1] = s; } if (g < -0.001) w[2].push(s); };
   res.frames.forEach((f, i) => {
-    const { s, balls } = cut[i];
-    for (const [k, part] of Object.entries(parts)) { const P = b.surface(part, f.world); for (const c of balls) less(k, toBall(P, c, ball), s); }
+    const { s, balls, bells: held } = cut[i];
+    for (const [k, part] of Object.entries(parts)) { const P = b.surface(part, f.world); for (const c of balls) less(k, toBall(P, c, ball), s); for (const l of held) less(`${k} до дужки`, toArch(P, l), s); }
     for (const c of balls) less('пол', c.y - (low - drop), s);
     const near2 = bar ? 2 : 1;
     for (const p of balls.slice(0, near2)) for (const q of balls.slice(near2)) less('второй снаряд', p.distanceTo(q) - 2 * ball, s);
   });
-  log('просветы шара, мм: ' + Object.entries(worst).map(([k, [g, s, bad]]) => `${k} ${(g * 1000).toFixed(0)} (${s.toFixed(2)} с${bad.length ? `; ЗАХОДИТ ${[...new Set(bad)].map((t) => t.toFixed(2)).join(' ')}` : ''})`).join(', '));
+  log('просветы шара, мм: ' + Object.entries(worst).filter(([k, [g]]) => !k.endsWith('дужки') || g < 0.015).map(([k, [g, s, bad]]) => `${k} ${(g * 1000).toFixed(0)} (${s.toFixed(2)} с${bad.length ? `; ЗАХОДИТ ${[...new Set(bad)].map((t) => t.toFixed(2)).join(' ')}` : ''})`).join(', '));
   const top = cut.reduce((m, x, i) => (Math.max(...x.balls.map((c) => c.y)) > Math.max(...cut[m].balls.map((c) => c.y)) ? i : m), 0);
   res.extra.fit = [Number((top / res.extra.fps).toFixed(2))];
   return res;
