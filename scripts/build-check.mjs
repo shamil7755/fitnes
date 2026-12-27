@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import { reader } from './moves/lib/vite.mjs';
 globalThis.localStorage ??= { getItem: () => null, setItem() {}, removeItem() {} };
 const server = await reader();
-const [B, { EXTRA }, { SEED_EXERCISES }, { TWINS }, { moveOf }, { stillOf }] = await Promise.all(['data/builder', 'data/extra', 'data/catalog', 'data/twins', 'body/moves/index', 'body/stills'].map((f) => server.ssrLoadModule(`/src/${f}.ts`)));
+const [B, { EXTRA }, { SEED_EXERCISES }, { TWINS }, { moveOf }, { stillOf }] = await Promise.all(['data/builder', 'data/extra', 'data/catalog', 'data/twins', 'body/shows', 'body/stills'].map((f) => server.ssrLoadModule(`/src/${f}.ts`)));
 await server.close();
 const rows = [...SEED_EXERCISES.map((e) => [undefined, e.name, e.groups, e.equipment]), ...JSON.parse(fs.readFileSync('src/data/exercises.json', 'utf8')), ...EXTRA.map((r, i) => [90000 + i, ...r])];
 const all = rows.map(([catalogId, name, groups, equipment], i) => ({ id: i + 1, catalogId, name, groups, equipment, howTo: '', custom: false }));

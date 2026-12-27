@@ -4,7 +4,7 @@
 import data from './levels.json';
 import table from './roles.json';
 import { MUSCLES_3D } from './muscles3d';
-import { moveOf } from './moves';
+import { moveOf } from './shows';
 import { GROUPS, musclesOf } from '../data/catalog';
 import type { Exercise } from '../data/db';
 
