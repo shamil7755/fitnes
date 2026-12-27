@@ -4,10 +4,17 @@ import { gripFor } from './lib/grip.mjs';
 import { RING, ringGrip } from './lib/hanglegs-ring.mjs';
 import { track } from './lib/muscleup.mjs';
 import { breath, dipOn, drift, holdOn, pair, pressOn, standHold, still, suspension } from './lib/pushrings.mjs';
+import { edgeDip, onHeels, onSoles } from './lib/pushrings-bench.mjs';
 import { leanBar, leanOn, square } from './lib/pushrings-lean.mjs';
+import { leverDip } from './lib/pushrings-lever.mjs';
+import { rollOn } from './lib/pushrings-roll.mjs';
+import { taps } from './lib/pushrings-taps.mjs';
+import { mat } from './lib/pushups.mjs';
+import { SITTING } from './pec-deck.mjs';
 
 const BAR = 0.019, TUBE = 0.016; // перекладина и мягкая рукоять петель — радиусы, м
 const HOOP = { R: RING.R, r: RING.r }, YOKE = { yoke: 0.2, half: 0.071 }; // мимо чего проходит рука: кольцо, треугольник лямок
+const BEHIND = { triceps: 1, pectoralis_major_sternocostal: 0.35, pectoralis_major_abdominal: 0.35, deltoid_anterior: 0.45 }; // руки за спиной
 const DIP = { triceps: 1, pectoralis_major_abdominal: 0.6, pectoralis_major_sternocostal: 0.6, deltoid_anterior: 0.45, abs: 0.25 };
 /** Наклон кольца по ходу: внизу a, посередине m, вверху c — рука проходит мимо него, а не сквозь. */
 const bump = (a, m, c) => (u) => a + (4 * m - 3 * a - c) * u + (2 * a + 2 * c - 4 * m) * u * u;
@@ -150,4 +157,39 @@ export const moves = {
       rhythm: RISE, levels: { triceps: 1, abs: 0.35, forearm: 0.25, deltoid_anterior: 0.2, latissimus_dorsi: 0.2 }, gear: () => [{ kind: 'leanrack', width: 1.1, z: P.z, hook: P.y }, { kind: 'barbell', plates: [10] }],
     });
   },
+
+  // ---------- ладони на краю опоры за спиной ----------
+  // Стул: колени согнуты, стопы на полу, таз в нескольких сантиметрах от сиденья
+  'n1487': (fig, log) => edgeDip(fig, log, {
+    seat: 0.45, edge: 0.02, thick: 0.045, curl: [58, 48], x: 0.185, legs: onSoles({ x: 0.11, z: 0.62, yaw: 7 }, (y) => lerp(0.155, 0.165, (y - 0.25) / 0.25)), top: 8, low: { bend: 92 },
+    rhythm: RISE, levels: BEHIND, gear: () => [{ kind: 'edgechair', top: 0.45, width: 0.47, depth: 0.42 }],
+  }),
+
+  // Две скамьи: ладони на краю одной, пятки едва достают до другой, ноги прямые; вверху локти чуть согнуты
+  'n926': (fig, log) => edgeDip(fig, log, {
+    seat: 0.43, legs: onHeels({ z: 0.97, y: 0.43 }), lean: [-4, -10], top: 22, low: { drop: -0.03 },
+    rhythm: RISE, levels: BEHIND, gear: () => [-0.145, 1.045].map((z) => ({ kind: 'bench', top: 0.43, width: 0.29, length: 1.2, thick: 0.075, from: -0.6, alone: true, at: [0, z, 90] })),
+  }),
+
+  // Сидя в тренажёре: рукояти у бёдер идут вниз вместе с рычагом, груз поднимается в башне за спинкой
+  'n208': (fig, log) => leverDip(fig, log, {
+    seat: { top: 0.43, width: 0.29, thick: 0.07, tilt: 84, back: 0.7, seat: 0.36, rise: 0 }, sit: { sink: SITTING.sink, spine: SITTING.spine, head: -2, feet: { x: 0.17, z: 0.45, yaw: 10 } }, half: 0.275,
+    rhythm: RISE, levels: { triceps: 1, pectoralis_major_abdominal: 0.45, deltoid_anterior: 0.4 },
+  }),
+
+  // Два EZ-грифа на блинах катятся под прямыми руками в стороны и обратно
+  'n92': (fig, log) => {
+    const r = 0.014, near = 0.18;
+    return rollOn(fig, log, {
+      hold: { ...gripFor(fig, r, 8, log), slant: 8 }, axle: 0.1625, x: [0.62, near], bend: [22, 10], pole: (u) => V(-0.85, lerp(0.7, 0.15, u), -0.35),
+      rhythm: RISE, levels: { chest: 1, deltoid_anterior: 0.5, biceps: 0.2, serratus_anterior: 0.3, abs: 0.35, obliques: 0.25, gluteal: 0.15 }, gear: () => [{ kind: 'rollbars', plates: [10], near }],
+    });
+  },
+
+  // ---------- планка ----------
+  // Одна ладонь на противоположном плече, вес — на другой руке и широко стоящих носках; потом наоборот
+  'n1146': (fig, log) => taps(fig, log, {
+    feet: { x: 0.25, yaw: 6 }, levels: { abs: 1, obliques: 0.6, deltoid_anterior: 0.5, serratus_anterior: 0.35, triceps: 0.25, chest: 0.25, gluteal: 0.2, quadriceps: 0.15 },
+    gear: (b) => [mat(b, { from: -0.12, width: 0.92 })],
+  }),
 };
