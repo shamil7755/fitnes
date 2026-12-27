@@ -4,7 +4,6 @@ import { V, lerp, rad, round, s5 } from './kit.mjs';
 import { Body, SIDES, X, Y, cm, flip, flipQ, other, spin } from './body.mjs';
 import { FORE, UPPER, arc, armMix, aside, legMix, side, sideQ, twoHands } from './deadbug-prone.mjs';
 import { armTo, legBy, wristOf } from './flow-limbs.mjs';
-import { gripFor } from './grip.mjs';
 import { skinOf } from './pilates2-mat.mjs';
 import { mixHands, turnOf } from './plankwork.mjs';
 import { FIST, onForearms, tiptoe } from './prone.mjs';
@@ -142,12 +141,13 @@ export function overLine(b, pose, a, c, { part = 0.8, limit = 0.05 } = {}, log) 
 /**
  * Нога от опоры (k = 0) до свободного положения (k = 1), как legMix, но пальцы стопы расправляются относительно самой стопы:
  * так они не выворачиваются, когда стопа переворачивается подошвой вверх. spot — { p, q, toes } (и K, если нога стоит на колене), free — { thigh, shin, point }.
+ * out, inward, fold — на полпути колено уходит наружу, голень — внутрь, пятка — вверх; slow — насколько стопа запаздывает с поворотом.
  */
-export function legWay(b, s, spot, free, k, { out = 0, fold = 0, clear = 0.004, toes = 8, slow = 1.4 } = {}) {
+export function legWay(b, s, spot, free, k, { out = 0, inward = 0, fold = 0, clear = 0.004, toes = 8, slow = 1.4 } = {}) {
   const r0 = legMix(b, s, spot, null, 0);
   if (k <= 0 || !free) return r0;
   const w = b.world(), M = w[b.rig.joints[b.id('thigh_' + s)].parent], H = b.joint('thigh_' + s, w), K = b.joint('shin_' + s, w), A = b.joint('foot_' + s, w), h0 = (4 * k * (1 - k)) ** 1.5;
-  const t = arc(side(s, K.clone().sub(H)), free.thigh, k).add(V(-out * h0, 0, 0)).normalize(), h = arc(side(s, A.clone().sub(K)), free.shin, k).add(V(0, fold * h0, 0)).normalize();
+  const t = arc(side(s, K.clone().sub(H)), free.thigh, k).add(V(-out * h0, 0, 0)).normalize(), h = arc(side(s, A.clone().sub(K)), free.shin, k).add(V(inward * h0, fold * h0, 0)).normalize();
   const kf = k ** slow, axis = t.clone().cross(h), flat = axis.clone().addScaledVector(X, 0.3 * (1 - Math.min(1, axis.length())) ** 2).normalize(), f = h.clone().cross(flat).normalize(), c = Math.cos(rad(free.point ?? 30)), d = Math.sin(rad(free.point ?? 30));
   const q1 = footTurn(b.fig, f.clone().multiplyScalar(c).addScaledVector(h, d), h.clone().multiplyScalar(-c).addScaledVector(f, d)), q = spot.q.clone().slerp(sideQ(s, q1), kf);
   const p = side(s, t.clone().multiplyScalar(THIGH).addScaledVector(h, SHIN)).clone().add(H), curl = spot.q.clone().invert().multiply(spot.toes).slerp(spin(X, toes), kf), a = side(s, flat.clone()).clone();
@@ -268,4 +268,4 @@ export function shoulderTap(T, log, { n = V(-0.12, -0.2, 1), dir = V(0.86, 0.5, 
   T.arm('r');
   return tap;
 }
-export { F, SHIN, SIDES, THIGH, V, X, Y, aside, elbowBack, flip, flipQ, gripFor, legMix, legSpan, other, rad, root, side, sideQ, spin, twoHands, wristOf };
+export { F, FLAT, SHIN, SIDES, THIGH, V, X, Y, aside, elbowBack, flip, flipQ, legMix, legSpan, other, rad, root, shape, side, sideQ, spin, twoHands, wristOf };
