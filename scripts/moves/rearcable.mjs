@@ -99,12 +99,12 @@ export const moves = {
     const b = stand(new Blades(fig, held(fig, log)), { feet: EVEN, hip: 0.866, lean: 3, spine: 0, neck: [-1, -1, -1] }, log), z = b.joint('upper_arm_r').z;
     return cables(b, log, {
       way: (u, s) => ({
-        dir: arc(V(-0.05, -1, 0.42 + apart(s, 0.065)), V(-0.56, 0.83, 0.06 + apart(s, 0.03)), u), elbow: lerp(18, 14, u),
+        dir: arc(V(-0.05, -1, 0.42 + apart(s, 0.065)), V(-0.56, 0.83, 0.06 + apart(s, 0.03)), u), elbow: lerp(18, 14, u) + 26 * Math.sin(Math.PI * u) ** 2,
         pole: through([[0, V(-0.55, 0, -0.85)], [0.5, V(-0.5, -0.85, -0.3)], [1, V(-0.8, -0.45, 0.4)]], u), axis: through([[0, V(0.28, -0.18, -0.94)], [0.5, V(-0.1, -1, 0.1)], [1, V(-0.5, -0.5, 0.7)]], u),
       }),
       pulley: { x: 1.13, y: 0.25, z: z + 0.8 }, cross: true, own: true, picked: 2,
       shoulders: [{ protraction: 6, elevation: -2 }, { protraction: -8, elevation: 4 }], body: (u) => b.blades({ upward: lerp(0, 28, u) }),
-      rhythm: fromTop({ top: 0.8, down: 2.3, touch: 0.3, up: 1.6 }),
+      rhythm: fromTop({ top: 0.8, down: 2.4, touch: 0.3, up: 1.7 }),
       levels: { deltoid_lateral: 0.9, deltoid_posterior: 0.8, trapezius_lower: 1, trapezius_middle: 0.8, supraspinatus: 0.5, serratus_anterior: 0.45, infraspinatus: 0.4, deltoid_anterior: 0.35 },
     });
   },
@@ -247,7 +247,7 @@ export const moves = {
     const period = 1.6, strides = 3, res = sledWalk(new Blades(fig, held(fig, log, 14)), log, {
       walk: { step: 0.3, duty: 0.64, width: 0.085, yaw: 6, ahead: 0.38, heel: 9, flat: 0.11, off: 0.42, toe: 24, clear: 0.018 }, period, strides, first: 0.5, hip: 0.846 + SLED.top, bob: 0.005, sway: 0.02, turn: 3, drop: 1.6, lean: -5, spine: [1, 1, 1, 0, 0], neck: 2, breath: 0.3,
       hold: { d: V(-0.13, 1, 0.02), bend: 6, axis: V(-1, 0, 0), pole: V(-0.7, 0, 0.7), girdle: { protraction: 2, elevation: 4, upward: 28 } }, long: 2.3, kg: [15],
-      rhythm: tempo([{ id: 'hold', dur: period * strides }]), levels: { deltoid_anterior: 0.9, deltoid_lateral: 1, deltoid_posterior: 0.8, quadriceps: 0.45, trapezius_upper: 0.5, trapezius_lower: 0.4, triceps: 0.25, calves: 0.12, gluteal: 0.12, hamstring: 0.12 },
+      rhythm: tempo([{ id: 'hold', dur: period * strides }]), levels: { deltoid_anterior: 0.9, deltoid_lateral: 1, deltoid_posterior: 0.8, quadriceps: 0.45, trapezius_upper: 0.5, trapezius_lower: 0.4 },
     });
     res.extra.fit = [0.4, 0.8, 1.2];
     return res;
