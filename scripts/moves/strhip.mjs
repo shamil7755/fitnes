@@ -1,20 +1,25 @@
 // Шпагаты, пах и сгибатели бедра. t = 0 — самая узнаваемая поза; у односторонних растягивается правая сторона.
 import { Body, along, at, elbowTo } from './lib/body.mjs';
 import { onBall } from './lib/calves-raise.mjs';
-import { onWaist } from './lib/calves3-hold.mjs';
 import { cycle } from './lib/cycle.mjs';
 import { armTo, wristOf } from './lib/flow-limbs.mjs';
 import { gripFor } from './lib/grip.mjs';
+import { deg, tempo } from './lib/kit.mjs';
+import { floorText } from './stretch2.mjs';
 import { openHand } from './lib/hands.mjs';
-import { LONG, SIDES, V, X, Y, Z, bisect, cm, fingers, flip, flipQ, footLow, lerp, mix, onFeet, onTips, part, rad, round, s5, say, stay, steady, table, trunk } from './lib/hamstretch.mjs';
+import { kneeRise } from './lib/hamstretch-floor.mjs';
+import { LONG, SIDES, V, Y, Z, bisect, cm, fingers, flip, footLow, lerp, onTips, part, round, say, stay, table, trunk } from './lib/hamstretch.mjs';
 import { armsText, onOwnLeg } from './lib/hipmob-seat.mjs';
 import { early, kneeAbove, kneelLunge, late, onHips, onToes } from './lib/quadstretch.mjs';
 import { minimize } from './lib/solve.mjs';
 import { mat } from './lib/still-legstretch.mjs';
-import { hipHeight } from './lib/stretch-pose.mjs';
+import { ankles, hipHeight } from './lib/stretch-pose.mjs';
 import { lay, touch } from './lib/stretch-touch.mjs';
 import { catchFoot, footAxes, onKnee, overKnee, perch, rearTilt, rearToes, shinOnWall } from './lib/strhip-kneel.mjs';
 import { pnf } from './lib/strhip-pnf.mjs';
+import { armsOut, onFingertips, palmsOn, straddle, upTheWall, wideStand } from './lib/strhip-side.mjs';
+import { frogOnHands, sideButterfly } from './lib/strhip-sit.mjs';
+import { blockUnder, onBlocks, onHeel, rearKnee, toesUp } from './lib/strhip-split.mjs';
 import { proneStrap, sideStrap } from './lib/strhip-strap.mjs';
 import { F, kneel, legSpan } from './lib/yoga-floor.mjs';
 import { inside } from './lib/yoga4.mjs';
@@ -142,7 +147,7 @@ export const moves = {
 
   // Лёжа на животе: ремень на подъёме правой стопы идёт над спиной к кистям у головы. Руки тянут его вперёд — колено сгибается, бедро отрывается от коврика
   'n355': (fig, log) => {
-    const M = proneStrap(fig, { lie: { hip: 0.113, pitch: 88, spine: [0, 0, -1, -1, 0], neck: [2, 2, 2], protraction: 4, elevation: 10 }, thigh: [-8, 8], knee: [100, 116], fist: { x: 0.15, y: 0.32, y0: 0.27, z: [0, 0.32] }, elbow: V(-0.7, -0.9, 0.5) }, log), rhythm = stay({ hold: 3, out: 2.4, rest: 0.5, back: 2.8, more: 1.6 });
+    const M = proneStrap(fig, { lie: { hip: 0.113, pitch: 88, spine: [0, 0, -1, -1, 0], neck: [2, 2, 2], protraction: 4, elevation: 10 }, thigh: [-8, 13], knee: [101, 114], fist: { x: 0.15, y: 0.32, y0: 0.27, z: [0, 0.32] }, elbow: V(-0.7, -0.9, 0.5) }, log), rhythm = stay({ hold: 3, out: 2.4, rest: 0.5, back: 2.8, more: 1.6 });
     M.show();
     return cycle(M.b, log, { rhythm, grips: 'rl', pose: (u, t) => M.pose(u, rhythm.breath(t)), levels: { ...FRONT('r'), 'vastus_lateralis@r': 0.8, 'vastus_medialis@r': 0.8, 'vastus_intermedius@r': 0.8 }, gear: M.gear });
   },
@@ -152,5 +157,130 @@ export const moves = {
     const M = sideStrap(fig, { open: [36, 58], lift: [-2, 1], knee: [5, 4], hand: [0.41, 0.35, 0.06], near: [-0.12, 0.24, 0.1], elbow: V(-1, -0.8, 0) }, log), rhythm = stay({ hold: 3, out: 2.4, rest: 0.5, back: 2.8, more: 1.6 });
     M.show();
     return cycle(M.b, log, { rhythm, grips: 'r', pose: (u) => M.pose(u), levels: { 'adductor_longus@r': 1, 'adductor_magnus@r': 1, 'gracilis@r': 1, 'hamstring@r': 0.8 }, gear: M.gear });
+  },
+
+  // ---------- шпагаты ----------
+  // Правая нога впереди: из низкого выпада её пятка медленно скользит вперёд, таз опускается; ладони всё время на блоках, корпус поднимается
+  'n100178': (fig, log) => {
+    const b = new Body(fig), Zk = -0.42, BLOCK = { x: 0.26, z: Zk + 0.65, top: F + 0.15 }, rhythm = stay({ hold: 3, out: 3, rest: 0.6, back: 3.4, more: 1.8, near: 0.94, give: 0.03 });
+    const T = { pitch: [50, 32], spine: [[2, 2, 1, 0, 0], [-4, -5, -4, -2, 0]], neck: [[-7, -7, -6], [0, 0, 0]], protraction: [6, 2], elevation: [0, 0] }, A = (u) => lerp(34, 62, u);
+    let rise = () => 0.044, up = (u) => 72 * u, lean = null, l;
+    const legs = (u, r = rise(u), v = up(u)) => { const rear = rearKnee(b, { a: A(u), z: Zk, rise: r }); l = { rear, front: onHeel(b, 'r', { x: 0.085, yaw: 3, up: v, bend: lerp(80, 6, u) }) }; return l.front; };
+    const body = (u, p = lean?.(u), air = 0) => { trunk(b, T, u, air); if (p !== undefined) b.pitch = p; return legs(u); };
+    b.hipsAt(V(0, 0.45, -0.2)); body(1);
+    { const t = table(6, (u) => { trunk(b, T, u); return [kneeRise(b, (v) => legs(u, v), A(u))]; }); rise = (u) => t(u)[0]; }
+    up = toesUp((u, v) => { trunk(b, T, u); return legs(u, rise(u), v); }, 72);
+    const on = onBlocks(b, body, { ...BLOCK, range: [2, 85] });
+    lean = on.lean;
+    const res = cycle(b, log, { rhythm, pose: (u, t) => { body(u, undefined, rhythm.breath(t)); on.arms(); }, levels: { 'hamstring@r': 1, 'gluteus_maximus@r': 0.5, 'gastrocnemius_medial@r': 0.4, 'gastrocnemius_lateral@r': 0.4, 'iliacus@l': 1, 'psoas_major@l': 1, 'rectus_femoris@l': 0.9, 'vastus_lateralis@l': 0.4, 'vastus_medialis@l': 0.4 }, gear: () => [{ kind: 'mat', width: 0.72, length: 1.95, thick: F, z: 0.1 }, blockUnder('r', BLOCK), blockUnder('l', BLOCK)] });
+    for (const u of [1, 0.8, 0.6, 0.4, 0.2, 0]) { body(u); const r = on.arms(); log(`u ${u}: наклон ${b.pitch.toFixed(0)}°, таз ${say(b.hips())}, пятка z ${cm(l.front.heel)}, носок ${up(u).toFixed(0)}°, колени ${l.front.knee.toFixed(0)} и ${l.rear.knee.toFixed(0)}° (мимо ${l.rear.off.toFixed(1)}), сустав колена ${cm(rise(u))}, плечо ${say(b.joint('upper_arm_r'))}, локоть ${r.bend.toFixed(0)}, мимо ${r.miss.toFixed(1)}, запястье ${wristOf(b, 'r').map((v) => v.toFixed(0)).join('/')}; ${inside(b, ['предплечье r/бедро r', 'кисть r/бедро r', 'предплечье r/корпус', 'бедро r/корпус'])}`); }
+    return res;
+  },
+
+  // Правая нога впереди: из низкого выпада таз уходит назад над левое колено, передняя нога выпрямляется на пятке, корпус с прямой спиной наклоняется; ладони на блоках
+  'n100177': (fig, log) => {
+    const b = new Body(fig), Zk = -0.34, HEEL = Zk + 0.76, BLOCK = { x: 0.25, z: Zk + 0.61, top: F + 0.15 }, rhythm = stay({ hold: 3, out: 2.6, rest: 0.6, back: 3, more: 1.8, near: 0.94, give: 0.03 });
+    const T = { pitch: [50, 62], spine: [[2, 1, 0, 0, 0], [0, -1, -1, -1, -1]], neck: [[-7, -7, -6], [-3, -3, -3]], protraction: [6, 6], elevation: [0, 0] };
+    let rise = () => 0.044, up = (u) => 72 * u, lean = null, l, a;
+    // таз отходит назад ровно настолько, чтобы переднее колено было согнуто на 80 … 6°: у почти прямой ноги это видно до миллиметра, поэтому считается в каждом кадре
+    const legs = (u, r = rise(u), v = up(u)) => {
+      const put = (d) => { a = d; const rear = rearKnee(b, { a, z: Zk, rise: r }); l = { rear, front: onHeel(b, 'r', { x: 0.085, yaw: 3, up: v, z: HEEL }) }; return l.front; };
+      put(bisect((d) => put(d).knee - lerp(80, 6, u), 0, 45, 22));
+      return l.front;
+    };
+    const body = (u, p = lean?.(u), air = 0) => { trunk(b, T, u, air); if (p !== undefined) b.pitch = p; return legs(u); };
+    b.hipsAt(V(0, 0.45, -0.2)); body(1);
+    for (let i = 0; i < 2; i++) {
+      up = toesUp((u, v) => { trunk(b, T, u); return legs(u, rise(u), v); }, 72);
+      const t = table(5, (u) => { trunk(b, T, u); legs(u); const d = a; return [kneeRise(b, (v) => legs(u, v), d)]; });
+      rise = (u) => t(u)[0];
+    }
+    const on = onBlocks(b, body, { ...BLOCK, range: [30, 88] });
+    lean = on.lean;
+    const res = cycle(b, log, { rhythm, pose: (u, t) => { body(u, undefined, rhythm.breath(t)); on.arms(); }, levels: { 'hamstring@r': 1, 'gastrocnemius_medial@r': 0.8, 'gastrocnemius_lateral@r': 0.8, 'soleus@r': 0.4, 'gluteus_maximus@r': 0.5 }, gear: () => [{ kind: 'mat', width: 0.72, length: 1.85, thick: F, z: 0 }, blockUnder('r', BLOCK), blockUnder('l', BLOCK)] });
+    for (const u of [1, 0.8, 0.6, 0.4, 0.2, 0]) { body(u); const r = on.arms(); log(`u ${u}: наклон ${b.pitch.toFixed(0)}°, таз ${say(b.hips())}, заднее бедро ${a.toFixed(1)}°, носок ${up(u).toFixed(0)}°, колени ${l.front.knee.toFixed(0)} и ${l.rear.knee.toFixed(0)}° (мимо ${l.rear.off.toFixed(1)}), сустав колена ${cm(rise(u))}, плечо ${say(b.joint('upper_arm_r'))}, локоть ${r.bend.toFixed(0)}, мимо ${r.miss.toFixed(1)}, запястье ${wristOf(b, 'r').map((v) => v.toFixed(0)).join('/')}; ${inside(b, ['предплечье r/бедро r', 'предплечье r/голень r', 'кисть r/голень r', 'бедро r/корпус'])}`); }
+    return res;
+  },
+
+  // Правая пятка на низкой опоре, нога прямая; левая рука на спинке стула сбоку, правая на бедре поднятой ноги. Корпус с прямой спиной наклоняется от таза
+  'n100179': (fig, log) => {
+    const slant = 8, b = new Body(fig), foot = { x: 0.1, z: 0, yaw: 6 }, STEP = 0.3, CHAIR = { kind: 'stretchchair', x: 0.44, z: 0.14, height: 0.94, half: 0.225, r: 0.016, turn: 90 }, rhythm = stay({ hold: 3, out: 2.2, rest: 0.4, back: 2.6, more: 1.8 });
+    b.grasp({ ...gripFor(fig, CHAIR.r, slant, log), slant }, ['l']);
+    const A = ankles(b, { l: foot }), T = { pitch: [13, 47], spine: [[0, 0, 0, 0, 0], [1, 0, -1, -1, -1]], neck: [[-2, -2, -1], [-5, -5, -5]], protraction: [3, 6], elevation: [-3, 1] };
+    let heel, l;
+    const body = (u, air = 0) => { trunk(b, T, u, air); b.hipsAt(V(0.02, 0.85, -0.04)); hipHeight(b, 'l', A.l, 6); l = { l: b.step('l', foot), r: onHeel(b, 'r', { x: 0.085, y: STEP, yaw: 3, up: 76, bend: 5 }) }; heel = l.r.heel; };
+    body(1);
+    const own = onOwnLeg(b, [{ s: 'r', bone: 'thigh', leg: 'r', k: 0.52, face: V(-0.25, 1, 0), dir: V(0.85, 0, 0.55), pole: V(-1, 0.1, -0.7) }], log);
+    const rail = V(CHAIR.x, CHAIR.height, 0.17), pole = V(0.5, -0.5, -0.8), hold = (iters) => b.reach('l', (h) => [at(h.hold, rail), along(h.dir, Z.clone().negate()), elbowTo(h, pole, 60)], { iters, lim: { hand: [-45, 45] } });
+    b.aimAt('l', rail.clone().add(V(-0.03, 0.08, -0.02)), pole, 0); hold(200);
+    const res = cycle(b, log, { rhythm, pose: (u, t) => { body(u, rhythm.breath(t)); own(); hold(25); return { at: { l: rail } }; }, levels: { 'hamstring@r': 1, 'gluteus_maximus@r': 0.6, 'gastrocnemius_medial@r': 0.5, 'gastrocnemius_lateral@r': 0.5 }, gear: () => [{ kind: 'stepbox', top: STEP, width: 0.42, depth: 0.34, at: [-0.085, round(heel + 0.07)] }, CHAIR] });
+    for (const u of [1, 0.75, 0.5, 0.25, 0]) { body(u); const a = own(), h = hold(60); log(`u ${u}: наклон ${b.pitch.toFixed(0)}°, таз ${say(b.hips())}, пятка z ${cm(heel)}, колени ${l.r.knee.toFixed(0)} и ${l.l.knee.toFixed(0)}°, не достаёт ${l.r.miss.toFixed(1)} ${l.l.miss.toFixed(1)}, тяжесть ${say(b.com())}, плечо ${say(b.joint('upper_arm_r'))}, рука на спинке ${h.error.toFixed(1)} ${b.text('l')}; ${armsText(b, a)}; ${inside(b, ['кисть r/бедро r', 'предплечье l/корпус', 'предплечье r/корпус', 'бедро r/корпус'])}`); }
+    return res;
+  },
+
+  // ---------- пах и поперечный шпагат ----------
+  // Широкая стойка, ладони на коврике под плечами: стопы медленно скользят в стороны, таз опускается, спина остаётся прямой
+  'n100180': (fig, log) => {
+    const b = new Body(fig), rhythm = stay({ hold: 3, out: 2.8, rest: 0.6, back: 3.2, more: 1.8, near: 0.94, give: 0.03 });
+    const T = { pitch: [112, 100], spine: [[0, 0, 0, -1, -1], [0, 0, 0, -1, -1]], neck: [[-4, -4, -4], [-5, -5, -5]], protraction: [6, 6], elevation: [2, 2] }, TIP = { x: 0.21, z: 0.53 };
+    let lean = null, l;
+    const body = (u, p = lean?.(u), air = 0) => { trunk(b, T, u, air); if (p !== undefined) b.pitch = p; l = wideStand(b, { x: lerp(0.44, 0.6, u), z: -0.11, bend: 4 }); };
+    b.hipsAt(V(0, 0.7, -0.11)); body(1);
+    const ramp = (k, w = 0.07) => (k <= -w ? 0 : k >= w ? k : (k + w) ** 2 / (4 * w)), rise = (u) => deg(Math.asin(0.82 * ramp(1 - u / 0.87))), palms = onFingertips(b, (u) => body(u, 105), { tip: TIP, rise }), t = table(8, (u) => [bisect((p) => { body(u, p); const e = palms(u); return e.miss > 0.05 ? -e.miss : e.bend - 7; }, 80, 128, 20)]);
+    lean = (u) => t(u)[0];
+    const res = cycle(b, log, { rhythm, pose: (u, t) => { body(u, undefined, rhythm.breath(t)); palms(u); }, levels: { adductor_longus: 1, adductor_brevis: 1, adductor_magnus: 1, gracilis: 1, hamstring: 0.8 }, gear: () => [{ kind: 'mat', width: 1.85, length: 0.85, thick: F, z: 0.17 }] });
+    for (const u of [1, 0.75, 0.5, 0.25, 0]) { body(u); const r = palms(u); log(`u ${u}: наклон ${b.pitch.toFixed(0)}°, таз ${say(b.hips())}, колени ${l.map((k) => k.knee.toFixed(0)).join(' ')}, не достаёт ${l.map((k) => k.miss.toFixed(1)).join(' ')}, тяжесть ${say(b.com())}, плечо ${say(b.joint('upper_arm_r'))}, локоть ${r.bend.toFixed(0)}, мимо ${r.miss.toFixed(1)}, запястье ${wristOf(b, 'r').map((v) => v.toFixed(0)).join('/')}; ${floorText(b)}`); }
+    return res;
+  },
+
+  // Сидя, ладони на двух блоках перед собой: прямые ноги медленно расходятся пятками по коврику, носки вверх, корпус немного подаётся вперёд
+  'n100181': (fig, log) => {
+    const b = new Body(fig), h = F + 0.1, BLOCK = { x: 0.17, z: 0.4, top: h }, rhythm = stay({ hold: 3, out: 2.8, rest: 0.6, back: 3.2, more: 1.8, near: 0.94, give: 0.03 });
+    const T = { pitch: [15, 24], spine: [[2, 2, 1, 0, 0], [1, 1, 0, -1, -1]], neck: [[-1, -1, -1], [-2, -2, -2]], protraction: [8, 8], elevation: [2, 0] };
+    const body = straddle(b, { T, open: (u) => lerp(44, 66, u), toe: 4 }, log);
+    body(1);
+    const palms = palmsOn(b, BLOCK);
+    let l;
+    const res = cycle(b, log, { rhythm, pose: (u, t) => { body(u, rhythm.breath(t)); palms(); }, levels: { adductor_longus: 1, adductor_brevis: 1, adductor_magnus: 1, gracilis: 1, hamstring: 0.8, gluteus_maximus: 0.4 }, gear: () => [{ kind: 'mat', width: 1.75, length: 1.25, thick: F, z: 0.25 }, blockUnder('r', BLOCK), blockUnder('l', BLOCK)] });
+    for (const u of [1, 0.75, 0.5, 0.25, 0]) { l = body(u); const r = palms(); log(`u ${u}: таз ${say(b.hips())}, колено ${l.knee.toFixed(0)}, пятка ${say(b.joint('foot_r'))}, плечо ${say(b.joint('upper_arm_r'))}, локоть ${r.bend.toFixed(0)}, мимо ${r.miss.toFixed(1)}, запястье ${wristOf(b, 'r').map((v) => v.toFixed(0)).join('/')}; ${floorText(b)}`); }
+    return res;
+  },
+
+  // Сидя, пальцы рук упираются в коврик за спиной, корпус прямой: ноги врозь — пятки тянутся друг к другу и остаются на месте — ноги расходятся дальше
+  'n100191': (fig, log) => {
+    const b = new Body(fig), rhythm = pnf({ first: 0.66 });
+    const T = { pitch: [-2, 3], spine: [[0, -1, -1, -1, 0], [0, -1, -1, -1, 0]], neck: [[1, 1, 1], [0, 0, 0]], protraction: [-8, -8], elevation: [-2, -2] };
+    const body = straddle(b, { T, open: (u) => lerp(42, 64, u), toe: 4 }, log);
+    body(1);
+    const palms = onFingertips(b, (u) => body(u), { tip: { x: 0.26, z: -0.3 }, yaw: 165, rise: () => 60, pole: V(-0.4, 0.1, -1), n: 4 });
+    let l;
+    const res = cycle(b, log, { rhythm, pose: (u, t) => { const k = rhythm.push(t); body(u, rhythm.breath(t), -4 * k); for (const s of SIDES) b.arm[s].elevation += 1.2 * k; palms(u); }, levels: { adductor_longus: 1, adductor_brevis: 1, adductor_magnus: 1, gracilis: 1, hamstring: 0.8 }, gear: () => [{ kind: 'mat', width: 1.75, length: 1.25, thick: F, z: 0.12 }] });
+    for (const u of [1, 0.66, 0.33, 0]) { l = body(u); const r = palms(u); log(`u ${u}: таз ${say(b.hips())}, колено ${l.knee.toFixed(0)}, пятка ${say(b.joint('foot_r'))}, плечо ${say(b.joint('upper_arm_r'))}, локоть ${r.bend.toFixed(0)}, мимо ${r.miss.toFixed(1)}, запястье ${wristOf(b, 'r').map((v) => v.toFixed(0)).join('/')}; ${floorText(b)}`); }
+    return res;
+  },
+
+  // Лёжа, ягодицы у стены, руки в стороны: прямые ноги скользят пятками по стене и раскрываются под своим весом
+  'n100165': (fig, log) => {
+    const b = new Body(fig), rhythm = stay({ hold: 3, out: 3.4, rest: 0.6, back: 4, more: 2, near: 0.94, give: 0.04 }), W = upTheWall(b, { out: (u) => lerp(7, 46, u) }, log);
+    armsOut(b, 40, log);
+    const res = cycle(b, log, { rhythm, pose: (u) => { W.legs(u); }, levels: { adductor_longus: 1, adductor_brevis: 1, adductor_magnus: 1, gracilis: 1, hamstring: 0.8 }, gear: () => [{ kind: 'mat', width: 0.8, length: 1.8, thick: F, z: round(W.wall - 0.92) }, { kind: 'wall', z: round(W.wall + 0.001), width: 1.7, height: 1.25 }] });
+    const foot = b.patch('пятка r', /^(foot|shin)(_ease\d)?_r$/);
+    for (const u of [1, 0.75, 0.5, 0.25, 0]) { const l = W.legs(u); log(`u ${u}: стена ${cm(W.wall)}, таз ${say(b.hips())}, колено ${l.knee.toFixed(0)}, не достаёт ${l.miss.toFixed(1)}, стопа ${say(b.joint('foot_r'))}, от стены ${cm(-b.gap(foot, Z.clone().negate(), -W.wall))}; ${floorText(b)}`); }
+    return res;
+  },
+
+  // На ладонях и широко разведённых коленях: таз плавно уходит назад, к стопам, и вперёд, руки и спина прямые
+  'n100235': (fig, log) => {
+    const M = frogOnHands(fig, { knee: 0.4, foot: { out: 0.02, toe: 0.1 }, swing: [-12, 55], hand: { x: 0.2, z: 0.46, yaw: 6 }, spine: [0, -1, 0, 0, 0], neck: [-4, -5, -5], girdle: { protraction: 6, elevation: -2 } }, log), { b } = M;
+    M.show();
+    const rhythm = tempo([{ id: 'hold', dur: 1 }, { id: 'down', dur: 2.1 }, { id: 'touch', dur: 0.4 }, { id: 'up', dur: 2.3 }]);
+    return cycle(b, log, { rhythm, pose: (u) => { M.body(u); }, levels: { adductor_longus: 1, adductor_brevis: 1, adductor_magnus: 1, gracilis: 1, gluteus_maximus: 0.5 }, gear: () => [{ kind: 'mat', width: 1.4, length: 1.6, thick: F, z: 0.1 }] });
+  },
+
+  // Сидя в «бабочке»: левая ладонь на коврике сбоку, правая за головой; корпус наклоняется влево, правый локоть поднимается к потолку
+  'n654': (fig, log) => {
+    const M = sideButterfly(fig, { z: 0.3, T: { pitch: [1, 0], spine: [[0, 0, 0, 0, 0], [0, 0, 0, 0, 0]], side: [[0, 0, 0, 0, 0], [6, 8, 8, 7, 4]], neck: [[0, 0, 0], [0, 0, 0]], protraction: [0, 0], elevation: [0, 2] }, nape: { s: 0.045, side: 70, tilt: 5 }, pole: [V(-1, 0, 0.1), V(-1, 0.3, 0)], tip: { x: 0.53, z: -0.1 } }, log), { b } = M, rhythm = stay({ hold: 3, out: 2.4, rest: 0.4, back: 2.8, more: 1.8 });
+    M.show();
+    return cycle(b, log, { rhythm, pose: (u, t) => { M.body(u, rhythm.breath(t)); M.arms(u); }, levels: { 'obliques@r': 1, 'quadratus_lumborum@r': 0.6, 'latissimus_dorsi@r': 0.5, 'intercostals@r': 0.5, adductor_longus: 0.35, adductor_magnus: 0.35 }, gear: () => [{ kind: 'mat', width: 1.3, length: 1.1, thick: F, z: 0.1 }] });
   },
 };

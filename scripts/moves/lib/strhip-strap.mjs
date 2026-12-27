@@ -2,13 +2,12 @@
 // Мир: y вверх, пол y = 0; правая сторона — x < 0, работает правая нога. Углы — в градусах, длины — в метрах.
 import * as THREE from 'three';
 import { V, deg, lerp, rad, round } from './kit.mjs';
-import { Body, SIDES, X, Y, Z, along, at, cm, elbowTo, flip, flipQ, spin, xyz } from './body.mjs';
+import { Body, SIDES, X, Y, along, at, cm, elbowTo, flip, flipQ, spin, xyz } from './body.mjs';
 import { ring } from './bands-ring.mjs';
 import { lay } from '../../../src/body/gear/bands.ts';
 import { kneeling } from './base.mjs';
 import { armTo } from './flow-limbs.mjs';
 import { gripFor } from './grip.mjs';
-import { LOOSE } from './hamstretch.mjs';
 import { openHand } from './hands.mjs';
 import { prone, sinkHips } from './pilates4-prone.mjs';
 import { F, SHIN, THIGH, footTurn, legSpan } from './yoga-floor.mjs';
