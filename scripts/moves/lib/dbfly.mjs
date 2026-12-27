@@ -73,16 +73,17 @@ export const round = ({ from, to, bend, high = 0, girdle }) => (u) => {
 export function holdBench(b, { z = -0.24, r = 0.036, slant = 18, pole = V(0.4, 1, 0.1), girdle = { protraction: 0, elevation: 6 } } = {}, log) {
   Object.assign(b.arm.l, girdle);
   b.grasp({ ...gripFor(b.fig, r, slant, log), slant }, ['l']);
-  grab(b, 'l', { p: V(FLAT.width / 2 - r + 0.003, FLAT.top - FLAT.thick / 2, z), axis: V(0, 0, -1), pole, wrist: 0, twists: [0, 40, -40], lim: { deviation: [-28, 32] } }, log);
-  return onEdge(b, 'l', { x: FLAT.width / 2, top: FLAT.top, thick: FLAT.thick }, log);
+  grab(b, 'l', { p: V(FLAT.width / 2 - r + 0.006, FLAT.top - FLAT.thick / 2 - 0.004, z), axis: V(0, 0, -1), pole, wrist: 0, twists: [0, 40, -40], lim: { deviation: [-28, 32] } }, log);
+  return onEdge(b, 'l', { x: FLAT.width / 2, top: FLAT.top, thick: FLAT.thick, board: [FLAT.width * 0.36, 0.012] }, log);
 }
 
-/** Пальцы, взявшиеся за край подушки, ложатся на неё: подушка — брусок вдоль z с закруглёнными краями (r), её бок — в x. */
-export function onEdge(b, s, { x, top, thick, r = 0.024 }, log) {
+/** Пальцы, взявшиеся за край подушки, ложатся на неё: подушка — брусок вдоль z с закруглёнными краями (r), её бок — в x; board — [половина ширины, толщина] доски под подушкой, м; hook — с каких сгибов пальцев начинается подбор, °. */
+export function onEdge(b, s, { x, top, thick, r = 0.024, board = null, hook = [42, 48, 8] }, log) {
   const { fig } = b, FINGERS = ['index', 'middle', 'ring', 'little'], base = structuredClone(b.fingers[s]), y = top - thick / 2;
   const names = [...FINGERS, 'thumb'].flatMap((f) => [1, 2, 3].map((k) => f + '_0' + k)), parts = names.map((n) => fig.select(new RegExp('^' + n + '_' + s + '$'), undefined, 0.4));
-  /** Расстояние до поверхности подушки, м: внутри — отрицательное. */
-  const out = (px, py) => { const qx = Math.abs(px) - (x - r), qy = Math.abs(py - y) - (thick / 2 - r); return Math.hypot(Math.max(qx, 0), Math.max(qy, 0)) + Math.min(Math.max(qx, qy), 0) - r; };
+  /** Расстояние до поверхности бруска, м: внутри — отрицательное. */
+  const slab = (px, py, half, mid, deep, k) => { const qx = Math.abs(px) - (half - k), qy = Math.abs(py - mid) - (deep / 2 - k); return Math.hypot(Math.max(qx, 0), Math.max(qy, 0)) + Math.min(Math.max(qx, qy), 0) - k; };
+  const out = (px, py) => Math.min(slab(px, py, x, y, thick, r), board ? slab(px, py, board[0], top - (thick + board[1]) / 2, thick + board[1], 0.004) : Infinity); // доска — вместе с подушкой над ней: внутри пальцу есть куда выходить
   const gaps = () => { const w = b.world(); return parts.map((p) => { const { P } = fig.surface(w, p); let m = Infinity; for (let i = 0; i < P.length; i += 3) m = Math.min(m, out(P[i], P[i + 1])); return m * 1000; }); };
   const set = (v) => {
     const now = structuredClone(base);
@@ -90,13 +91,13 @@ export function onEdge(b, s, { x, top, thick, r = 0.024 }, log) {
     Object.assign(now, { thumb_01: { ...base.thumb_01, flexion: v[12], abduction: v[13] }, thumb_02: { flexion: v[14] }, thumb_03: { flexion: v[15] } });
     b.fingers[s] = now;
   };
-  const x0 = [...FINGERS.flatMap((f) => [1, 2, 3].map((k) => base[f + '_0' + k].flexion)), base.thumb_01.flexion, base.thumb_01.abduction ?? 0, base.thumb_02.flexion, base.thumb_03.flexion];
-  const pull = (d, w) => (d > 0 ? (w * d) / (1 + d / 25) : d * 3), LIM = [...FINGERS.flatMap(() => [[-20, 90], [0, 100], [0, 70]]), [-45, 55], [-10, 70], [-10, 60], [-10, 60]];
+  const x0 = [...FINGERS.flatMap(() => hook), base.thumb_01.flexion, base.thumb_01.abduction ?? 0, base.thumb_02.flexion, base.thumb_03.flexion];
+  const pull = (d, w) => (d > 0 ? (w * d) / (1 + d / 25) : d * 3), LIM = [...FINGERS.flatMap(() => [[0, 90], [0, 80], [0, 45]]), [-45, 55], [-10, 70], [-10, 60], [-10, 60]];
   /** Куда смотрит большой палец: поперёк подушки, к её середине. */
   const across = () => { const w = b.world(), { P } = fig.surface(w, parts[14]), c = V(0, 0, 0), from = b.joint('thumb_01_' + s, w); for (let i = 0; i < P.length; i += 3) c.add(V(P[i], P[i + 1], P[i + 2])); const d = c.multiplyScalar(3 / P.length).sub(from).normalize(); return [Math.max(0, Math.abs(d.z - 0.35) - 0.25) * 30, Math.min(0, -d.x * Math.sign(from.x) - 0.6) * 30]; };
   const res = minimize(x0, (v) => {
     set(v);
-    return [...across(), ...gaps().map((d, i) => pull(d + 1.5, i >= 12 ? [0.05, 0.4, 0.8][i - 12] : [0.15, 0.6, 0.8][i % 3])), ...v.map((a, i) => (a - x0[i]) * 0.04), ...[0, 1, 2, 3, 4, 5, 6, 7, 8].map((i) => (v[i] - v[i + 3]) * 0.03)];
+    return [...across(), ...gaps().map((d, i) => pull(d + 1.5, i >= 12 ? [0.05, 0.4, 0.8][i - 12] : [0.15, 0.6, 0.8][i % 3])), ...v.map((a, i) => (a - x0[i]) * 0.04), ...[0, 1, 2, 3, 4, 5, 6, 7, 8].map((i) => (v[i] - v[i + 3]) * 0.12)];
   }, LIM, { h: 0.2, iters: 50 });
   set(res.x);
   log?.(`пальцы на краю подушки, мм до неё: ${gaps().map((g, i) => `${names[i]} ${g.toFixed(1)}`).join(', ')}; углы ${res.x.map((a) => a.toFixed(0)).join(' ')}`);
@@ -167,7 +168,8 @@ export function pullover(b, log, { arc, bend, tip, crease = [45, 40], roll = -14
  * size — [половина гантели «под ключ», длина головы], edge — скругление её граней, z — насколько рукояти ближе к ногам, чем плечевые суставы, внизу и наверху, м; straight — сгиб локтя наверху, press — сколько мм остаётся до груди.
  */
 export function tate(b, log, { size: [r, len], edge = Math.min(0.013, r * 0.2), z: [near, far], straight = 14, start = 95, press = 2, girdle = [-14, -10], half = 0.064, rhythm, levels, gear }) {
-  const L = half + len, chest = b.surface(b.patch('под гантелями', /^(spine|scapula|clavicle|pelvis|upper_arm)/, (p, n) => n[2] > 0 && p[1] > 1.0)), way = (f) => ({ x: -((L - edge) * Math.cos(f) + (r - edge) * Math.sin(f) + edge * 0.9) - 0.0005, axis: V(-Math.cos(f), Math.sin(f), 0) });
+  const L = half + len, chest = b.surface(b.patch('под гантелями', /^(spine|scapula|clavicle|pelvis|upper_arm)/, (p, n) => n[2] > 0 && p[1] > 1.0)), out = (f) => Math.max(...[0, 30, 60, 90].map((d) => (L - edge) * Math.cos(f) + (r - edge) * Math.sin(f) + edge * Math.cos(rad(d) - f)), (L + 0.0006) * Math.cos(f) + r * 0.8 * Math.sin(f)); // край головы со скруглением и её надпись
+  const way = (f) => ({ x: -out(f) - 0.0004, axis: V(-Math.cos(f), Math.sin(f), 0) });
   let lean = 8, high = 1.05, low = start, e, worst = 0;
   const solve = (u, iters = 60) => {
     blades(b, [lerp(girdle[0], girdle[1], u)]);

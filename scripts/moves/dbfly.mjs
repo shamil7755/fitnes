@@ -89,9 +89,9 @@ export const moves = {
 
   // Затылок у края скамьи, плечи отклонены к голове: гантели уходят за голову
   'n938': (fig, log) => {
-    const bench = { ...FLAT, from: -0.262, length: 1.06 }, b = blades(onBench(person(fig, 6, { r: KNURL }, log), { bench, sink: LYING.sink, spine: LYING.arch, feet: LYING.feet }, log), [-4, -4]);
+    const bench = { ...FLAT, from: -0.25, length: 1.05 }, b = blades(onBench(person(fig, 6, { r: KNURL }, log), { bench, sink: LYING.sink, spine: LYING.arch, feet: LYING.feet }, log), [-4, -4]);
     const u = upper(19), m = square(u, V(-0.07, 0, -1));
-    return elbows(fig, log, { b, grips: 'r', rhythm: tempo(LOW), levels: TRI, arm: (k) => ({ u, m, bend: lerp(110, 19, k), twist: 0, wrist: 0 }), gear: (body, frames) => [{ kind: 'bench', ...bench, alone: true }, ...dumbbells(8)(body, frames)] });
+    return elbows(fig, log, { b, grips: 'r', rhythm: tempo(LOW), levels: TRI, arm: (k) => ({ u, m, bend: lerp(106, 19, k), twist: 0, wrist: 0 }), gear: (body, frames) => [{ kind: 'bench', ...bench, alone: true }, ...dumbbells(8)(body, frames)] });
   },
 
   // Ладони смотрят к ногам, плечи отвесны
@@ -100,12 +100,12 @@ export const moves = {
     return elbows(fig, log, { b, grips: 'r', rhythm: tempo(LOW), levels: TRI, arm: (k) => ({ u, m, bend: lerp(126, 19, k), twist: -70, wrist: 0 }), gear: (body, frames) => [BENCH, ...dumbbells(8)(body, frames)] });
   },
 
-  // Спинка 45°, гантели проходят по бокам головы за неё
+  // Спинка 45°, гантели проходят по бокам головы за неё и не задевают верх спинки
   'n1079': (fig, log) => {
     const bench = { top: 0.43, width: 0.29, thick: 0.07, tilt: 45, back: 0.84, seat: 0.36, rise: 8 };
     const b = blades(onBench(person(fig, 6, { r: KNURL }, log), { bench, sink: { ...SITTING.sink, seat: 0.013 }, spine: [-2, -3, -3, -2, 0], feet: { x: 0.27, z: 0.8, yaw: 22 } }, log), [0, 2]);
-    const u = upper(16), m = square(u, V(-0.07, 0, -1));
-    return elbows(fig, log, { b, grips: 'r', rhythm: tempo(LOW), levels: TRI, arm: (k) => ({ u, m, bend: lerp(114, 19, k), twist: 0, wrist: 0 }), gear: (body, frames) => [inclineGear(body, bench, { adjust: true }), ...dumbbells(8)(body, frames)] });
+    const u = upper(20), m = square(u, V(-0.07, 0, -1));
+    return elbows(fig, log, { b, grips: 'r', rhythm: tempo(LOW), levels: TRI, arm: (k) => ({ u, m, bend: lerp(104, 19, k), twist: 0, wrist: 0 }), gear: (body, frames) => [inclineGear(body, bench, { adjust: true }), ...dumbbells(8)(body, frames)] });
   },
 
   // Скамья с обратным наклоном, плечи отвесны, большие пальцы опускаются к ушам
