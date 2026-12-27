@@ -1,15 +1,16 @@
 // Трицепс со свободным весом: французские жимы лёжа и над головой, кикбэки, разгибания с цепями, санями и полотенцем.
 import { V, lerp, tempo } from './lib/kit.mjs';
 import { Body, cm } from './lib/body.mjs';
-import { onBench, sit, square, stand } from './lib/base.mjs';
+import { onBench, onThigh, sit, square, stand } from './lib/base.mjs';
 import { cycle } from './lib/cycle.mjs';
 import { KNURL, elbows } from './lib/elbow.mjs';
 import { gripFor } from './lib/grip.mjs';
 import { cup, dress } from './lib/hands.mjs';
 import { blades, onDecline, onFloor } from './lib/presses.mjs';
-import { flat, person } from './lib/barbench.mjs';
+import { person } from './lib/barbench.mjs';
+import { deskGear, onDesk } from './lib/chainbench.mjs';
 import { matGear } from './lib/supine.mjs';
-import { KETTLES, R, ballGap, chinTop, cupped, girdle, horned, nearHead, skull, straight, through, toHead, upper } from './lib/freetri.mjs';
+import { KETTLES, R, ballGap, chestToThighs, chinTop, cupped, girdle, handOnShin, horned, kickback, nearHead, skull, straight, through, toHead, upper } from './lib/freetri.mjs';
 import { FLAT, LYING } from './bench-press.mjs';
 import { STANCE } from './biceps.mjs';
 
@@ -20,6 +21,13 @@ const LOW = [{ id: 'touch', dur: 0.3 }, { id: 'up', dur: 1.3 }, { id: 'top', dur
 const pause = (more) => tempo(LOW.map((p) => ({ ...p, dur: more[p.id] ?? p.dur })));
 const OVERHEAD = { triceps: 1, deltoid_anterior: 0.3, abs: 0.2 };
 const DECK = { top: 0.47, tilt: 15, width: 0.29, thick: 0.075, head: -0.42, length: 1.2 };
+
+/** Прямая скамья, на конце которой сидят. */
+const SEAT = { kind: 'bench', top: 0.43, width: 0.28, length: 1.1, thick: 0.08, from: -1.0, alone: true };
+/** Ладони друг к другу, рукоять гантели. */
+const held = (fig, log, slant = 6) => new Body(fig, { ...gripFor(fig, KNURL, slant, log), slant });
+/** Сидя на конце скамьи, корпус лежит почти на бёдрах, спина прямая, взгляд вперёд. */
+const folded = (b, log) => { sit(b, { top: SEAT.top, z: 0, lean: 66, spine: [3, 4, 4, 3, 2], neck: [-11, -11, -9], feet: { x: 0.12, z: 0.53, yaw: 8 }, seat: [-0.2, 0.1] }, log); log(`от груди до бёдер ${chestToThighs(b).toFixed(1)} см`); return b; };
 
 export const moves = {
   // ---------- лёжа со штангой ----------
@@ -106,5 +114,32 @@ export const moves = {
     const res = cycle(b, log, { rhythm: tempo(LOW), pose, levels: OVERHEAD, gear: () => [{ kind: 'kettlebell', kg }] });
     for (const k of [0, 0.25, 0.5, 0.75, 1]) { const { r, ball } = pose(k), h = b.hand('r'); log(`${k}: шар ${ball.toArray().map(cm).join(' ')}, до тела ${cm(ballGap(b, ball, KETTLES[kg].ball))} см, локоть ${h.elbow.toArray().map(cm).join(' ')}, ошибка ${r.error.toFixed(1)}, ${b.text()}`); }
     return res;
+  },
+
+  // ---------- кикбэки ----------
+  // Сидя на конце скамьи, работает одна рука, другая ладонь лежит на голени
+  'n627': (fig, log) => {
+    const b = folded(held(fig, log), log);
+    handOnShin(b, {}, log);
+    return kickback(fig, b, log, { only: true, levels: { 'triceps@r': 1, 'deltoid_posterior@r': 0.35 }, gear: [SEAT] });
+  },
+
+  // То же двумя руками
+  'n629': (fig, log) => kickback(fig, folded(held(fig, log), log), log, { levels: { triceps: 1, deltoid_posterior: 0.35 }, gear: [SEAT] }),
+
+  // Стоя в наклоне, свободная рука опирается о бедро ноги, стоящей впереди
+  'n750': (fig, log) => {
+    const b = held(fig, log);
+    stand(b, { feet: { r: { x: 0.1, z: -0.12, yaw: 6 }, l: { x: 0.1, z: 0.14, yaw: 5 } }, hip: 0.79, lean: 70, spine: [2, 2, 1, 0, 0], neck: [-10, -10, -10], load: [[0.1, V(-0.2, 0.9, -0.2)]] }, log);
+    onThigh(b, 'l', { k: 0.72, up: V(0.25, 0.4, 1), pole: V(1, 0.3, -0.4), slant: 0 }, log);
+    return kickback(fig, b, log, { only: true, levels: { 'triceps@r': 1, 'deltoid_posterior@r': 0.35, lower_back: 0.3 }, gear: [] });
+  },
+
+  // Грудью на спинке, поднятой на 60°: тело от головы до пят — почти прямая, лопатки сведены, плечи позади корпуса
+  'n1337': (fig, log) => {
+    const desk = { top: 0.41, width: 0.27, thick: 0.07, back: 0.88, seat: 0.2, rise: 4, tilt: 60 }, b = girdle(held(fig, log), -10, -2);
+    b.setArms({ flexion: -40, abduction: 10, elbow: 10, protraction: -10, elevation: -2 });
+    onDesk(b, desk, { over: 0.02, neck: [-3, -3, -3], feet: { x: 0.27, yaw: 12, heel: 34, knee: 7 } }, log);
+    return kickback(fig, b, log, { rise: 0.02, levels: { triceps: 1, deltoid_posterior: 0.35, rhomboids: 0.35 }, gear: [deskGear(desk)] });
   },
 };

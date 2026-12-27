@@ -1,7 +1,10 @@
 // Французские жимы со штангой: рука с прямым или EZ-грифом, у которой работает только локоть, и место, где гриф останавливается — лоб, подбородок, пол.
-import { V, rad, round } from './kit.mjs';
+import { V, rad, round, tempo } from './kit.mjs';
 import { X, along, cm, facing, spin, toLine } from './body.mjs';
+import { palmOnShin } from './asana-pose.mjs';
 import { elbowOnly, ezAxis, ezBar, square } from './base.mjs';
+import { dumbbells, elbows } from './elbow.mjs';
+import { openHand, planted } from './hands.mjs';
 import { minimize } from './solve.mjs';
 
 export const R = 0.014, BACK = V(0, 0, -1); // радиус грифа; к голове, если человек лежит, и назад, если стоит
@@ -128,3 +131,34 @@ export const ballGap = (b, c, ball) => {
   for (let i = 0; i < P.length; i += 3) m = Math.min(m, Math.hypot(P[i] - c.x, P[i + 1] - c.y, P[i + 2] - c.z));
   return m - ball;
 };
+
+// ---------- кикбэки ----------
+/** Кикбэк начинается с прямых рук: по ним он узнаётся на картинке. Пауза наверху — почти секунда. */
+export const KICK = tempo([{ id: 'top', dur: 0.8 }, { id: 'down', dur: 1.9 }, { id: 'touch', dur: 0.3 }, { id: 'up', dur: 1.3 }]);
+/** Плечо стоит вдоль корпуса, предплечье поднимается от отвеса (bend[0]) до одной линии с плечом. out — плечо наружу, rise — насколько локоть выше плечевого сустава (на 1 м длины). */
+export function kickback(fig, b, log, { out = 0.2, rise = 0.09, swing = -0.12, bend = [94, 12], only = false, kg = 8, levels, gear }) {
+  const u = V(-out, rise, -1).normalize(), m = square(u, V(swing, -1, 0));
+  return elbows(fig, log, {
+    b, only, grips: 'r', rhythm: KICK, levels, arm: (k) => ({ u, m, bend: bend[0] + (bend[1] - bend[0]) * k, twist: 4, wrist: 0 }),
+    gear: (body, frames) => [...dumbbells(kg, only ? { only: 'r' } : {})(body, frames), ...gear],
+  });
+}
+
+/** Сколько от груди и живота до бёдер у сидящего в наклоне, см. */
+export const chestToThighs = (b) => {
+  const P = b.surface(b.patch('belly', /^(spine|pelvis)/, (p, n) => p[1] > 1.0 && n[2] > 0.3)), T = b.surface(b.patch('laps', /^(thigh|shin)/, (p, n) => p[1] > 0.45 && n[2] > 0.2));
+  let m = Infinity;
+  for (let i = 0; i < P.length; i += 9) for (let k = 0; k < T.length; k += 9) m = Math.min(m, Math.hypot(P[i] - T[k], P[i + 1] - T[k + 1], P[i + 2] - T[k + 2]));
+  return m * 100;
+};
+/** Свободная левая ладонь лежит на голени своей ноги, пальцы к стопе; up — запястье над голеностопом, м. */
+export function handOnShin(b, { up = 0.2, round: side = 30, turn = 6, pole = V(1, 0.1, -0.5), curl = [6, 8, 6] } = {}, log) {
+  const H = openHand(b.fig, { spread: 2, curl }, null), on = palmOnShin(b, 'l', H, { up, round: side, turn }, log);
+  b.aimAt('l', on.p, pole, -80);
+  b.fingers.l = on.wrap();
+  let r;
+  for (let i = 0; i < 4; i++) r = planted(b, 'l', { p: on.p, q: on.q, pole, wrist: -30, lim: { deviation: [-25, 25] } }, { iters: 120 });
+  const h = b.hand('l');
+  log(`ладонь на голени: мимо ${(h.wrist.distanceTo(on.p) * 1000).toFixed(1)} мм, ошибка ${r.error.toFixed(1)}, кисть довёрнута на ${r.tilt.toFixed(0)}°, локоть ${h.elbow.toArray().map(cm).join(' ')}, ${b.text('l')}`);
+  return b;
+}
