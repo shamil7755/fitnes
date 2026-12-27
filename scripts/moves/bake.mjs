@@ -1,10 +1,11 @@
 // Рассчитать движение упражнения: node scripts/moves/bake.mjs bench-press [ещё имена] [--model=файл.glb]
 // Результат — src/body/moves/<имя>.json: повороты суставов по кадрам, путь снаряда, скамья или тренажёр.
 // Хранятся только суставы, которые двигаются; левая сторона — лишь там, где она не отражение правой.
-// Рывки в один кадр сглаживаются сами; --raw — записать как решено.
+// Рывки в один кадр сглаживаются сами, лента, которая перескакивает между кадрами, закрепляется; --raw — записать как решено.
 // Упражнение — свой файл scripts/moves/<имя>.mjs или строка в файле своей группы (biceps.mjs, triceps.mjs, …).
 import fs from 'node:fs';
 import path from 'node:path';
+import { kept, moments, steady, tell } from './lib/bandturn.mjs';
 import { loadFigure, ROOT } from './lib/figure.mjs';
 import { heal } from './lib/heal.mjs';
 import { ease, encode, round } from './lib/keys.mjs';
@@ -40,6 +41,14 @@ for (const name of names) {
   const hull = [...new Set(best.map((b) => b.p.map((v) => round(v, 1e3)).join()))].map((s) => s.split(',').map(Number));
   const { root, sided, still, joints, keys, path: way } = encode(rig, poses, shifts);
   const { bar, ...rest } = res.extra;
+  // Лента переворачивается или выходит из другого конца кулака между соседними кадрами: её путь закрепляется на всё движение (lib/bandturn.mjs).
+  if (!('raw' in opt) && Array.isArray(rest.gear)) rest.gear = rest.gear.map((g) => {
+    if (g.kind !== 'band') return g;
+    const r = steady(g, moments(rest, poses.length)), fps = rest.fps ?? 15;
+    if (r.gear !== g) console.log(`лента перескакивала (${tell(r.before, fps)}) и закреплена: ${kept(r.gear)}${r.bent > 105 ? `; у кулака она загибается назад на ${(r.bent - 90).toFixed(0)}° — посмотрите её вблизи` : ''}`);
+    if (r.left.length) console.log(`ЛЕНТА ПЕРЕСКАКИВАЕТ: ${tell(r.left, fps)}`);
+    return r.gear;
+  });
   const out = {
     id: name, fps: 15, count: poses.length, duration: res.tempo.total,
     root, hull, ...(sided ? { sided } : {}), still, joints, keys, ...(way ? { path: way } : {}),

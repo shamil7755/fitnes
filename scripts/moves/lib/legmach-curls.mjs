@@ -5,10 +5,12 @@ import { cycle } from './cycle.mjs';
 import { holdOn, kneeOf, legAt, leverOf, ray, rollerGap, rollerOn } from './curls-legs.mjs';
 import { gripFor } from './grip.mjs';
 import { dress, openHand, planted } from './hands.mjs';
-import { ring, strap } from './bands-ring.mjs';
+import { ring } from './bands-ring.mjs';
 import { handGap, handMesh, partnerHand, spot } from './legmach-partner.mjs';
 import { nearest, skinOf } from './pilates2-mat.mjs';
 import { root } from './solve.mjs';
+import * as THREE from 'three';
+import { lay } from '../../../src/body/gear/bands.ts';
 
 const say = (p) => p.toArray().map(cm).join(' ');
 
@@ -90,8 +92,63 @@ export function onSides(b, log, { front, elbow = 9, spine, neck, girdle = [-3, -
 /** От плечевого сустава до запястья, если локоть согнут на e °. */
 function reachOf(fig, e) { const J = (n) => fig.rig.joints[fig.rig.index.get(n)], f = J('forearm_r'); return J('radius_r').offset.clone().add(J('hand_r').offset).applyAxisAngle(f.dof[0][1], rad(e)).add(f.offset).length(); }
 
+const between = (table, u) => { const x = u * (table.length - 1), i = Math.min(table.length - 2, Math.floor(x)); return lerp(table[i], table[i + 1], x - i); };
 /**
- * Сгибание ног сидя с резиной: петля лежит за голенями у голеностопов и уходит вперёд к стойке у пола.
+ * Резина, обвязанная вокруг лодыжек: кольцо на каждой (above — от голеностопа до его середины), от наружной стороны колец две ветви идут к стойке post, к высоте high.
+ * Пока ноги сгибаются, резина тянет голень то поперёк, то почти вдоль: петля за голенями перескочила бы вперёд, а ветвь прошла бы сквозь стопу. Поэтому
+ * ветвь привязана к кольцу сбоку и поворачивается вокруг этого места, а стопу обходит снаружи: наружный край стопы отодвигает её, как настоящую ленту.
+ * legs(u) ставит ноги. Возвращает { tracks(u) — после legs(u), gear(tracks) }.
+ */
+export function tiedBand(b, legs, { above, post, high, width, thick = 0.0045, tight }, log) {
+  const X = V(1, 0, 0), W = width / Math.sqrt(1.2), part = b.patch('foot r', /^(shin|foot|toes)(_ease\d)?_r$/), at = new Map([...part.ids].map((v, i) => [v, i])), faces = [];
+  for (let i = 0; i < b.fig.index.length; i += 3) { const t = [0, 1, 2].map((k) => at.get(b.fig.index[i + k])); if (t.every((v) => v !== undefined)) faces.push(t); }
+  legs(0);
+  const rings = SIDES.map((s) => ring(b, s, 'shin', { above, reach: 0.04 })), R = rings[0], out = R.skin.r[(R.skin.r.length - 1) / 2][18] / 1000; // наружу у правой ноги — против местной x
+  const end = V(-post.r, high, post.z), v = () => V(0, 0, 0);
+  /** Начало правой ветви, направление к стойке (без бокового), ребро ленты. */
+  const start = () => {
+    const [x, y, z, ...q] = R.pose(b.world()), a = V(-out - 0.0045, 0, 0).applyQuaternion(new THREE.Quaternion(...q)).add(V(x, y, z)), s = end.clone().sub(a).setX(0).normalize();
+    return { a, s, r: s.clone().cross(X), far: end.clone().sub(a).dot(s) };
+  };
+  // точки стопы на пути ветви: [на каком расстоянии от начала, насколько наружу от прямой, расстояние до стойки]; самая дальняя от прямой — место, где ветвь огибает стопу
+  const N = 40, foots = Array.from({ length: N + 1 }, (_, i) => {
+    legs(i / N);
+    const P = b.surface(part), { a, s, r, far } = start(), side = [], p = v(), q = v();
+    for (const l of [-0.5, -0.25, 0, 0.25, 0.5]) for (const t of faces) for (let e = 0; e < 3; e++) {
+      p.fromArray(P, t[e] * 3).sub(a); q.fromArray(P, t[(e + 1) % 3] * 3).sub(a);
+      const h = p.dot(r) - l * W, d = q.dot(r) - l * W;
+      if (h < 0 === d < 0) continue;
+      p.lerp(q, h / (h - d));
+      const k = p.dot(s);
+      if (k > 0.03 && k < far) side.push([k, -p.x - ((-end.x + a.x) * k) / far + 0.006, far]);
+    }
+    return side;
+  });
+  const calm = (list) => list.map((_, i) => { let s = 0, n = 0; for (let d = -3; d <= 3; d++) { const w = 4 - Math.abs(d); s += list[Math.min(N, Math.max(0, i + d))] * w; n += w; } return s / n; });
+  // ближе 11 см к началу место не ставим: там лента ещё расправляется
+  const most = foots.map((f) => f.reduce((m, c) => (c[1] > m[1] ? c : m), [0, 0])), on = most.map((m, i) => (m[1] > 0 ? i : -1)).filter((i) => i >= 0), near = (i) => on.reduce((m, j) => (Math.abs(j - i) < Math.abs(m - i) ? j : m), on[0] ?? 0);
+  const along = calm(most.map((m, i) => Math.max(0.11, m[1] > 0 ? m[0] : most[near(i)][0]))), aside = calm(foots.map((f, i) => f.reduce((m, [k, d, far]) => Math.max(m, d * (k < along[i] ? along[i] / k : (far - along[i]) / (far - k))), 0)));
+  log(`ветвь обходит стопу: ${[0, 0.2, 0.4, 0.6, 0.8, 1].map((u) => `${cm(between(along, u))}/${cm(between(aside, u))}`).join(', ')} см от начала / наружу`);
+  const pose = (p, x, r) => { const y = r.clone().cross(x).normalize(), z = x.clone().cross(y), q = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(x, y, z)); return [...p.toArray(), ...q.toArray()].map((n) => round(n)); };
+  const other = ([x, y, z, a, c, d, w]) => [-x, y, z, a, -c, -d, w].map((n) => round(n)); // отражение: местная x смотрит от стойки, как и нужно ветви, которая уходит от неё
+  return {
+    tracks(u) {
+      const { a, s, r, far } = start(), k = between(along, u), g = a.clone().addScaledVector(s, k); g.x += ((end.x - a.x) * k) / far - between(aside, u);
+      const to = g.clone().sub(a).normalize(), on = end.clone().sub(g).normalize(), tie = pose(a, to, r), side = pose(g, to.clone().add(on).normalize(), r);
+      return { ankleA: R.pose(b.world()), ankleB: rings[1].pose(b.world()), tieA: tie, tieB: other(tie), sideA: side, sideB: other(side) };
+    },
+    gear(tracks) {
+      const hoop = (i) => ({ over: [{ track: `ankle${'AB'[i]}`, skin: rings[i].skin }], loop: true, width, thick }), knot = (track) => ({ track, half: 0.007, squeeze: 0.4 }), foot = (track) => ({ track, half: 0.01 });
+      const strand = { over: [knot('tieA'), foot('sideA'), { at: [0, high, post.z], r: post.r }, foot('sideB'), knot('tieB')], width, thick }, n = tracks.tieA.length;
+      const long = Array.from({ length: n }, (_, i) => lay({ ...strand, rest: 9 }, { at: Object.fromEntries(Object.entries(tracks).map(([k, l]) => [k, l[i]])) }).length), min = Math.min(...long), max = Math.max(...long), rest = round(min / tight);
+      log(`резина: ветви ${(min * 100).toFixed(0)}–${(max * 100).toFixed(0)} см, растянуты в ${tight}–${(max / rest).toFixed(2)} раза`);
+      return [...[0, 1].map((i) => { const g = hoop(i); return { kind: 'band', ...g, rest: round(lay({ ...g, rest: 9 }, { at: { ankleA: tracks.ankleA[0], ankleB: tracks.ankleB[0] } }).length / 1.3) }; }), { kind: 'band', ...strand, rest }];
+    },
+  };
+}
+
+/**
+ * Сгибание ног сидя с резиной: она обвязана вокруг лодыжек и уходит вперёд к стойке у пола.
  * bend, foot — [ноги прямые, стопы у скамьи]; thigh — на сколько ° бёдра приподняты; anchor — стойка: [высота ленты, z].
  */
 export function bandCurl(fig, log, { bend, foot, thigh, yaw = 6, spine, front = 0.2, anchor, rhythm, levels }) {
@@ -100,10 +157,8 @@ export function bandCurl(fig, log, { bend, foot, thigh, yaw = 6, spine, front = 
   const post = { kind: 'post', x: 0, z: anchor[1], r: 0.026, height: 0.36 }, sole = b.patch('soles', /^(foot|toes)/), low = (u) => { legs(u); return cm(b.gap(sole, Y, 0)); };
   log(`стопы над полом ${[0, 0.25, 0.5, 0.75, 1].map(low).join(' → ')} см; колено ${say(b.joint('shin_r'))}, голеностоп в конце ${say(b.joint('foot_r'))}`);
   legs(0);
-  const band = strap('ankle', [ring(b, 'r', 'shin', { above: 0.075, reach: 0.04 }), ring(b, 'l', 'shin', { above: 0.075, reach: 0.04 }), { at: [0, anchor[0], anchor[1]], r: post.r }], { width: 0.042, tight: 1.35 });
-  const res = cycle(b, log, { rhythm, levels, pose: (u) => { legs(u); return { tracks: band.tracks(b.world()) }; }, gear: (_, tracks) => [bench(front), post, band.gear(tracks, log)] });
-  band.drift(res.frames, log);
-  return res;
+  const band = tiedBand(b, legs, { above: 0.075, post, high: anchor[0], width: 0.042, tight: 1.35 }, log);
+  return cycle(b, log, { rhythm, levels, pose: (u) => { legs(u); return { tracks: band.tracks(u) }; }, gear: (_, tracks) => [bench(front), post, ...band.gear(tracks)] });
 }
 
 // ---------- лёжа на животе, рука партнёра на пятке ----------
