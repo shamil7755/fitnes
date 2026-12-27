@@ -9,16 +9,17 @@ const X = V(1, 0, 0), SIDES = ['r', 'l'];
 
 /**
  * Поставить тело: line — излом в тазу (0 — прямая линия, плюс — таз выше, минус — прогиб), knee — сгиб коленей, elbow — сгиб локтей, phi — угол подошв к полу.
- * spot — место правой ладони, how — куда смотрят локти. Начинает с того, как тело стоит сейчас.
+ * spot — место правой ладони, how — куда смотрят локти; если опора — предплечье (lib/matplank.mjs), в spot есть локоть E и длина плеча long, сгиб локтей тогда не нужен.
+ * Начинает с того, как тело стоит сейчас.
  */
 export function fold(b, { line, knee = 3, elbow, phi }, spot, how) {
-  const { fig } = b, L = bones(fig, 'leg', 'r').span(knee), D = bones(fig, 'arm', 'r').span(elbow), A = {};
+  const { fig } = b, L = bones(fig, 'leg', 'r').span(knee), D = spot.E ? spot.long : bones(fig, 'arm', 'r').span(elbow), far = spot.E ?? spot.p, A = {};
   for (const s of SIDES) { b.phi[s] = phi; A[s] = b.sole(s, b.feet[s], phi, 0); }
   Object.assign(b, { yaw: 0, twist: 0 });
   const f = ([pitch, y, z]) => {
     b.pitch = pitch; b.shift.set(0, y, z);
     const W = b.world(), H = b.joint('thigh_r', W), g = V(0, H.y - A.r.p.y, H.z - A.r.p.z).applyQuaternion(spin(X, -pitch)), S = b.prop('r', spot, how).S;
-    return [(H.distanceTo(A.r.p) - L) * 200, (deg(Math.atan2(g.z, g.y)) + line) * 0.5, (S.distanceTo(spot.p) - D) * 200];
+    return [(H.distanceTo(A.r.p) - L) * 200, (deg(Math.atan2(g.z, g.y)) + line) * 0.5, (S.distanceTo(far) - D) * 200];
   };
   const r = newton([b.pitch, b.shift.y, b.shift.z], f, [0.01, 1e-4, 1e-4], 1e-5), W = b.world(), hip = W[b.id('pelvis')];
   b.info = { off: r.size, legs: {} };
