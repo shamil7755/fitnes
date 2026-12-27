@@ -7,9 +7,9 @@ import { armOf, carry, facingHand, offWall, onSphere } from './balls.mjs';
 import { ease, hullOf, mover, tracks, trunk, under } from './plyo-body.mjs';
 import { clamped } from './walks-drill.mjs';
 
-/** Повтор начинается с броска: в 0 мяч уходит из рук. mark — высота метки, wall — где стена. */
+/** Время считается от броска: в 0 мяч уходит из рук; показ начинается двумя кадрами позже — руки уже вытянуты, мяч летит к метке. mark — высота метки, wall — где стена. */
 export function wallBall(fig, log, levels, { T = 2.6, R = 0.17, kg = 6, wall = 0.8, mark = 2.7 } = {}) {
-  const LOW = 1.74, GO = 1.88, SOFT = 0.37, PUSH = T - 0.47, FROM = V(0, 2.1, 0.33), INTO = V(0, 1.87, 0.35), KEEP = 0.72;
+  const LOW = 1.74, GO = 1.88, SOFT = 0.37, PUSH = T - 0.47, FROM = V(0, 2.1, 0.33), INTO = V(0, 1.87, 0.35), KEEP = 0.72, START = 2 / 30;
   const hand = onSphere(fig, R, {}, log), b = new Body(fig, { grip: hand.grip, offset: hand.offset });
   // полёт: время подбирается так, чтобы середина мяча пришла точно в метку
   let CATCH = 0.74, out, back;
@@ -91,10 +91,10 @@ export function wallBall(fig, log, levels, { T = 2.6, R = 0.17, kg = 6, wall = 0
   }
   const spun = curve([[0, 0, -90], [out.to, -24], [CATCH, 0, 0], [T, 0, 0]]), rows = [];
   const res = loop(b, log, {
-    rhythm: tempo([{ id: 'top', dur: CATCH }, { id: 'down', dur: LOW - CATCH }, { id: 'touch', dur: GO - LOW }, { id: 'up', dur: T - GO }]), levels,
+    rhythm: tempo([{ id: 'top', dur: CATCH - START }, { id: 'down', dur: LOW - CATCH }, { id: 'touch', dur: GO - LOW }, { id: 'up', dur: T - GO + START }]), levels,
     gear: () => [{ kind: 'slamball', r: R, kg }, { kind: 'aimwall', z: wall, width: 1.3, height: 2.96, mark: [mark, 0.17] }],
     pose: (time) => {
-      const t = ((time % T) + T) % T;
+      const t = (((time + START) % T) + T) % T;
       place(t); place(t);
       const c = arms(t), ball = t < out.to ? out.at(t) : t < CATCH ? back.at(t) : c, a = (t < CATCH ? spun(t) : 0) * Math.PI / 180, h = b.hand('r');
       rows.push(`${M.text(t)} | мяч ${cm(ball.y)} ${cm(ball.z)}, до тела ${cm(near(ball))}; кисть мимо ${(h.hold.distanceTo(c) * 1000).toFixed(0)} мм, локоть ${b.arm.r.elbow.toFixed(0)}, запястье ${b.arm.r.hand.toFixed(0)}/${b.arm.r.deviation.toFixed(0)}, предплечье ${b.arm.r.supination.toFixed(0)}, ладонь ${h.palm.toArray().map((v) => v.toFixed(2)).join(' ')}, пол ${under(b).toFixed(0)}`);
