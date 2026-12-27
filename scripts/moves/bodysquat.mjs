@@ -1,6 +1,6 @@
 // Приседания с собственным весом: в медленном темпе, с руками за головой, удержания, индийские, на одной ноге, с шагами и прыжками.
 import { V, lerp, rad, round, tempo } from './lib/kit.mjs';
-import { Body, SIDES, X, Y, along, at, cm, elbowTo, xyz } from './lib/body.mjs';
+import { Body, SIDES, X, Y, along, at, cm, elbowTo, spin, xyz } from './lib/body.mjs';
 import { cycle } from './lib/cycle.mjs';
 import { gripFor } from './lib/grip.mjs';
 import { curve, loop } from './lib/jumps-air.mjs';
@@ -9,10 +9,14 @@ import { LOOSE as SOFT } from './lib/posterior-arms.mjs';
 import { openHand } from './lib/hands.mjs';
 import { apart, barOnBack, squatting, stance, tell } from './lib/squat-body.mjs';
 import { BACK, LEVELS, LOOSE, QUADS, armsAhead, mix, quads } from './lib/squats2.mjs';
-import { bisect, together } from './lib/still-glutes.mjs';
+import { akimbo, bisect, together } from './lib/still-glutes.mjs';
 import { ahead, oneLeg, onRight, rolling, smooth, stay, support, swing, swingTo } from './lib/bodysquat.mjs';
 import { under } from './lib/barsquat.mjs';
 import { lay, touch } from './lib/stretch-touch.mjs';
+import { arc, step, stepper } from './lib/bodysquat-steps.mjs';
+import { ease, hullOf, swingArm, tracks, trunk } from './lib/plyo-body.mjs';
+import { KNURL } from './lib/elbow.mjs';
+import { sway } from './lib/lunge-kit.mjs';
 
 /** Дыхание: грудной отдел чуть поднимается на вдохе. */
 const chest = (spine, air) => spine.map((v, i) => v - (i > 1 ? 0.45 * air : 0));
@@ -183,5 +187,91 @@ export const moves = {
     bisect((k) => { T.knee[0] = k; pose(0, 5); return FLOOR - 0.004 - b.gap(knee, Y, 0); }, 95, 135, 14);
     for (const u of [1, 0.75, 0.5, 0.25, 0]) { const r = pose(u, 80); tell(b, log, `u ${u}`, foot); log(`  не достаёт ${r.miss.toFixed(1)}, левое колено ${bendL.toFixed(0)}° ${xyz(b.joint('shin_l'))}, над полом ${cm(b.gap(knee, Y, 0))}, стопа ${xyz(b.joint('foot_l'))}, рука: ошибка ${tip.error.toFixed(1)}, доворот ${tip.tilt.toFixed(0)}°, ${b.text('l')}, мимо ${(b.joint('hand_l').distanceTo(held.follow().p) * 1000).toFixed(1)} мм`); }
     return cycle(b, log, { rhythm: tempo([{ id: 'touch', dur: 0.4 }, { id: 'up', dur: 1.7 }, { id: 'top', dur: 0.4 }, { id: 'down', dur: 2.4 }]), levels: oneLeg({ free: 0 }), pose: (u) => { pose(u); }, gear: () => [{ kind: 'mat', width: 0.72, length: 1.3, thick: FLOOR, z: -0.18 }] });
+  },
+
+  // Правая нога шагает вправо, присед в широкой стойке, толчок — и стопа возвращается; гантель висит в правой руке между ногами, левая рука на поясе
+  'n1415': (fig, log) => {
+    const T = 4.4, kg = 12, b = new Body(fig, { ...gripFor(fig, KNURL, 6, log), slant: 6 }), W = 0.57, NEAR = 0.11, OFF = [1.1, 1.62], ON = [2.2, 2.76], toe = 0.115; // OFF — правая стопа возвращается, ON — шагает в сторону
+    const LOW = 0.35, STAND = 1.75, GO = 2.1, DEEP = 4.1; // до LOW — внизу, к STAND — стоит, с GO — шаг, к DEEP — снова внизу
+    const curveOf = (list) => curve(list, T);
+    const deep = curveOf([[0, 1, 0], [LOW, 1, 0], [1.05, 0.2], [STAND, 0, 0], [GO - 0.1, 0, 0], [ON[1], 0.3], [DEEP, 1, 0]]); // 1 — внизу
+    const right = (t) => {
+      const back = step(t, ...OFF), go = step(t, ...ON), k = t < GO ? 1 - ease(back) : ease(go), air = arc(t < GO ? back : go);
+      return { x: -lerp(NEAR, W, k), z: toe, head: -lerp(12, 24, k), up: 0.045 * air, heel: 16 * arc(step(t, OFF[0] - 0.22, OFF[1] - 0.02)) + 14 * arc(step(t, ON[0] - 0.2, ON[1] + 0.02)), knee: lerp(2, 9, k * deep(t)) };
+    };
+    const left = (t) => ({ x: NEAR, z: toe, head: 22, knee: 9 * deep(t) });
+    // куда человек давит на пол: по этому пути ходит центр тяжести
+    const mid = (NEAR - W) / 2, x = sway([[0, mid], [LOW, mid], [0.7, -W + 0.06], [OFF[0] - 0.03, -W], [OFF[0], NEAR - 0.02], [OFF[1] - 0.02, NEAR + 0.02], [OFF[1] + 0.1, 0], [GO - 0.2, 0], [GO - 0.05, NEAR + 0.02], [ON[1] - 0.02, NEAR + 0.03], [ON[1] + 0.04, -W + 0.06], [ON[1] + 0.4, mid - 0.06], [3.7, mid]], T, 3);
+    b.spine = { flexion: [0, 0, -1, -1, -1] }; b.neck = { flexion: -3 }; b.pitch = 28; b.hipsAt(V(0, 0.6, 0));
+    const pole = V(-1, 0, -0.35);
+    akimbo(b, log); const hip = { arm: { ...b.arm.l }, fingers: b.fingers.l };
+    b.grasp({ ...gripFor(fig, KNURL, 6), slant: 6 }, ['r']);
+    Object.assign(b.arm.r, { protraction: 10, elevation: -4 });
+    { const s = b.joint('upper_arm_r'); b.aimAt('r', V(-0.03, s.y - 0.5, s.z + 0.04), pole, -90); }
+    let first = true;
+    const posture = (t) => {
+      const d = deep(t);
+      b.pitch = lerp(3, 30, d); b.neck = { flexion: lerp(-1, -7, d) }; b.arm.l = hip.arm; b.fingers.l = hip.fingers;
+      const s = b.joint('upper_arm_r'), p = V(b.hips().x - 0.012, s.y - 0.568, s.z + lerp(0.165, 0.05, d));
+      b.reach('r', (h) => [at(h.hold, p, 2000), along(h.dir, V(-1, 0, -0.12).normalize()), elbowTo(h, pole, 100)], { iters: first ? 200 : 50 });
+      first = false;
+    };
+    const load = () => [[kg / 72, b.hand('r').hold]], Z = 0.05;
+    let y = () => 0.95;
+    const M = stepper(b, { feet: { r: right, l: left }, com: (t) => V(x(t), y(t), Z), posture, load });
+    const lv = (t, k, s) => M.level(t, k, V(x(t), 0.9, Z), s), stand = lv(1.9, 8, 'l'), low = lv(0.1, 98), off = lv(OFF[0], 16, 'r'), on = lv(OFF[1], 14, 'l'), go = lv(ON[0], 18, 'l'), land = lv(ON[1], 26, 'r');
+    log(`центр тяжести: стоя ${cm(stand)}, внизу ${cm(low)}, отрыв ${cm(off)}, касание ${cm(on)}, шаг ${cm(go)}, стопа в стороне ${cm(land)}`);
+    y = curveOf([[0, low, 0], [LOW, low, 0], [OFF[0], off], [OFF[1], on], [STAND + 0.1, stand, 0], [GO - 0.05, stand, 0], [ON[0], go], [ON[1], land], [DEEP, low, 0]]);
+    const rows = [], res = loop(b, log, {
+      rhythm: tempo([{ id: 'touch', dur: LOW }, { id: 'up', dur: OFF[1] - LOW }, { id: 'top', dur: ON[0] - OFF[1] }, { id: 'down', dur: T - ON[0] }]), grips: 'r', levels: { ...quads(1), gluteus_maximus: 0.9, gluteus_medius: 0.4, abductors: 0.45, hamstring: 0.3, 'forearm@r': 0.25 },
+      gear: (frames) => [{ kind: 'dumbbells', kg, r: KNURL, only: 'r', spin: b.upright('r', frames[0].world) }],
+      pose: (t) => { M.solve(t); rows.push(M.text(t)); return {}; },
+    });
+    rows.slice(-res.frames.length).filter((_, i) => i % 6 === 0).forEach((r) => log(r));
+    res.extra.hull = hullOf(b, res.frames);
+    return res;
+  },
+
+  // Три приставных шага влево в низкой стойке, разворот на 180° на левой (внешней) стопе, присед; второй круг — то же обратно
+  'n1180': (fig, log) => {
+    const T = 3.6, FROM = 1.1, D = 0.46, S = 0.25, d = 0.27, b = new Body(fig, { grip: openHand(fig, { spread: 5, curl: [7, 10, 8] }).fingers }), x0 = -(2 * S + 3 * d) / 2, B = V(x0 + S + 3 * d, 0, 0); // B — подушечка стопы, на которой он разворачивается
+    const LIFT = 1.4, LAND = 2.04, yaw = 14, air = 0.18, turnOf = (t, a, z) => 180 * ease((t - a) / (z - a));
+    const left = (t) => {
+      const i = Math.min(2, Math.floor(t / D)), k = t < 3 * D ? step(t - i * D, 0, air) : 1, spinning = arc(step(t, LIFT - 0.1, LAND + 0.08));
+      return { x: x0 + S + d * (i + ease(k)), z: 0, head: yaw + turnOf(t, LIFT - 0.06, LAND + 0.02), up: 0.03 * arc(k), heel: 3 + 9 * arc(k) + 13 * spinning, knee: 6 };
+    };
+    const right = (t) => {
+      const i = Math.min(2, Math.floor(t / D)), k = t < 3 * D ? step(t - i * D, air + 0.05, 2 * air + 0.05) : 1, r = step(t, LIFT, LAND), phi = 180 * ease(r), p = V(-2 * S * (1 - 0.32 * Math.sin(Math.PI * ease(r))), 0, 0).applyQuaternion(spin(Y, phi)).add(B);
+      if (t >= LIFT) return { x: p.x, z: p.z, head: -yaw + phi, up: 0.07 * arc(r), heel: 3 + 16 * arc(r), knee: 6 };
+      return { x: x0 - S + d * (i + ease(k)), z: 0, head: -yaw, up: 0.03 * arc(k), heel: 3 + 12 * arc(step(t - i * D, air, 2 * air + 0.07)), knee: 6 };
+    };
+    const go = curve([[-0.15, 0, 0], [0.1, 0.02], [0.1 + D, 0.95 * d], [0.1 + 2 * D, 2 * d], [LIFT, 3 * d - 0.045, 0.42]]), near = curve([[LIFT, S + 0.045, -0.42], [1.74, 0.075, 0], [LAND + 0.08, 0.17], [2.55, S, 0]]);
+    const back = curve([[0, -0.055, 0], [LIFT, -0.05, 0], [1.74, -0.03, 0], [2.4, -0.062, 0], [T, -0.055, 0]]);
+    const place = (t, y) => (t < LIFT ? V(x0 + go(t), y, back(t)) : V(-near(t), 0, back(t)).applyQuaternion(spin(Y, turnOf(t, LIFT - 0.1, LAND + 0.04))).add(B).setY(y));
+    const body = tracks({
+      pitch: [[0, 25, 0], [LIFT - 0.1, 25, 0], [1.75, 19, 0], [2.72, 33, 0], [3.4, 25, 0]], spine: [[0, 6, 0], [2.72, 4, 0]], neck: [[0, -20, 0], [LIFT, -20, 0], [1.75, -14, 0], [2.72, -24, 0], [3.4, -20, 0]],
+      look: [[0, 14, 0], [LIFT - 0.25, 14, 0], [LIFT + 0.15, 30, 0], [LAND, 0, 0], [T - 0.25, 0, 0]],
+    }, T);
+    const arm = tracks({ a: [[0, 30, 0], [LIFT, 30, 0], [1.75, 24, 0], [2.72, 46, 0], [3.4, 30, 0]], out: [[0, 36, 0], [LIFT, 36, 0], [1.75, 24, 0], [2.72, 22, 0], [3.4, 36, 0]], bend: [[0, 74, 0], [LIFT, 74, 0], [1.75, 86, 0], [2.72, 76, 0], [3.4, 74, 0]], inward: [[0, 0, 0], [2.72, 0.35, 0]], twist: -52, hand: -14 }, T);
+    const posture = (t) => { trunk(b, { ...body(t), turn: turnOf(t, LIFT - 0.1, LAND + 0.04) }); swingArm(b, 'r', arm(t)); b.mirror('r', ['arm']); };
+    let y = () => 0.75;
+    b.hipsAt(V(x0, 0.7, 0));
+    const M = stepper(b, { feet: { r: right, l: left }, com: (t) => place(t, y(t)), posture }), lv = (t, k, s) => M.level(t, k, place(t, 0.75), s);
+    const low = lv(T - 1e-6, 60), slide = lv(0.4, 62), turned = lv(1.74, 55, 'l'), deep = lv(2.75, 106);
+    log(`центр тяжести: стойка ${cm(low)}, шаги ${cm(slide)}, разворот ${cm(turned)}, присед ${cm(deep)}; путь по x ${cm(x0)}…${cm(-x0)}`);
+    y = curve([[0, low, 0], [0.4, slide, 0], [LIFT - 0.1, slide, 0], [1.74, turned, 0], [2.72, deep, 0], [2.82, deep, 0], [T, low, 0]]);
+    const rows = [], one = [{ id: 'hold', dur: LIFT - 0.05 - FROM }, { id: 'touch', dur: LAND + 0.05 - LIFT }, { id: 'down', dur: 2.75 - LAND }, { id: 'up', dur: T - 2.75 }, { id: 'hold', dur: FROM }];
+    const res = loop(b, log, {
+      rhythm: tempo([...one, ...one]), levels: { ...quads(1), gluteus_maximus: 0.7, gluteus_medius: 0.9, abductors: 0.5, calves: 0.5, soleus: 0.4, hamstring: 0.3 }, gear: () => [],
+      pose: (time) => {
+        const all = (time + FROM) % (2 * T), n = all >= T - 1e-9 ? 1 : 0, t = Math.max(0, all - n * T);
+        M.solve(t); rows.push(`${time.toFixed(2)} ${M.text(t)}`);
+        if (n) { const h = b.hips(); b.yaw += 180; b.hipsAt(V(-h.x, h.y, -h.z)); }
+        return {};
+      },
+    });
+    rows.slice(-res.frames.length).filter((_, i) => i < T * 30 + 2 && i % 4 === 0).forEach((r) => log(r));
+    res.extra.hull = hullOf(b, res.frames);
+    return res;
   },
 };
