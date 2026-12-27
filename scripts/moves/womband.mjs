@@ -1,13 +1,20 @@
 // Резинки: петля над коленями и на лодыжках, длинная лента в руках.
 import { V, lerp, tempo } from './lib/kit.mjs';
 import { Body } from './lib/body.mjs';
-import { cycle } from './lib/cycle.mjs';
+import { square, stand } from './lib/base.mjs';
 import { clasp } from './lib/bands-clasp.mjs';
+import { strap } from './lib/bands-ring.mjs';
+import { STRAIGHT } from './lib/cabtri.mjs';
+import { cycle } from './lib/cycle.mjs';
+import { elbows } from './lib/elbow.mjs';
+import { KICK } from './lib/freetri.mjs';
 import { atChest } from './lib/lunges2-arms.mjs';
 import { lunges } from './lib/lunges2-step.mjs';
+import { underfoot } from './lib/rotators-band.mjs';
 import { legAlong, legDown, lieOnArm, matGear, palmAhead, ray } from './lib/sidelying.mjs';
 import { squatting, stance, tell } from './lib/squat-body.mjs';
 import { BACK, LOOSE, SQUAT, armsAhead, mix, quads } from './lib/squats2.mjs';
+import { BODY, backPress, behindHead, held, palmOnThigh, sole } from './lib/womband-long.mjs';
 import { aside, behind, legAway } from './lib/womband-stand.mjs';
 import { bandSkin, kneeLoop, kneesApart, loopOn, poses, pulses, thighOut } from './lib/womband.mjs';
 
@@ -108,4 +115,48 @@ export const moves = {
     end: (f) => behind(f, { a: 24 }), lean: 6, roll: 2, rhythm: tempo(OPEN),
     levels: { 'gluteus_maximus@r': 1, 'hamstring@r': 0.5, 'gluteus_medius@r': 0.35, 'gluteus_medius@l': 0.35, lower_back: 0.25 },
   }),
+
+  // ---------- длинная лента в руках ----------
+  // Шаг вперёд, лента за спиной под лопатками и под руками: кулаки идут от груди вперёд и чуть вверх
+  'n100512': (fig, log) => backPress(fig, log, {
+    stance: { feet: { r: { x: 0.12, z: -0.3, yaw: 16 }, l: { x: 0.11, z: 0.1, yaw: 8 } }, hip: 0.846, lean: 6, spine: [0, 0, 0, 0, 0], neck: [-1, -1, -1] }, y: 1.19,
+    from: [0.09, -0.125, 0.15], to: [0.005, -0.045, 0.555], axis: [V(0, -1, 0), V(0, -1, 0)], pole: [V(-0.6, -0.95, -0.2), V(-0.7, -0.75, 0)], girdle: [{ protraction: -10, elevation: -4 }, { protraction: 6, elevation: -4 }],
+    rhythm: tempo(OPEN), levels: { chest: 1, deltoid_anterior: 0.5, triceps: 0.5 },
+  }),
+
+  // Стоит на середине ленты: локти у корпуса, работает только локоть
+  'n100509': (fig, log) => {
+    const thick = 0.0045, b = stand(new Body(fig, held(fig, log)), { feet: { x: 0.105, y: thick, z: 0, yaw: 8 }, hip: 0.874, lean: 1, spine: [0, 0, 0, 0, 0], neck: [0, 0, 0] }, log), u = V(-0.2, -1, 0.05).normalize(), m = square(u, V(-0.1, 0, 1));
+    const res = elbows(fig, log, {
+      b, grips: 'rl', rhythm: tempo([{ id: 'top', dur: 0.5 }, { id: 'down', dur: 2.0 }, { id: 'touch', dur: 0.25 }, { id: 'up', dur: 1.35 }]), levels: { biceps: 1, brachialis: 0.7, brachioradialis: 0.4, forearm: 0.35 },
+      arm: (k) => ({ u, m, bend: lerp(16, 124, k), twist: 88, wrist: 2 }), gear: (body, frames, tracks) => [underfoot(body, frames, tracks, { width: 0.045, thick, tight: 1.12 }, log)],
+    });
+    bandSkin(b, res, log, { body: BODY });
+    return res;
+  },
+
+  // Наклон, правая стопа стоит на конце ленты, левая ладонь на бедре: правое плечо вдоль корпуса, предплечье идёт назад до прямой руки.
+  // Ладонь повёрнута вполоборота назад: иначе в конце прядь выходит вдоль самого кулака и лента переворачивается
+  'n100529': (fig, log) => {
+    const thick = 0.0045, b = new Body(fig, held(fig, log));
+    stand(b, { feet: { r: { x: 0.112, y: thick, z: 0.02, yaw: 5 }, l: { x: 0.13, z: 0.02, yaw: 8 } }, hip: 0.78, lean: 58, spine: [2, 2, 1, 0, 0], neck: [-8, -8, -8] }, log);
+    palmOnThigh(b, 'l', { k: 0.68, dir: V(-0.6, -1, 0.5), pole: V(1, 0.1, -0.3) }, log);
+    const u = V(-0.2, 0.09, -1).normalize(), m = square(u, V(-0.24, -1, 0));
+    const res = elbows(fig, log, {
+      b, only: true, grips: 'r', rhythm: KICK, levels: { 'triceps@r': 1, 'deltoid_posterior@r': 0.35, lower_back: 0.3 }, arm: (k) => ({ u, m, bend: lerp(94, 14, k), twist: -38, wrist: 0 }),
+      gear: (body, frames, tracks) => [strap('kick', [{ fist: 'r' }, ...sole(body, 'r', { world: frames[0].world })], { width: 0.042, thick, loop: false, tight: 1.12 }).gear(tracks, log)],
+    });
+    bandSkin(b, res, log, { body: BODY });
+    return res;
+  },
+
+  // Левый кулак держит ленту за спиной у лопаток, правое плечо у головы смотрит вверх: разгибается только локоть
+  'n100510': (fig, log) => {
+    const u = V(-0.12, 1, 0.02).normalize(), m = square(u, V(0.16, 0, -1));
+    return behindHead(fig, log, {
+      stance: { feet: { x: 0.125, z: 0, yaw: 10 }, hip: 0.872, lean: 0, spine: [0, 0, 0, 0, 0], neck: [3, 2, 0] }, girdle: { r: { protraction: 8, elevation: 8 }, l: { protraction: -4, elevation: 0 } },
+      arm: (k) => ({ u, m, bend: lerp(126, STRAIGHT, k), twist: -80 }), low: { x: -0.01, y: 1.19, axis: V(0.06, -1, 0.13).normalize(), pole: V(0.5, -1, -0.5) },
+      rhythm: tempo([{ id: 'top', dur: 0.6 }, { id: 'down', dur: 2.0 }, { id: 'touch', dur: 0.3 }, { id: 'up', dur: 1.4 }]), levels: { 'triceps_long@r': 1, 'triceps@r': 0.85 },
+    });
+  },
 };

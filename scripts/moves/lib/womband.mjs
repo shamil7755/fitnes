@@ -9,7 +9,7 @@ import { Skin } from './stretch-touch.mjs';
 import { bisect } from './yoga4.mjs';
 
 /** Расстояние от нуля до многоугольника [x, z] в сторону [dx, dz]. */
-function reachTo(poly, dx, dz) {
+export function reachTo(poly, dx, dz) {
   let far = 0;
   poly.forEach(([ax, az], i) => {
     const [bx, bz] = poly[(i + 1) % poly.length], ex = bx - ax, ez = bz - az, d = dx * ez - dz * ex;
@@ -69,15 +69,26 @@ function deepIn({ P }, p) {
   for (let i = 0; i < P.length; i += 3) for (let a = 0; a < 3; a++) { const b = (a + 1) % 3, e = (a + 2) % 3; if (Math.hypot(P[i + b] - c[b], P[i + e] - c[e]) < 0.012) seen[a * 2 + (P[i + a] > c[a] ? 1 : 0)] = 1; }
   return seen.every(Boolean);
 }
+/** Рёбра ленты G в кадре i готового повтора. */
+const ribsAt = (G, extra, i) => { const hand = (g) => g && { p: V(...g), q: new THREE.Quaternion(...g.slice(3)) }; return lay(G, { at: Object.fromEntries(Object.entries(extra.tracks ?? {}).map(([k, l]) => [k, l[i]])), grip: hand(extra.grip?.[i]), gripL: hand(extra.gripL?.[i]) }).ribs; };
+/** На сколько градусов лента поворачивается вокруг своего хода за один кадр: больше 40–50 — плоскость прыгает (между опорами закрутка около 90° и то в одну сторону, то в другую). */
+export function bandTurn({ frames, extra }, log, { gear = extra.gear, name = 'лента' } = {}) {
+  const G = gear.find((g) => g.kind === 'band'), edge = (r) => r[4].clone().sub(r[0]).normalize();
+  let was = ribsAt(G, extra, frames.length - 1), worst = { a: 0 };
+  frames.forEach((f, i) => { const now = ribsAt(G, extra, i); now.forEach((r, k) => { const a = deg(edge(r).angleTo(edge(was[k]))); if (a > worst.a) worst = { a, t: f.t, k }; }); was = now; });
+  log(`${name}: поворот за кадр до ${worst.a.toFixed(0)}° (${worst.t?.toFixed(2)} с, ребро ${worst.k})${worst.a > 45 ? ' — ЛЕНТА ПЕРЕВОРАЧИВАЕТСЯ' : ''}`);
+  return worst;
+}
 /**
  * Не режет ли лента тело: самое глубокое место ленты под кожей по кадрам, мм (плюс — снаружи). body — какие части тела сравнивать.
- * Лента на коже даёт несколько миллиметров; больше 5–6 мм внутрь — полоса проходит сквозь мышцу или кожа выпирает из-под неё.
+ * Лента на коже даёт несколько миллиметров; больше 5–6 мм внутрь — полоса проходит сквозь мышцу или кожа выпирает из-под неё. Заодно проверяется bandTurn.
  */
 export function bandSkin(b, { frames, extra }, log, { gear = extra.gear, body = /^(thigh|shin|pelvis)/, every = 4, name = 'лента' } = {}) {
-  const G = gear.find((g) => g.kind === 'band'), part = b.patch(`кожа ${body}`, body), rows = [], hand = (g) => g && { p: V(...g), q: new THREE.Quaternion(...g.slice(3)) };
+  const G = gear.find((g) => g.kind === 'band'), part = b.patch(`кожа ${body}`, body), rows = [];
+  bandTurn({ frames, extra }, log, { gear, name });
   frames.forEach((f, i) => {
     if (i % every) return;
-    const { ribs } = lay(G, { at: Object.fromEntries(Object.entries(extra.tracks ?? {}).map(([k, l]) => [k, l[i]])), grip: hand(extra.grip?.[i]), gripL: hand(extra.gripL?.[i]) }), skin = new Skin(b.fig.surface(f.world, part));
+    const ribs = ribsAt(G, extra, i), skin = new Skin(b.fig.surface(f.world, part));
     let low = Infinity, at = null, n = 0;
     ribs.forEach((r, k) => { for (const p of r) { let d = skin.gap(p.x, p.y, p.z) * 1000; if (d < -20 && !deepIn(skin, p)) d = -d; if (d < -5) n++; if (d < low) { low = d; at = [k, p]; } } });
     rows.push([low, f.t, at, n]);
