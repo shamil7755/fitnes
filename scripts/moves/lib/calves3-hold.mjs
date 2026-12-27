@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { V, lerp, rad, round, s5 } from './kit.mjs';
 import { X, Y, Z, at, cm, elbowTo, facing, flip, flipQ, spin } from './body.mjs';
-import { onBall } from './calves-raise.mjs';
+import { legLong, onBall } from './calves-raise.mjs';
 import { lay, touch } from './stretch-touch.mjs';
 import { skull } from './neck-skull.mjs';
 
@@ -37,6 +37,25 @@ export function onWaist(b, s, { wrist = -30, up = 0.165, fore = 0, back = 0.25, 
     const { p, q } = held.follow(), n = out.clone().applyQuaternion(turnOf(b, 'pelvis')), mid = palm.clone().applyQuaternion(q).add(p), q2 = new THREE.Quaternion().setFromAxisAngle(n, rad(pivot * lean)).multiply(q), p2 = mid.sub(palm.clone().applyQuaternion(q2));
     return touch(b, s, { follow: () => ({ p: p2, q: q2 }) }, { pole: pole.clone().applyQuaternion(turnOf(b, 'spine_03')), iters, wrist });
   };
+}
+
+/**
+ * Стойка на одной ноге s: стопа — foot (см. onBall, правая сторона), колено согнуто на knee °. Центр тяжести вместе с грузом load() — в точке x (мир), over (z);
+ * свободную ногу ставит free(). Возвращает сгиб колена и сколько не хватило ноги, мм.
+ */
+export function standOn(b, s, foot, { knee = 8, x, over, free, load }) {
+  const L = legLong(b.fig, knee), side = (v) => (s === 'r' ? v.clone() : flip(v)), sideQ = (q) => (s === 'r' ? q : flipQ(q)), p = side(foot.p);
+  let leg;
+  for (let i = 0; i < 20; i++) {
+    const h = b.joint('thigh_' + s);
+    b.shift.y += p.y + Math.sqrt(L * L - (h.x - p.x) ** 2 - (h.z - p.z) ** 2) - h.y;
+    leg = b.legTo(s, { p, q: sideQ(foot.q), pole: side(foot.pole ?? foot.dir), toes: sideQ(foot.toes) });
+    free?.();
+    const c = b.com(load?.() ?? []), dx = x - c.x, dz = over - c.z;
+    if (Math.hypot(dx, dz) < 1e-5 && i) break;
+    b.shift.x += dx; b.shift.z += dz;
+  }
+  return leg;
 }
 
 /** Где голова: сустав и поворот — для снаряда, который на ней надет. */
