@@ -67,7 +67,7 @@ export const kbcleans: Moves = {
   97: {
     id: 'n97',
     alt: 'Человек стоит прямо и держит гирю у плеча дном вверх: кулак сжимает рукоять, шар стоит над ним',
-    views: [{ name: 'Общий вид', view: { az: -24, el: 8 } }, SIDE, BACK],
+    views: [{ name: 'Общий вид', view: { az: 3, el: 8 } }, SIDE, BACK],
     beats: LIFT,
     works: ['Предплечья', 'Плечи и бицепс'],
     tips: [
