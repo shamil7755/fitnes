@@ -19,7 +19,7 @@ export const chainbench: Moves = {
   74: {
     id: 'n74',
     alt: 'Человек лежит на прямой скамье с дугой в спине, штанга опущена на грудь, с концов грифа на пол спускаются тяжёлые цепи',
-    views: [OVER, SIDE, { name: 'Цепи', view: { az: 28, el: 14, at: [-0.7, 0.45, 0.1], dist: 2.4 } }],
+    views: [OVER, SIDE, { name: 'Цепи', view: { az: 28, el: 14, at: [-0.62, 0.55, 0.1], dist: 2.9 } }],
     beats: paused('Пауза на груди'),
     works: PRESS,
     tips: [
@@ -47,7 +47,7 @@ export const chainbench: Moves = {
   148: {
     id: 'n148',
     alt: 'Человек лежит на прямой скамье и держит в руках рукояти блока, с каждой до пола свисает тяжёлая цепь',
-    views: [OVER, SIDE, { name: 'Цепи', view: { az: 130, el: 14, at: [-0.25, 0.5, 0.05], dist: 2.4 } }],
+    views: [OVER, SIDE, { name: 'Цепи', view: { az: 130, el: 14, at: [-0.2, 0.62, 0.05], dist: 3 } }],
     beats: [{ text: 'Вниз — вдох', phases: ['down', 'touch'] }, { text: 'Вверх — выдох', phases: ['up', 'top'] }],
     works: PRESS,
     tips: [
