@@ -3,7 +3,7 @@
 // --list — один лист с картинками для списка (<папка>/list.png). Один браузер на всё, упражнения снимаются по три сразу.
 import path from 'node:path';
 import fs from 'node:fs';
-import { studio } from './lib/serve.mjs';
+import { show, studio } from './lib/serve.mjs';
 
 const args = process.argv.slice(2), opt = Object.fromEntries(args.filter((a) => a.startsWith('--')).map((a) => { const [k, ...v] = a.slice(2).split('='); return [k, v.join('=')]; }));
 const [out, ...ids] = args.filter((a) => !a.startsWith('--')), list = 'list' in opt, size = Number(opt.size ?? (list ? 300 : 360));
@@ -23,9 +23,7 @@ try {
     page.on('console', (m) => ['error', 'warning'].includes(m.type()) && !m.text().includes('404') && console.log(m.type(), m.text().slice(0, 300)));
     for (let id = queue.shift(); id; id = queue.shift()) {
       const views = list || !opt.views ? (info[id]?.views ?? [{ view: { az: 35, el: 12 } }, { view: { az: 90, el: 6 } }, { view: { az: 0, el: 6 } }]).map((v) => v.view) : opt.views.split(',').map((v) => { const [az, el, x, y, z, dist] = v.split(':').map(Number); return { az, el, ...(dist ? { at: [x, y, z], dist } : {}) }; });
-      await page.goto(`${SCENE}?id=${id}&theme=${opt.theme ?? ''}&margin=${list ? 0.01 : 0.04}`);
-      await page.waitForFunction(() => window.ready || window.failed, null, { timeout: 60000 });
-      const failed = await page.evaluate(() => window.failed);
+      const failed = await show(page, SCENE, { id, theme: opt.theme ?? '', margin: list ? 0.01 : 0.04 });
       if (failed) throw new Error(`${id}: ${failed}`);
       const span = await page.evaluate(() => window.move.duration), times = list ? [0] : opt.times ? opt.times.split(',').map(Number) : [0, 0.33, 0.62].map((k) => k * span), rows = [];
       for (const { az, el, at, dist } of list ? views.slice(0, 1) : views) {

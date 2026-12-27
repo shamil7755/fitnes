@@ -24,6 +24,9 @@ export async function busy(ms = 1000) {
   return all ? 1 - idle / all : 0;
 }
 
+/** Работает ли сторож нагрузки: тогда ворота открывает он, сам меряет и процессор, и диск, и второй раз проверять незачем. */
+const guarded = () => { try { const f = path.join(ROOT, 'watch'); return Date.now() - fs.statSync(f).mtimeMs < 15e3 && alive(Number(fs.readFileSync(f, 'utf8'))); } catch { return false; } };
+
 /** Сколько наших программ сейчас работает (считая эту). */
 const running = () => Object.keys(PLACES).filter((k) => k !== 'gate').reduce((n, k) => { try { return n + fs.readdirSync(path.join(ROOT, k)).filter((f) => alive(Number(fs.readFileSync(path.join(ROOT, k, f), 'utf8')))).length; } catch { return n; } }, 0);
 
@@ -62,7 +65,7 @@ export async function turn(kind) {
   // Предыдущей программе — время разогнаться: сразу после запуска её нагрузку ещё не видно.
   // Процессор может быть занят чем-то совсем другим. Наши программы идут с пониженным приоритетом и уступают, поэтому немногие
   // (FEW) работают и тогда, остальные ждут свободного места, но не дольше шести минут: входят всё равно по одной.
-  for (const t0 = Date.now(); Date.now() - t0 < 6 * 60e3;) {
+  if (!guarded()) for (const t0 = Date.now(); Date.now() - t0 < 6 * 60e3;) {
     let since = Infinity;
     try { since = Date.now() - fs.statSync(LAST).mtimeMs; } catch { /* первая программа */ }
     if (since < 2500) await sleep(2500 - since);
