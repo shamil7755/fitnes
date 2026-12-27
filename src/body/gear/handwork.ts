@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { SIDES, corners, creased, place, type Kit } from './kit';
+import { SIDES, corners, creased, place, type Kit, type Sample } from './kit';
 
 // Снаряды: кисти, хват, эспандеры.
 
@@ -10,6 +10,12 @@ import { SIDES, corners, creased, place, type Kit } from './kit';
 export interface LeverBell { kind: 'leverbell'; r: number; side: 1 | -1; long: number; plates: number[] }
 /** Кувалда в правой руке (grip), её держат за нижний край рукояти: side — с какой стороны кулака головка, long — от середины кулака до неё, м; r — радиус рукояти. */
 export interface Sledgehammer { kind: 'sledgehammer'; r: number; side: 1 | -1; long: number; kg: number }
+/**
+ * Гибкий резиновый стержень с продольными рёбрами: концы — в кулаках, а между ними он гнётся и скручивается сам.
+ * Концы лежат в tracks под именами flexR и flexL: [середина кулака, поворот]; ось x смотрит наружу вдоль стержня, y — на одно и то же ребро. Разошлось ребро у кулаков — стержень скручен.
+ * r — радиус, long — длина, half — от середины стержня до середины кулака, м.
+ */
+export interface FlexBar { kind: 'flexbar'; r: number; long: number; half: number }
 
 /** Гантельные блины: вес → [радиус, толщина], м. */
 const DISCS: Record<number, [number, number]> = { 5: [0.105, 0.026], 2.5: [0.082, 0.022], 1.25: [0.064, 0.018] };
@@ -86,6 +92,73 @@ export function sledgehammer(k: Kit, g: Sledgehammer) {
   }
 }
 
+const FIST = 0.043, RIBS = 12, SEG = 48, FREE = 30; // половина кулака; рёбра стержня; граней вокруг; отрезков между кулаками
+
+/** Осевая линия гибкого стержня справа налево: точки, направления и сторона, куда смотрит первое ребро. */
+function bent(g: FlexBar, { at }: Pick<Sample, 'at'>) {
+  const V = THREE.Vector3, end = (v: number[]) => { const q = new THREE.Quaternion(v[3], v[4], v[5], v[6]).normalize(); return { p: new V(v[0], v[1], v[2]), x: new V(1, 0, 0).applyQuaternion(q), y: new V(0, 1, 0).applyQuaternion(q) }; };
+  const R = end(at.flexR), L = end(at.flexL), tail = g.long / 2 - g.half, P: THREE.Vector3[] = [], T: THREE.Vector3[] = [], w: number[] = [];
+  const put = (p: THREE.Vector3, t: THREE.Vector3, k: number) => { P.push(p); T.push(t); w.push(k); };
+  // конец в кулаке прямой; между кулаками — плавная кривая
+  for (const d of [tail, tail - 0.004, 0]) put(R.p.clone().addScaledVector(R.x, d), R.x.clone().negate(), 0);
+  const a = R.p.clone().addScaledVector(R.x, -FIST), b = L.p.clone().addScaledVector(L.x, -FIST), l = a.distanceTo(b), m = R.x.clone().multiplyScalar(-l), n = L.x.clone().multiplyScalar(l);
+  for (let i = 0; i <= FREE; i++) {
+    const t = i / FREE, t2 = t * t, t3 = t2 * t;
+    put(new V().addScaledVector(a, 2 * t3 - 3 * t2 + 1).addScaledVector(m, t3 - 2 * t2 + t).addScaledVector(b, 3 * t2 - 2 * t3).addScaledVector(n, t3 - t2),
+      new V().addScaledVector(a, 6 * t2 - 6 * t).addScaledVector(m, 3 * t2 - 4 * t + 1).addScaledVector(b, 6 * t - 6 * t2).addScaledVector(n, 3 * t2 - 2 * t).normalize(), t);
+  }
+  for (const d of [0, tail - 0.004, tail]) put(L.p.clone().addScaledVector(L.x, d), L.x.clone(), 1);
+  // ребро переносится вдоль линии без поворота вокруг неё, а то, на сколько оно разошлось с левым кулаком, делится поровну по свободной части
+  const U = [R.y.clone()], q = new THREE.Quaternion();
+  for (let i = 1; i < P.length; i++) U.push(U[i - 1].clone().applyQuaternion(q.setFromUnitVectors(T[i - 1], T[i])));
+  const last = U[U.length - 1], twist = Math.atan2(last.clone().cross(L.y).dot(L.x), last.dot(L.y));
+  U.forEach((u, i) => u.applyAxisAngle(T[i], twist * w[i]).addScaledVector(T[i], -u.dot(T[i])).normalize());
+  return { P, T, U };
+}
+
+export function flexbar(k: Kit, g: FlexBar) {
+  const rows = FREE + 7, ring = SEG + 1, mesh = (name: 'rubber' | 'frame', count: number, idx: number[]) => {
+    const geo = new THREE.BufferGeometry().setIndex(idx), pos = new THREE.BufferAttribute(new Float32Array(count * 3), 3).setUsage(THREE.DynamicDrawUsage), nor = new THREE.BufferAttribute(new Float32Array(count * 3), 3).setUsage(THREE.DynamicDrawUsage);
+    geo.setAttribute('position', pos); geo.setAttribute('normal', nor);
+    const o = k.add(k.group, geo, k.mat(name));
+    o.userData.live = o.userData.moving = true;
+    o.frustumCulled = false;
+    return { pos, nor };
+  };
+  // стержень: круглое сечение и два торца
+  const body: number[] = [], strip: number[] = [], E = rows * ring;
+  for (let i = 1; i < rows; i++) for (let j = 0; j < SEG; j++) { const a = (i - 1) * ring + j, b = a + ring; body.push(a, a + 1, b, a + 1, b + 1, b); }
+  for (const s of [0, 1]) for (let j = 0; j < SEG; j++) { const c = E + s * (ring + 1), a = c + 1 + j; body.push(...(s ? [c, a, a + 1] : [c, a + 1, a])); }
+  // рёбра: по четыре точки в сечении — подошва, верх, верх, подошва
+  for (let r = 0; r < RIBS; r++) for (let i = 1; i < rows; i++) for (let j = 0; j < 3; j++) { const a = (r * rows + i - 1) * 4 + j, b = a + 4; strip.push(a, a + 1, b, a + 1, b + 1, b); }
+  const tube = mesh('rubber', E + 2 * (ring + 1), body), ribs = mesh('frame', RIBS * rows * 4, strip);
+  const low = g.r * 0.92, turn = (2 * Math.PI) / RIBS, wide = turn * 0.27, PROFILE = [[-wide * 1.25, 0, -0.9], [-wide * 0.8, 1, -0.25], [wide * 0.8, 1, 0.25], [wide * 1.25, 0, 0.9]];
+  const e = new THREE.Vector3(), f = new THREE.Vector3(), W = new THREE.Vector3(), n = new THREE.Vector3();
+  const round = (u: THREE.Vector3, a: number) => { e.copy(u).multiplyScalar(Math.cos(a)).addScaledVector(W, Math.sin(a)); f.copy(W).multiplyScalar(Math.cos(a)).addScaledVector(u, -Math.sin(a)); };
+  const put = ({ pos, nor }: typeof tube, i: number, p: THREE.Vector3, d: THREE.Vector3, r: number, m: THREE.Vector3) => { pos.setXYZ(i, p.x + d.x * r, p.y + d.y * r, p.z + d.z * r); nor.setXYZ(i, m.x, m.y, m.z); };
+  k.poses.push((s) => {
+    const { P, T, U } = bent(g, s);
+    for (let i = 0; i < rows; i++) {
+      W.copy(T[i]).cross(U[i]);
+      for (let j = 0; j <= SEG; j++) { round(U[i], (j / SEG) * 2 * Math.PI); put(tube, i * ring + j, P[i], e, low, e); }
+      const tip = i === 0 || i === rows - 1 ? 0 : 1; // у торца ребро сходит на нет
+      for (let r = 0; r < RIBS; r++) PROFILE.forEach(([a, top, side], j) => {
+        round(U[i], r * turn + a);
+        n.copy(e).addScaledVector(f, side).normalize();
+        put(ribs, (r * rows + i) * 4 + j, P[i], e, top && tip ? g.r : low - 0.0002, n);
+      });
+    }
+    for (const c of [0, 1]) {
+      const i = c ? rows - 1 : 0, from = E + c * (ring + 1), m = n.copy(T[i]).multiplyScalar(c ? 1 : -1).clone();
+      W.copy(T[i]).cross(U[i]);
+      put(tube, from, P[i], m, 0, m);
+      for (let j = 0; j <= SEG; j++) { round(U[i], (j / SEG) * 2 * Math.PI); put(tube, from + 1 + j, P[i], e, low, m); }
+    }
+    for (const x of [tube, ribs]) x.pos.needsUpdate = x.nor.needsUpdate = true;
+  });
+  k.reach.push((s) => bent(g, s).P.filter((_, i) => i % 6 === 0));
+}
+
 /** Надпись по кругу блина: вес сверху и снизу. */
 function kilos(kg: number) {
   const S = 384, cv = document.createElement('canvas');
@@ -122,5 +195,5 @@ function texture(cv: HTMLCanvasElement) {
 }
 
 /** Всё, что собирает этот файл: вид снаряда → сборка. */
-export type HandworkGear = LeverBell | Sledgehammer;
-export const HANDWORK = { leverbell, sledgehammer };
+export type HandworkGear = LeverBell | Sledgehammer | FlexBar;
+export const HANDWORK = { leverbell, sledgehammer, flexbar };

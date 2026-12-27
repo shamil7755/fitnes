@@ -1,10 +1,12 @@
-// Кисти и предплечья: рычаг в опущенной руке, предплечье на опоре, которое только поворачивается, и ритм удержаний.
+// Кисти и предплечья: рычаг в опущенной руке, предплечье на опоре, которое только поворачивается, гибкий стержень и ритм удержаний.
 import * as THREE from 'three';
 import { V, deg, lerp, rad, round, tempo } from './kit.mjs';
-import { SIDES, X, Y, Z, along, at, cm, elbowTo, spin } from './body.mjs';
-import { stand } from './base.mjs';
+import { Body, SIDES, X, Y, Z, along, at, cm, elbowTo, facing, spin } from './body.mjs';
+import { onThigh, stand } from './base.mjs';
 import { cycle } from './cycle.mjs';
 import { SOFT } from './gait.mjs';
+import { gripFor } from './grip.mjs';
+import { onLap, turnHand, wristOf } from './wrists-lap.mjs';
 
 /** Только с правой стороны. */
 export const right = (levels) => Object.fromEntries(Object.entries(levels).map(([k, v]) => [k + '@r', v]));
@@ -66,4 +68,79 @@ export function lever(fig, log, { b, range, toe, load, rhythm, levels, gear, arm
   return cycle(b, log, { rhythm, pose, levels, gear: (frames) => gear(b, frames), grips: 'r', warm: false });
 }
 
-export { SIDES, X, Y, Z, V, along, at, cm, deg, elbowTo, lerp, rad, round, spin, tempo };
+/** Поворот кисти сейчас (мир). */
+export const turnOf = ({ m }) => new THREE.Quaternion().setFromRotationMatrix(m);
+/** Точка и поворот для tracks: x — ось, y — направление поперёк неё. */
+export function frameOf(p, x, y) {
+  const a = x.clone().normalize(), b = y.clone().addScaledVector(a, -y.dot(a)).normalize(), q = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(a, b, a.clone().cross(b)));
+  return [...p.toArray().map((v) => round(v)), ...q.toArray().map((v) => round(v, 1e5))];
+}
+
+/**
+ * Дыхание, при котором руки остаются на своих местах: грудь поднимается, а кисти и локти стоят, где стояли. Вызывать, когда поза готова; возвращает breathe(k), k — 0…1, насколько полон вдох.
+ * amount — на сколько ° разгибается каждый из трёх верхних суставов спины. Кисть после этого можно повернуть отдельно (turnHand).
+ */
+export function breathing(b, { amount = 0.45, sides = SIDES } = {}) {
+  const spine = [...b.spine.flexion], was = sides.map((s) => { const h = b.hand(s); return { s, wrist: h.wrist, elbow: h.elbow, q: turnOf(h), arm: { ...b.arm[s] } }; });
+  return (k) => {
+    b.spine.flexion = spine.map((v, i) => (i > 1 ? v - amount * k : v));
+    for (const { s, wrist, elbow, q, arm } of was) {
+      b.arm[s] = { ...arm, quat: arm.quat.clone() };
+      b.reach(s, (h) => [at(h.wrist, wrist), at(h.elbow, elbow, 300), facing(h.m, q, 20)], { calm: 0.001 });
+      b.plant(s, q);
+    }
+  };
+}
+
+// ---------- сидя на краю скамьи, предплечья на бёдрах ----------
+const SEAT = 0.43, FRONT = 0.1;
+export const BENCH = { kind: 'bench', top: SEAT, width: 0.28, length: 1.1, thick: 0.08, from: -0.55, alone: true, at: [0, round(FRONT - 0.14), 90] };
+export const LAP = { seat: SEAT, front: FRONT, feet: { x: 0.22, z: 0.42, yaw: 13 }, spine: [4, 5, 5, 5, 4], neck: [-6, -6, -6] };
+/** Правое предплечье лежит на своём бедре (см. onLap), левая ладонь — на втором. */
+export function oneArm(b, lap, log) {
+  const L = onLap(b, { ...LAP, ...lap }, log);
+  onThigh(b, 'l', { k: 0.72, up: V(0.15, 1, 0), pole: V(1, 0.1, -0.6), slant: 0 }, log);
+  return L;
+}
+
+// ---------- гибкий стержень ----------
+/** Размеры стержня: радиус, длина, от середины до середины кулака, м. */
+export const FLEX = { kind: 'flexbar', r: 0.0175, long: 0.305, half: 0.105 };
+/** Направление v после переноса вдоль стержня от конца с осью from к концу с осью to, без поворота вокруг самого стержня. */
+export const carried = (v, from, to) => v.clone().applyQuaternion(new THREE.Quaternion().setFromUnitVectors(from, to));
+
+/**
+ * Гибкий стержень на коленях: левая рука неподвижно держит один конец, правая кисть гнётся и скручивает его. up — ладони вверх; range — [внизу, наверху]: сгиб правой кисти к ладони, °;
+ * still — на какой доле этого пути стоит левая кисть, share — насколько правая рукоять отклоняется вслед за стержнем. Внизу стержень прямой и не скручен.
+ */
+export function flexLap(fig, log, { up, lap, range, slant = 10, still = 0.4, share = 0.65, rhythm, levels }) {
+  const b = new Body(fig, { ...gripFor(fig, FLEX.r, slant, log), slant }), out = up ? -1 : 1, right = X.clone().negate();
+  const L = onLap(b, { ...LAP, feet: { x: 0.12, z: 0.42, yaw: 5 }, up, ...lap }, log);
+  turnHand(b, L.hand(lerp(...range, still)));
+  b.mirror('r', ['arm']);
+  const left = turnOf(b.hand('l')), swing = (from, to) => new THREE.Quaternion().setFromUnitVectors(from, to);
+  let rest = right.clone();
+  for (let i = 0; i < 6; i++) { // внизу обе рукояти смотрят вдоль прямого стержня
+    b.plant('l', swing(X, rest.clone().negate()).multiply(left));
+    turnHand(b, swing(right, rest).multiply(L.hand(range[0])));
+    rest = b.hand('r').hold.clone().sub(b.hand('l').hold).normalize();
+  }
+  const l = b.hand('l'), xl = l.dir.clone().multiplyScalar(out), r0 = b.hand('r'), yl = carried(r0.palm, r0.dir.clone().multiplyScalar(-out), xl), far = frameOf(l.hold, xl, yl);
+  let last = rest;
+  const pose = (u) => {
+    const q = L.hand(lerp(...range, u));
+    let to = last;
+    for (let i = 0; i < 5; i++) { turnHand(b, swing(right, to).multiply(q)); to = rest.clone().lerp(b.hand('r').hold.clone().sub(l.hold).normalize(), share).normalize(); }
+    last = to;
+    const h = b.hand('r');
+    return { at: { r: h.hold.clone(), l: l.hold }, tracks: { flexR: frameOf(h.hold, h.dir.clone().multiplyScalar(out), h.palm), flexL: far } };
+  };
+  for (const [u, name] of [[0, 'внизу'], [0.5, 'на полпути'], [1, 'наверху']]) {
+    pose(u);
+    const h = b.hand('r'), x = h.dir.clone().multiplyScalar(out), y = carried(h.palm, x.clone().negate(), xl), turn = deg(Math.atan2(y.clone().cross(yl).dot(xl), y.dot(yl)));
+    log(`${name}: правый кулак ${h.hold.toArray().map(cm).join(' ')}, левый ${l.hold.toArray().map(cm).join(' ')}, между ними ${cm(h.hold.distanceTo(l.hold))} см, стержень скручен на ${turn.toFixed(0)}°, изгиб у правого ${deg(x.angleTo(h.hold.clone().sub(l.hold))).toFixed(0)}°, у левого ${deg(xl.angleTo(l.hold.clone().sub(h.hold))).toFixed(0)}°, кисть [к ладони, к мизинцу, скручена] ${wristOf(b).map((v) => v.toFixed(0)).join(' ')}°`);
+  }
+  return cycle(b, log, { rhythm, pose, levels, gear: () => [FLEX, BENCH], warm: false });
+}
+
+export { SIDES, X, Y, Z, V, along, at, cm, deg, elbowTo, lerp, onLap, rad, round, spin, tempo, turnHand };
