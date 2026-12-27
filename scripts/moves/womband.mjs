@@ -7,7 +7,7 @@ import { atChest } from './lib/lunges2-arms.mjs';
 import { lunges } from './lib/lunges2-step.mjs';
 import { squatting, stance, tell } from './lib/squat-body.mjs';
 import { BACK, LOOSE, SQUAT, armsAhead, mix, quads } from './lib/squats2.mjs';
-import { kneeLoop, kneesApart, loopOn, pulses, thighOut } from './lib/womband.mjs';
+import { bandSkin, kneeLoop, kneesApart, loopOn, poses, pulses, thighOut } from './lib/womband.mjs';
 
 const GLUTES = { gluteus_maximus: 1, gluteus_medius: 0.9, gluteus_minimus: 0.8 };
 /** Стопы на ширине плеч, колени разведены чуть сильнее носков. */
@@ -31,14 +31,13 @@ export const moves = {
     b.spine = BACK; b.hipsAt(V(0, 0.87, 0)); b.steps(feet);
     const arms = (u) => { b.pitch = mix(lean, u); armsAhead(b, { up: mix([86, 4], u), side: mix([2, 8], u), bend: mix([10, 14], u), twist: mix([-45, -8], u), protraction: mix([10, 0], u) }); };
     const body = squatting(b, { feet, lean, knee: [116, 8], neck: [-7, -1], extra: arms });
-    body(0.4);
-    const loop = kneeLoop(b);
+    const loop = kneeLoop(b, { worlds: poses(b, body) });
     for (const u of [1, 0.5, 0]) { body(u); tell(b, log, `u ${u}`, feet); }
     const res = cycle(b, log, {
       rhythm: tempo(SQUAT), levels: { ...quads(0.9), ...GLUTES, adductor_magnus: 0.4, lower_back: 0.3, hamstring: 0.3 },
       pose: (u) => { body(u); return { tracks: loop.tracks(b.world()) }; }, gear: (_, tracks) => [loop.gear(tracks, log)],
     });
-    loop.drift(res.frames, log);
+    bandSkin(b, res, log);
     return res;
   },
 
@@ -48,14 +47,13 @@ export const moves = {
     b.spine = BACK; b.hipsAt(V(0, 0.6, 0)); b.pitch = 32; b.steps(feet);
     clasp(b, { p: b.joint('upper_arm_r').setX(0).add(V(0, -0.13, 0.27)) }, log);
     const body = squatting(b, { feet, lean: [33, 31], knee: [117, 105], neck: [-6, -6] });
-    body(0.5);
-    const loop = kneeLoop(b);
+    const loop = kneeLoop(b, { worlds: poses(b, body, [0, 1]) });
     for (const u of [1, 0]) { body(u); tell(b, log, `u ${u}`, feet); }
     const res = cycle(b, log, {
       rhythm: pulses(4, 16 / 15), levels: { ...quads(1), ...GLUTES, adductor_magnus: 0.4, lower_back: 0.3 },
       pose: (u) => { body(u); return { tracks: loop.tracks(b.world()) }; }, gear: (_, tracks) => [loop.gear(tracks, log)],
     });
-    loop.drift(res.frames, log);
+    bandSkin(b, res, log);
     return res;
   },
 
@@ -63,7 +61,7 @@ export const moves = {
   'n100496': (fig, log) => {
     const { b, hands } = atChest(fig, log);
     const res = lunges(fig, log, { b, hands, dir: -1, rhythm: STEP, levels: { quads: 1, glute: 1, medius: 0.8, hams: 0.45, inner: 0.3, calf: 0.3 }, T: { x: 0.115, hip: 0.42, heel: 55, shin: 0.07, lean: [2, 8], gap: 0.09 }, go: BACKWARD, check: true });
-    return loopOn(b, res, { at: 12, tight: 1.1 }, log);
+    return loopOn(b, res, { above: 0.11, reach: 0.1, rows: 11, less: -3, tight: 1.1 }, log);
   },
 
   // Сидя на краю стула: стопы стоят на месте, колени расходятся в стороны
@@ -73,13 +71,13 @@ export const moves = {
     const body = kneesApart(b, { top: 0.481, seat: [-0.3, CHAIR.z + 0.48], feet: { x: 0.17, z: 0.4, yaw: 10 }, x: [0.125, 0.29] }, log);
     body(0);
     clasp(b, { p: b.joint('upper_arm_r').setX(0).add(V(0, -0.14, 0.27)) }, log);
-    const loop = kneeLoop(b, { above: 0.095 });
+    const loop = kneeLoop(b, { above: 0.095, worlds: poses(b, body, [0, 0.5, 1]) });
     for (const u of [0, 0.5, 1]) { const l = body(u); log(`u ${u}: колени ${l.map((k) => k.knee.toFixed(0)).join(' и ')}°, не достаёт ${l.map((k) => k.miss.toFixed(1)).join(' ')}, бедро наружу ${thighOut(b).toFixed(0)}°, колено ${b.joint('shin_r').toArray().map((v) => (v * 100).toFixed(1)).join(' ')}`); }
     const res = cycle(b, log, {
       rhythm: tempo(OPEN), levels: { gluteus_medius: 1, gluteus_minimus: 0.9, gluteus_maximus: 0.8, tensor_fasciae_latae: 0.35, piriformis: 0.35 },
       pose: (u) => { body(u); return { tracks: loop.tracks(b.world()) }; }, gear: (_, tracks) => [CHAIR, loop.gear(tracks, log)],
     });
-    loop.drift(res.frames, log);
+    bandSkin(b, res, log);
     return res;
   },
 };
