@@ -14,6 +14,7 @@ import { ballBalance } from './lib/hops2-ball.mjs';
 import { airplane, bellCircles } from './lib/hops2-bell.mjs';
 import { ropeWaves } from './lib/hops2-ropes.mjs';
 import { wallBall } from './lib/hops2-wall.mjs';
+import { sideStep } from './lib/hops2-steps.mjs';
 
 export const moves = {
   // Прыжок с быстрым подседом и махом рук: руки назад — вперёд — вверх
@@ -131,4 +132,7 @@ export const moves = {
 
   // Медбол в стену: присед с мячом у груди, бросок в метку, ловля над головой — и сразу вниз
   'n1153': (fig, log) => wallBall(fig, log, { quadriceps: 1, gluteal: 0.9, front_deltoids: 1, triceps: 0.6, hamstring: 0.5 }),
+
+  // Петля над щиколотками: одна нога шагает в сторону и медленно возвращается, другая стоит; потом наоборот. Руки на поясе
+  'n1647': (fig, log) => sideStep(fig, log, { gluteus_medius: 1, gluteus_minimus: 1, gluteus_maximus: 0.6, abductors: 0.5, tensor_fasciae_latae: 0.5 }),
 };
