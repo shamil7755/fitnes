@@ -5,6 +5,7 @@ import { mat } from './lib/deadbug-prone.mjs';
 import { moves as PUSHUPS } from './pushups.mjs';
 import { plankHop } from './lib/plankwork-hop.mjs';
 import { widow } from './lib/plankwork-widow.mjs';
+import { ring, spiderCrawl } from './lib/plankwork-crawl.mjs';
 import { AHEAD, Body, F, SIDES, V, X, armTo, cm, flip, fromTop, legSpan, lerp, lowPlank, minimize, mixAll, onForearms, onToes, openHand, part, rad, reverse, shape, shoulders, sideDip, straight, tempo, turnOf, walkOut, weight, wristOf, xyz } from './lib/plankwork.mjs';
 
 const CORE = { rectus_abdominis: 1, external_oblique: 0.55, internal_oblique: 0.55, transversus_abdominis: 0.55 };
@@ -100,6 +101,14 @@ export const moves = {
     for (const t of [2.7, 3.1, 3.4, 3.8, 4.1, 4.7, 5.0, 5.3]) { const [s, r] = pose(t); log(`${t}: ${W.text(s, r)}`); }
     return cycle(b, log, { rhythm, pose: (u, t) => { pose(t); }, gear: () => [mat(-0.5, 1.95, 0.72)], levels: { ...CORE, external_oblique: 0.7, internal_oblique: 0.7, deltoid_anterior: 0.5, quadriceps: 0.4, iliacus: 0.35, psoas_major: 0.35, serratus_anterior: 0.35 } });
   },
+
+  // Низко над полом: правая нога и левая рука, потом наоборот; колено выходит наружу к локтю
+  'n732': (fig, log) => spiderCrawl(fig, log, {
+    way: 1.1, period: 4, chest: 0.33, hips: 0.33, mark: 0.275,
+    hand: { x: 0.27, land: 0.385, yaw: -4, lift: 0.03 }, foot: { x: 0.35, land: -0.55, yaw: 22, lift: 0.03, out: 0.03 }, elbow: [V(-0.6, 0.1, -0.8), V(-0.1, 0.6, -0.8)],
+    knee: [V(-0.51, 0.255, -0.29), V(-1, -0.15, 0.05)], sole: ring([[0, 50], [0.3, 52], [0.62, 70], [0.8, 60]]),
+    levels: { ...CORE, chest: 0.5, deltoid_anterior: 0.5, triceps: 0.5, serratus_anterior: 0.35, quadriceps: 0.3 },
+  }),
 
   // Ладони стоят, обе стопы разом прыгают к рукам и обратно
   'n1231': (fig, log) => plankHop(fig, log, { levels: { ...CORE, rectus_abdominis: 0.9, quadriceps: 0.6, iliacus: 0.35, psoas_major: 0.35, deltoid_anterior: 0.45, calves: 0.4, serratus_anterior: 0.3, gluteal: 0.3 }, gear: [mat(-0.5, 1.95, 0.72)] }),
