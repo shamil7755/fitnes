@@ -266,17 +266,17 @@ export const moves = {
       { t: 1.1, ...mirror(BEHIND), ...bell([-REAR[0], REAR[1], REAR[2]], [0.95, -0.3]), ...at('r', [-0.28, 0.37, -0.13], -61), ...at('l', [-0.2, 0.37, -0.12], 10) },
       { t: 1.42, hy: 0.611, yaw: -13, lean: 71, turn: -20, side: -4, ...bell([-0.12, 0.375, 0.03], [1, 0]), ...at('r', [-0.4, 0.42, -0.17], -61), ...at('l', [-0.12, 0.375, 0.03], -20) },
       { t: 1.72, hy: 0.625, yaw: -8, lean: 65, turn: -12, side: -2, ...bell([-0.02, 0.38, 0.17], [1, 0]), ...at('r', [-0.5, 0.52, 0], -55), ...at('l', [-0.02, 0.38, 0.17], -48) },
-      { t: 2, hy: 0.64, yaw: -3, lean: 60, turn: -5, side: -1, ...bell([0, 0.375, 0.26], [1, 0]), ...at('r', [-0.3, 0.52, 0.28], -55), ...at('l', [0, 0.375, 0.26], -58) },
+      { t: 2, hy: 0.64, yaw: -3, lean: 60, turn: -5, side: -1, ...bell([0, 0.395, 0.26], [1, 0]), ...at('r', [-0.3, 0.52, 0.28], -55), ...at('l', [0, 0.395, 0.26], -58) },
     ];
     const back = half.map(({ t, stop, ...k }) => { // путь назад: время и стороны наоборот
       const { rx, ry, rz, re, lx, ly, lz, le, ux, uz, px, ...o } = k;
       return { t: T - t, ...mirror(o), px: -px, ux, uz: -uz, rx: -lx, ry: ly, rz: lz, re: le, lx: -rx, ly: ry, lz: rz, le: re };
     }).filter((k) => k.t < T - 0.01).reverse();
     return passes(fig, log, {
-      kg: 12, feet: stance({ x: 0.27, yaw: 26, knee: 34 }), T, levels: PASS, free: EASE, girdle: [16, -8], turned: true,
+      kg: 12, feet: stance({ x: 0.27, yaw: 26, knee: 34 }), T, levels: PASS, free: EASE, girdle: [16, -8], turned: true, skew: 0.42,
       holds: [{ s: 'r', from: 3.38 - T, to: 1.24, way: 1, side: [-1, -1] }, { s: 'l', from: 1.0, to: 2.42, way: 1, side: [1, 1] }, { s: 'r', from: 2.18, to: 3.6, way: -1, side: [1, 1] }],
       around: [{ s: 'r', from: 0.65, to: 1.5 }, { s: 'l', from: 3.1, to: 3.95 }],
-      keys: [...half, { t: 2.3, ...OVER, ...bell([0, 0.37, 0.285], [1, 0]), ...at('r', [-0.05, 0.38, 0.29], -60), ...at('l', [0.05, 0.38, 0.29], -60) }, ...back],
+      keys: [...half, { t: 2.3, ...OVER, ...bell([0, 0.405, 0.285], [1, 0]), ...at('r', [-0.05, 0.415, 0.29], -60), ...at('l', [0.05, 0.415, 0.29], -60) }, ...back],
       phases: [{ id: 'up', from: 0, to: T }, { id: 'down', from: T, to: 2 * T }], first: 1.12,
     });
   },
@@ -299,7 +299,7 @@ export const moves = {
   'n438': (fig, log) => {
     const T = 3.8, side = { turn: 0, side: 0, yaw: 0, flex: -2, tilt: 0, face: 0 };
     return passes(fig, log, {
-      kg: 12, feet: stance({ x: 0.1, yaw: 7, knee: 9 }), T, levels: LUNGE, free: { ...EASE, hx: 0.03, hy: 0.025, hz: 0.05, yaw: 6, px: 0.04, py: 0.025, pz: 0.05 }, turned: true, soft: 3, girdle: [14, -8], ease: 0.28,
+      kg: 12, feet: stance({ x: 0.1, yaw: 7, knee: 9 }), T, levels: LUNGE, free: { ...EASE, hx: 0.03, hy: 0.025, hz: 0.05, yaw: 6, px: 0.04, py: 0.025, pz: 0.05 }, turned: true, soft: 3, girdle: [14, -8], ease: 0.28, early: 2.6, still: 0.04,
       holds: [{ s: 'r', from: 1.8 - T, to: 2.02, way: 1, side: [1, 1] }], around: [{ s: 'l', from: 1.3, to: 2.6, thigh: [1, -0.3, 0], shin: [0.7, 0, -0.7] }],
       keys: [
         { t: 0, stop: true, ...side, hx: 0, hy: 0.884, hz: 0.025, lean: 0, nod: 0, over: 0, ...bell([-0.3, 0.822, 0.03], [0, -1]), ...at('r', [-0.3, 0.822, 0.03], -70), ...at('l', [0.27, 0.83, 0.05], -70) },
@@ -307,7 +307,7 @@ export const moves = {
         { t: 0.5, hx: -0.025, hy: 0.855, hz: 0.1, lean: 3, Ly: 0.075, Lz: 0.24, Rh: 6, ...bell([-0.335, 0.785, 0.1], [0, -1]), ...at('l', [0.3, 0.8, 0.18], -70) },
         { t: 0.78, hx: -0.01, hy: 0.79, hz: 0.27, lean: 7, nod: -3, over: 0.02, Ly: 0.05, Lz: 0.74, Rh: 24, ...bell([-0.35, 0.715, 0.3], [0, -1]), ...at('l', [0.33, 0.7, 0.4], -65) },
         { t: 0.97, hx: 0, hy: 0.72, hz: 0.38, lean: 12, nod: -5, over: 0.05, Ly: 0, Lz: 0.95, Rh: 36, ...bell([-0.35, 0.62, 0.46], [0, -1]), ...at('l', [0.35, 0.6, 0.52], -60) },
-        { t: 1.38, hx: 0, hy: 0.55, hz: 0.49, yaw: 4, lean: 28, turn: 3, side: 2, nod: -14, over: 0.13, Rh: 55, ...bell([-0.25, 0.4, 0.69], [-0.3, -0.95]), ...at('r', [-0.25, 0.4, 0.69], -25), ...at('l', [0.36, 0.42, 0.7], -50) },
+        { t: 1.38, hx: 0, hy: 0.55, hz: 0.49, yaw: 4, lean: 28, turn: 3, side: 2, nod: -14, over: 0.13, Rh: 55, ...bell([-0.26, 0.4, 0.7], [-0.3, -0.95]), ...at('r', [-0.26, 0.4, 0.7], -25), ...at('l', [0.36, 0.42, 0.7], -50) },
         { t: 1.64, hy: 0.502, hz: 0.51, yaw: 8, lean: 40, turn: 7, side: 4, nod: -21, over: 0.15, Rh: 58, ...bell([-0.04, 0.31, 0.76], [-0.8, -0.6]), ...at('r', [-0.04, 0.31, 0.76], 15), ...at('l', [0.31, 0.33, 0.76], -45) },
         { t: 1.91, hy: 0.493, hz: 0.515, yaw: 10, lean: 44, turn: 9, side: 5, nod: -23, over: 0.16, ...bell([0.123, 0.292, 0.776], [-1, 0]), ...at('r', [0.08, 0.292, 0.776], 42), ...at('l', [0.17, 0.292, 0.776], -40) },
         { t: 2.18, hy: 0.502, hz: 0.51, yaw: 7, lean: 40, turn: 4, side: 3, nod: -21, over: 0.15, ...bell([0.28, 0.31, 0.75], [-0.75, 0.66]), ...at('r', [-0.06, 0.33, 0.77], 20), ...at('l', [0.28, 0.31, 0.75], -45) },

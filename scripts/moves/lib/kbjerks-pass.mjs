@@ -42,11 +42,11 @@ function apart(a, b, c, d) {
  * feet — стойка (stance), T — длина половины повтора, keys — узлы половины: { t, …числа из NAMES }; чего нет, остаётся из прошлого узла, а в первом узле всё, чего нет, — 0.
  * holds — когда ладони на рукояти: [{ s: 'r' | 'l', from, to, way: 1 | −1 — как рукоять лежит в ладони, side: [в начале, в конце] — на какой половине рукояти ладонь, пока гирю держат обе }], в пределах половины (может начинаться раньше 0 и кончаться позже T).
  * free — какие числа путь может поменять сам, и насколько охотно: { имя: шаг }. turned — за половину повтора гиря поворачивается другим концом рукояти.
- * soft — колени не прямее этого, °; both — сколько секунд гирю держат обе руки; ease — за сколько секунд ладонь подходит к рукояти и уходит от неё; girdle — лопатки вперёд и вверх, °.
+ * soft — колени не прямее этого, °; both — сколько секунд гирю держат обе руки; ease — за сколько секунд ладонь подходит к рукояти и уходит от неё, early — во сколько раз раньше начинает поворачиваться предплечье; girdle — лопатки вперёд и вверх, °; skew — насколько рукоять может лежать в ладони наискось (синус угла).
  * around — когда рука обходит свою ногу снаружи и сзади: [{ s, from, to, thigh, shin }], thigh и shin — с какой стороны от бедра и от голени она в это время должна быть (для правой руки зеркально).
  * Возвращает путь по узлам, позу, просветы и цену каждого положения — всё, что нужно правке пути в passes.
  */
-export function model(fig, log, { kg = 12, feet, T, keys, holds, free, slant = 6, step = 0.1, turned = false, soft = 14, both = 0.24, ease = 0.34, gap = 0.018, thick = [0.09, 0.064, 0.048], girdle = [8, -4], mass = 72, around = [] }) {
+export function model(fig, log, { kg = 12, feet, T, keys, holds, free, slant = 6, step = 0.1, turned = false, soft = 14, both = 0.24, ease = 0.34, early: ahead = 1.7, gap = 0.018, thick = [0.09, 0.064, 0.048], girdle = [8, -4], mass = 72, around = [], skew = 0.3 }) {
   const K = BELL[kg], G = gripFor(fig, 0.0165, slant, log), b = new Doll(fig, { ...G, slant }), J = (n, w) => b.joint(n, w), total = 2 * T, share = kg / mass;
   const legsOf = ['r', 'l'];
 
@@ -64,7 +64,7 @@ export function model(fig, log, { kg = 12, feet, T, keys, holds, free, slant = 6
   for (const h of holds) { const o = h.s === 'r' ? 'l' : 'r'; for (const k of [-1, 0, 1]) { grips[h.s].push({ ...h, from: h.from + k * total, to: h.to + k * total }); grips[o].push({ ...h, s: o, way: turned ? -h.way : h.way, from: h.from + T + k * total, to: h.to + T + k * total }); } }
   for (const l of Object.values(grips)) { // сколько ладонь идёт к рукояти и от неё: между двумя хватами успевает и то и другое
     l.sort((p, q) => p.from - q.from);
-    l.forEach((h, i) => { h.before = Math.min(ease, i ? (h.from - l[i - 1].to) / 3.4 : ease); h.after = Math.min(ease, i < l.length - 1 ? (l[i + 1].from - h.to) / 3.4 : ease); });
+    l.forEach((h, i) => { h.before = Math.min(ease, i ? (h.from - l[i - 1].to) / (2 * ahead) : ease); h.after = Math.min(ease, i < l.length - 1 ? (l[i + 1].from - h.to) / (2 * ahead) : ease); });
   }
   const SLIDE = 0.28, SPREAD = 0.045;
   /** Рука a в это время обходит свою ногу снаружи и сзади: куда от ноги она должна быть. */
@@ -77,8 +77,8 @@ export function model(fig, log, { kg = 12, feet, T, keys, holds, free, slant = 6
   const state = (s, t) => {
     for (const h of grips[s]) {
       const early = t < h.from ? h.from - t : t > h.to ? t - h.to : 0, IN = t < h.from ? h.before : h.after; // сколько до хвата или после него
-      if (early > 1.7 * IN) continue;
-      const on = s5(clamp(1 - early / IN)), face = s5(clamp(1.7 - early / IN)), stay = h.to - h.from < 1.6 && h.side[0] === h.side[1]; // за короткое время ладонь по рукояти не съезжает
+      if (early > ahead * IN) continue;
+      const on = s5(clamp(1 - early / IN)), face = s5(clamp((ahead - early / IN) / (ahead - 0.7))), stay = h.to - h.from < 1.6 && h.side[0] === h.side[1]; // за короткое время ладонь по рукояти не съезжает
       const a = stay ? 1 : 1 - s5(clamp((t - h.from - both) / SLIDE)), z = stay ? 0 : s5(clamp((t - (h.to - both - SLIDE)) / SLIDE));
       return { on, face, shut: s5(clamp(t < h.from + 0.1 ? (t - h.from + 0.28) / 0.38 : t > h.to - 0.1 ? (h.to + 0.28 - t) / 0.38 : 1)), near: (t - h.from < h.to - t ? h.start : h.end) ?? -80, off: SPREAD * (h.side[0] * a + h.side[1] * z), way: h.way, held: t >= h.from && t <= h.to };
     }
@@ -103,7 +103,7 @@ export function model(fig, log, { kg = 12, feet, T, keys, holds, free, slant = 6
     const { P, u } = bar(v), h = state(s, t), away = V(v[ID[s + 'x']], v[ID[s + 'y']], v[ID[s + 'z']]);
     const d = u.clone().multiplyScalar(h.way);
     if (!h.on) return { ...h, p: away, d };
-    const n = s === 'r' ? V(-d.z, 0, d.x) : V(d.z, 0, -d.x), near = clamp((1 - h.on) * 2.4); // к рукояти ладонь подходит со стороны тыла кисти
+    const n = s === 'r' ? V(-d.z, 0, d.x) : V(d.z, 0, -d.x), near = 1 - (1 - clamp((1 - h.on) * 1.2)) ** 2; // к рукояти ладонь подходит со стороны тыла кисти
     const p = P.clone().addScaledVector(d, h.off).addScaledVector(n, -0.07 * near).add(V(0, 0.035 * near, 0));
     return { ...h, p: away.lerp(p, h.on), d };
   };
@@ -121,7 +121,7 @@ export function model(fig, log, { kg = 12, feet, T, keys, holds, free, slant = 6
     const turn = rad(lerp(-90, clamp(need, -172, 9), g.face)), c = g.d.dot(a.F) * g.face, dir = back.multiplyScalar(-Math.sin(turn)).addScaledVector(out, -Math.cos(turn)).multiplyScalar(Math.sqrt(1 - c * c)).addScaledVector(a.F, c);
     return { ...g, ...a, dir, sup: need, W: a.E.clone().addScaledVector(a.F, FORE - 0.08) };
   };
-  const reachMax = UPPER + FORE - 0.022;
+  const reachMax = UPPER + FORE - 0.026; // чуть согнутый локоть: у вытянутой до упора руки он прыгает из стороны в сторону
 
   /** Всё, что мешает в этом положении: список [что, просвет, м]. */
   const hits = (v, t, w = b.world()) => {
@@ -150,7 +150,7 @@ export function model(fig, log, { kg = 12, feet, T, keys, holds, free, slant = 6
     body(v);
     const w = b.world(), { out, arms } = hits(v, t, w), c = b.com([[share, V(v[ID.px], v[ID.py] - 0.8 * K.drop, v[ID.pz])]], w), [mx, mz] = mids(v), e = [(c.z - mz - v[ID.over]) * 120, Math.max(0, Math.abs(c.x - mx) - 0.09) * 100];
     for (const [, g] of out) e.push(Math.max(0, gap - g) * 260);
-    for (const s of legsOf) { e.push(Math.max(0, arms[s].far - reachMax) * 900, Math.max(0, Math.abs(arms[s].F.dot(arms[s].dir)) - 0.3) * 14 * arms[s].on, Math.max(0, arms[s].sup - 4, -164 - arms[s].sup) * 0.12 * arms[s].on); }
+    for (const s of legsOf) { e.push(Math.max(0, arms[s].far - reachMax) * 900, Math.max(0, Math.abs(arms[s].F.dot(arms[s].dir)) - skew) * 14 * arms[s].on, Math.max(0, arms[s].sup - 4, -164 - arms[s].sup) * 0.12 * arms[s].on); }
     for (const l of legs) e.push(l.miss * 0.5, Math.max(0, soft - l.knee) * 0.3);
     return e;
   };
@@ -158,10 +158,11 @@ export function model(fig, log, { kg = 12, feet, T, keys, holds, free, slant = 6
 }
 /**
  * Правка пути и кадры. Кроме чисел из model: phases, first, levels — как у bells; sweeps — сколько раз пройти путь, smooth — насколько сильно держать его ровным,
- * swing — насколько шар отстаёт от руки, как маятник (0…1), low — ближе к полу шар не опускать, м. Возвращает то же, что cycle.
+ * swing — насколько шар отстаёт от руки, как маятник (0…1), low — ближе к полу шар не опускать, м;
+ * still — насколько сильно рука держится прошлого кадра (0.03–0.05; у прямой руки локоть тогда не перескакивает из стороны в сторону). Возвращает то же, что cycle.
  */
 export function passes(fig, log, o) {
-  const { T, phases, first = 0, levels, sweeps = 6, smooth = 3, gap = 0.018, fit = null, note = 4, wrist = 0, swing = 0.6, low = 0.03, turned = false } = o, M = model(fig, log, o);
+  const { T, phases, first = 0, levels, sweeps = 6, smooth = 3, gap = 0.018, fit = null, note = 4, wrist = 0, swing = 0.6, low = 0.03, turned = false, still = 0 } = o, M = model(fig, log, o);
   const { K, b, J, total, share, legsOf, nominal, cycleOf, wrap, body, bar, limb, reachMax, hits, opened, scale, N, h, X, get, mids, costs } = M, kg = o.kg ?? 12, closed = b.fingers.r, loose = openHand(fig, { spread: 2, curl: [30, 34, 20] }).fingers;
   for (let k = 0; k < sweeps; k++) {
     const order = Array.from({ length: N }, (_, i) => (k % 2 ? N - 1 - i : i)); let worst = 0;
@@ -205,9 +206,9 @@ export function passes(fig, log, o) {
       body(v);
       const w = b.world();
       for (const s of legsOf) {
-        const S = J('upper_arm_' + s, w), g = limb(s, S, v, t), to = g.p.clone().sub(S), D = to.length(), p = S.clone().addScaledVector(to, (D < reachMax - 0.03 ? D : reachMax - 0.004 * Math.log(1 + Math.exp((reachMax - D) / 0.004))) / D); // свободная рука не вытягивается до упора
+        const S = J('upper_arm_' + s, w), g = limb(s, S, v, t), to = g.p.clone().sub(S), D = to.length(), p = S.clone().addScaledVector(to, (D < reachMax - 0.03 ? D : reachMax + 0.003 - 0.002 * Math.log(1 + Math.exp((reachMax + 0.003 - D) / 0.002))) / D); // свободная рука не вытягивается до упора
         b.fingers[s] = blend(g.shut);
-        const r = b.reach(s, (q) => [at(q.hold, g.held ? g.p : p, 2500), along(q.dir, g.dir, lerp(12, 57, g.on)), elbowTo(q, g.n, 40)], { iters, wrist, lim: { hand: [-48, 40], elbow: [6, 150] } });
+        const r = b.reach(s, (q) => [at(q.hold, g.held ? g.p : p, 2500), along(q.dir, g.dir, lerp(12, 57, g.on)), elbowTo(q, g.n, still ? 40 * clamp(q.a.elbow / 30, 0.1) : 40)], { iters, wrist, ...(still ? { calm: still } : {}), lim: { hand: [-48, 40], elbow: [6, 150] } });
         err[s] = { p: g.p, on: g.held, e: r.error };
       }
     }
