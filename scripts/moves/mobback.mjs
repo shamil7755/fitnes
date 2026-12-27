@@ -9,9 +9,13 @@ import { chestLift } from './lib/posterior2-prone.mjs';
 import { prone } from './lib/raises-prone.mjs';
 import { palmDown, shape, shinDown, touches } from './lib/yoga-floor.mjs';
 import { F, aloft, course, hovering, later, taut, wing } from './lib/mobback-prone.mjs';
-import { halfKneel } from './lib/cablats1.mjs';
+import { halfKneel, onLeg } from './lib/cablats1.mjs';
+import { arc, part } from './lib/plankwork.mjs';
+import { root } from './lib/solve.mjs';
+import { sink } from './lib/squat-body.mjs';
+import { scorpion } from './lib/mobback-cross.mjs';
 import { elbowTurn, opening, squatTurn } from './lib/mobback-turn.mjs';
-import { beyond, chestToWall, deepening, elbowsUp, mixAll, sideReach, sitBack, slideAway } from './lib/mobback-lean.mjs';
+import { beyond, chestToWall, deepening, elbowsUp, limb, mixAll, sideReach, sitBack, slideAway } from './lib/mobback-lean.mjs';
 
 const mat = (z, length, width = 0.7) => ({ kind: 'mat', width, length, thick: F, z });
 /** Дыхание, пока поза держится: на вдохе грудь чуть выше. */
@@ -235,6 +239,56 @@ export const moves = {
     return cycle(b, log, {
       rhythm: tempo([{ id: 'hold', dur: 1.4 }, { id: 'down', dur: 2.3 }, { id: 'touch', dur: 0.5 }, { id: 'up', dur: 2.3 }]), pose: (u) => void P.put(u),
       levels: { obliques: 1, rhomboids: 0.8, trapezius_middle: 0.8, lower_back: 0.6, adductor_longus: 0.5, adductor_magnus: 0.5, gluteus_maximus: 0.4 },
+      gear: () => [],
+    });
+  },
+
+  // ---------- упор лёжа и наклон ----------
+  // Из упора лёжа: колено к груди, согнутая нога вверх, таз разворачивается, и стопа опускается за опорной ногой; ладони и грудь остаются на месте
+  'n1187': (fig, log) => {
+    const S = scorpion(fig, log, { keys: {
+      knee: { high: 0.52, side: 0.02, spine: [8, 8, 7, 6, 4], neck: [0, 0, 0], blade: [14, -4], leg: { flex: 104, out: 6, spin: 0, knee: 130, point: 45 } },
+      lift: { turn: -10, tip: 6, high: 0.455, side: 0.02, spine: [-1, -3, -3, -2, 0], neck: [-4, -4, -4], blade: [9, -4], shear: 4, leg: { flex: -14, out: 4, spin: 4, knee: 92, point: 30 } },
+      cross: { turn: -66, tip: 60, high: 0.41, side: 0.01, spine: [-2, -4, -4, -2, 0], neck: [-3, -3, -3], blade: [9, -4], shear: 36, leg: { flex: -17, out: -18, spin: 48, knee: 74, point: 46 } },
+    } }), { K } = S, tell = (name, k, back) => { const m = S.mix(k, back); S.report(name, m.body, m.leg); };
+    S.report('планка', K.plank.body, K.plank.leg, 1);
+    for (const k of [0.1, 0.25, 0.5, 0.75, 1]) tell(`колено ${k}`, [Math.min(1, k * 1.25), k, 0, 0]);
+    for (const k of [0.25, 0.5, 1]) tell(`вверх ${k}`, [1, 1, k, 0]);
+    for (const k of [0.5, 1]) tell(`поворот ${k}`, [1, 1, 1, k]);
+    for (const k of [[0.3, 0.1], [0.6, 0.3], [0.85, 0.6], [1, 0.9]]) tell(`назад ${k}`, [1, 1, 1, 1], k);
+    const plan = [{ id: 'touch', dur: 0.35 }, { id: 'up', dur: 1.35 }, { id: 'lift', dur: 1.35 }, { id: 'cross', dur: 1.7 }, { id: 'hold', dur: 0.55 }, { id: 'down', dur: 2.1 }], rhythm = taking(plan, { first: 4 }), half = rhythm.total / 2, from = plan.slice(0, 4).reduce((a, p) => a + p.dur, 0);
+    return cycle(S.b, log, {
+      rhythm, pose: (_, time) => {
+        const x = (time + from) % rhythm.total, s = x < half ? 'r' : 'l', t = x % half; // t — от начала планки
+        const m = S.mix([part(t, 0.2, 1.4), part(t, 0.33, 1.72), part(t, 1.66, 3.12), part(t, 2.84, 4.75)], [part(t, 5.3, 7.05), part(t, 5.55, 7.38)]);
+        S.put(m.body, m.leg, Math.max(1 - part(t, 0.33, 0.62), part(t, 7, 7.4)), s);
+      },
+      levels: { obliques: 1, gluteus_maximus: 0.9, rectus_abdominis: 0.7, psoas_major: 0.5, iliacus: 0.5, lower_back: 0.5, serratus_anterior: 0.4, triceps: 0.3 },
+      gear: () => [mat(-0.52, 1.95, 0.78)],
+    });
+  },
+
+  // Наклон, левая ладонь на левом колене: прямая правая рука поднимается от пола вперёд и в сторону, выше головы, большой палец вверх; лопатка остаётся внизу
+  'n1511': (fig, log) => {
+    const b = new Body(fig), H = openHand(fig, LOOSE), feet = { x: 0.15, z: 0, yaw: 8 };
+    for (const s of SIDES) b.fingers[s] = H.fingers;
+    b.spine = { flexion: [1, 1, 0, 0, 0] }; b.neck = { flexion: [-5, -5, -5] };
+    Object.assign(b.arm.l, { protraction: 6, elevation: -2 });
+    const mid = b.arch(feet), set = (z) => sink(b, { feet, knee: 34, z, lean: 74 });
+    set(root((z) => { set(z); return b.com().z - mid; }, -0.2, -0.19, 1e-6));
+    const prop = onLeg(b, 1, log, { n: V(0.15, 0.85, 0.5), dir: V(-0.35, -0.3, 0.85), pole: V(0.9, 0.25, -0.5), up: 0.06, wrist: -45 });
+    { const w = b.world(), j = (n) => b.joint(n, w).toArray().map(cm).join(':'); log(`левая рука: плечо ${j('upper_arm_l')}, локоть ${j('forearm_l')}, запястье ${j('hand_l')}, середина ладони ${b.hand('l', w).hold.toArray().map(cm).join(':')}, колено ${j('shin_l')}, таз ${j('thigh_l')}`); }
+    // k: 0 — рука висит, 1 — поднята
+    const put = (k) => {
+      Object.assign(b.arm.r, { protraction: lerp(-7, -15, k), elevation: lerp(-7, -2, k) });
+      const d = arc(V(-0.05, -1, 0.06), V(-0.7, 0.33, 0.635), k);
+      return limb(b, 'r', H, d, arc(V(1, 0, 0.15), V(0.68, 0, 0.72), k), lerp(8, 5, k), arc(V(-0.5, 0, -1), V(-0.35, -1, 0.1), k));
+    };
+    for (const k of [0, 0.25, 0.5, 0.75, 1]) { const r = put(k), w = b.world(); log(`${k}: кисть ${b.joint('hand_r', w).toArray().map(cm).join(':')}, плечо ${b.joint('upper_arm_r', w).toArray().map(cm).join(':')}, голова ${b.joint('head', w).toArray().map(cm).join(':')}, таз ${b.hips(w).toArray().map(cm).join(':')}, предплечье ${r.supination.toFixed(0)}°`); }
+    touches(b, log, 'итог');
+    return cycle(b, log, {
+      rhythm: tempo([{ id: 'top', dur: 1 }, { id: 'down', dur: 2.1 }, { id: 'touch', dur: 0.5 }, { id: 'up', dur: 1.7 }]), pose: (u) => { put(u); prop(12); },
+      levels: { 'trapezius_lower@r': 1, 'trapezius_middle@r': 0.7, 'rhomboids@r': 0.6, 'deltoid_posterior@r': 0.6, 'deltoid_lateral@r': 0.5, 'infraspinatus@r': 0.4, erector_spinae: 0.35 },
       gear: () => [],
     });
   },
