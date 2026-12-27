@@ -10,7 +10,7 @@ const ALONE: MoveInfo['views'] = [{ name: 'Общий вид', view: { az: 294, 
 
 const PULL: MoveInfo['beats'] = [{ text: 'Вверх — выдох', phases: ['up', 'top'] }, { text: 'За голову — вдох', phases: ['down', 'touch'] }];
 const LATS: MoveInfo['works'] = ['Широчайшие', 'Грудь и трицепс'];
-const OVER: MoveInfo['views'] = [{ name: 'Общий вид', view: { az: 62, el: 16 } }, LOW, { name: 'От головы', view: { az: 140, el: 28 } }];
+const OVER: MoveInfo['views'] = [{ name: 'Общий вид', view: { az: 75, el: 24 } }, LOW, { name: 'От головы', view: { az: 140, el: 28 } }];
 const TRICEPS: MoveInfo['works'] = ['Трицепс', 'Предплечья'];
 
 // Разводки, пуловеры и французский жим с гантелями лёжа.
@@ -60,7 +60,7 @@ export const dbfly: Moves = {
   26: {
     id: 'n26',
     alt: 'Человек лежит на прямой скамье, почти прямые руки с гантелями вытянуты за голову над полом, ладони смотрят в потолок',
-    views: [{ name: 'Общий вид', view: { az: 150, el: 40 } }, SIDE, { name: 'Сверху', view: { az: 180, el: 64 } }],
+    views: [{ name: 'Общий вид', view: { az: 165, el: 48 } }, SIDE, { name: 'От ног', view: { az: 40, el: 32 } }],
     beats: [{ text: 'К бёдрам — выдох', phases: ['up', 'top'] }, { text: 'За голову — вдох', phases: ['down', 'touch'] }],
     works: ['Грудь', 'Плечи'],
     tips: [
