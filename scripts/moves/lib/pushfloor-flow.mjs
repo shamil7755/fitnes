@@ -49,10 +49,10 @@ export function stand(b, k, spot, how) {
 
 /** Поза на доле k пути от a к c. */
 export const between = (a, c, k) => Object.fromEntries(Object.keys(c).map((n) => { const from = a[n] ?? c[n]; return [n, Array.isArray(c[n]) ? c[n].map((v, i) => from[i] + (v - from[i]) * k) : from + (c[n] - from) * k]; }));
-/** Дойти до позы key из прямого упора — постепенно: сразу в далёкую позу решение может не сойтись. */
+/** Дойти до позы key из прямого упора — постепенно: сразу в далёкую позу решение может не сойтись. b.origin — если начинать надо не с упора: функция ставит тело и возвращает эту позу. */
 export function near(b, key, spot, how, n = 24) {
-  b.lay({ at: V(0, 0.5, 1.27) });
-  const from = { line: 1.5, knee: 3, elbow: 20, phi: b.phi.r, spine: b.spine.flexion, neck: [-4, -4, -4], blades: 8 };
+  if (!b.origin) b.lay({ at: V(0, 0.5, 1.27) });
+  const from = b.origin ? b.origin() : { line: 1.5, knee: 3, elbow: 20, phi: b.phi.r, spine: b.spine.flexion, neck: [-4, -4, -4], blades: 8 };
   for (let i = 1; i <= n; i++) stand(b, between(from, key, i / n), spot, how);
   return b;
 }

@@ -2,28 +2,38 @@
 //   node scripts/moves/check-app.mjs <папка снимков> [тема] [webkit|chrome] [раздел] [упражнение] [сколько раз открыть подряд]
 // Картинка в списке, окно «?», пауза, «Медленно», ракурсы, закрытие, 14 открытий подряд. webkit — движок Safari.
 // Проверки разных упражнений можно запускать одновременно.
+//   node scripts/moves/check-app.mjs --many <список.json>: много упражнений одной темы подряд в одном браузере — так быстрее, проверки те же.
+//   В списке — [{ dir, theme, engine, group, name, times }]; протокол каждого — <dir>/log.txt. Сбой на одном остальных не останавливает.
 import { chromium, webkit } from 'playwright';
 import { turn } from './lib/queue.mjs';
-import { mkdirSync, readFileSync, readdirSync } from 'node:fs';
-const [, , OUT, theme = 'night', engine = 'chrome', group = 'Грудь', name = 'Жим штанги лёжа', times = 14] = process.argv;
-mkdirSync(OUT, { recursive: true });
-const safari = engine === 'webkit';
+import { mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
+const [, , first, theme1 = 'night', engine1 = 'chrome', group1 = 'Грудь', name1 = 'Жим штанги лёжа', times1 = 14] = process.argv;
+const many = first === '--many', LIST = many ? JSON.parse(readFileSync(theme1, 'utf8')) : [{ dir: first, theme: theme1, engine: engine1, group: group1, name: name1, times: times1 }];
+const { theme, engine } = LIST[0], safari = engine === 'webkit';
+if (LIST.some((l) => l.theme !== theme || l.engine !== engine)) throw new Error('в одном браузере — одна тема');
 await turn('check');
 const b = safari ? await webkit.launch() : await chromium.launch({ channel: 'chrome', args: ['--use-angle=d3d11', '--enable-gpu', '--ignore-gpu-blocklist'] });
 const ctx = await b.newContext({ viewport: { width: 402, height: 874 }, deviceScaleFactor: 2, hasTouch: true, isMobile: true, serviceWorkers: 'block' });
+// fitnes.tour: обучение нового человека уже показано — само не откроется и не закроет экран
+await ctx.addInitScript((t) => { localStorage.setItem('fitnes.settings', JSON.stringify({ theme: t })); localStorage.setItem('fitnes.tour', '{"auto":false}'); }, theme);
+
+/** Все проверки одного упражнения. */
+async function check({ dir: OUT, group, name, times = 14 }, say) {
+const console = { log: (...a) => say(a.join(' ')) };
+mkdirSync(OUT, { recursive: true });
 const p = await ctx.newPage(), errors = [];
 p.on('pageerror', (e) => errors.push(e.message));
 p.on('console', (m) => ['error', 'warning'].includes(m.type()) && !m.text().includes('Service Worker') && errors.push(m.text().slice(0, 300)));
+try {
 // Safari на компьютере долго раскладывает весь каталог, поэтому ему — только упражнения этого раздела с картинками и пара без них.
 if (safari) {
   const texts = readdirSync('src/body/moves').filter((f) => f.endsWith('.ts')).map((f) => readFileSync(`src/body/moves/${f}`, 'utf8')).join('\n');
   const ids = [...texts.matchAll(/^ {2}(\d+): \{/gm)].map((m) => +m[1]), all = JSON.parse(readFileSync('src/data/exercises.json', 'utf8'));
   const own = new RegExp(`id: '(\\w+)', name: '${group.replace(/[()]/g, '\\$&')}'`).exec(readFileSync('src/data/catalog.ts', 'utf8') + readFileSync('src/data/extra.ts', 'utf8'))[1];
-  const some = [...all.filter((r) => ids.includes(r[0])), ...all.filter((r) => r[2][0] === own && !ids.includes(r[0])).slice(0, 2)];
+  // проверяемое упражнение нужно всегда: двойник (same.ts) показывает чужую анимацию и своей строки в текстах не имеет
+  const some = [...all.filter((r) => ids.includes(r[0]) || r[1] === name), ...all.filter((r) => r[2][0] === own && !ids.includes(r[0]) && r[1] !== name).slice(0, 2)];
   await p.route('**/assets/exercises-*.js', (r) => r.fulfill({ contentType: 'text/javascript', body: `var e=${JSON.stringify(some)};export{e as default};` }));
 }
-// fitnes.tour: обучение нового человека уже показано — само не откроется и не закроет экран
-await p.addInitScript((t) => { localStorage.setItem('fitnes.settings', JSON.stringify({ theme: t })); localStorage.setItem('fitnes.tour', '{"auto":false}'); }, theme);
 await p.goto(process.env.FITNES_URL ?? 'http://localhost:5181/');
 await p.waitForTimeout(900);
 const shot = (n) => p.screenshot({ path: `${OUT}/${theme}-${n}.png` });
@@ -107,4 +117,12 @@ await p.locator('button.item:has(.ex-pic .group-pic)').first().click({ timeout: 
   ok('и закрывается нажатием в любом месте', await p.locator('.popup').count() === 0);
 }, () => console.log('--- других упражнений в этой сборке нет'));
 console.log(errors.length ? 'ОШИБКИ: ' + errors.join(' | ') : 'Ошибок в консоли нет');
+} finally { await p.close().catch(() => {}); }
+}
+
+for (const l of LIST) {
+  const lines = [], say = (t) => { lines.push(t); if (!many) console.log(t); };
+  try { await check(l, say); } catch (e) { say(`СБОЙ ${e.message.slice(0, 300)}`); if (!many) throw e; }
+  if (many) { mkdirSync(l.dir, { recursive: true }); writeFileSync(`${l.dir}/log.txt`, lines.join('\n')); console.log(l.dir); }
+}
 await b.close();

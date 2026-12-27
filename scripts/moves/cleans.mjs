@@ -140,12 +140,12 @@ export const squatted = ({ T, a, low, top, sink: [, lean], drop, hop, feet, back
     moves: [{ s: 'rl', at: hop, from: on, to: on + 0.22, up: 0.03 }, { s: 'r', at: feet, from: home, to: home + 0.2, up: 0.02 }, { s: 'l', at: feet, from: home + 0.2, to: home + 0.4, up: 0.02 }],
   };
 };
-/** Подсед в ножницы: левая стопа впереди, правая сзади на носке. Потом передняя шагает назад, задняя подходит к ней. */
-export const split = ({ y, lean = 2, front, rear, heel, step1, step2 }) => ({ T, a, top, feet }) => {
+/** Подсед в ножницы: левая стопа впереди, правая сзади на носке. Потом передняя шагает назад, задняя подходит к ней. way — таз на пути вниз: [с после ext, м, м/с]. */
+export const split = ({ y, lean = 2, front, rear, heel, step1, step2, way = [0.3, 0.7, -1.2] }) => ({ T, a, top, feet }) => {
   const on = T.ext + 0.06, near = foot(feet.x, 0.1, 8), [f0, f1] = step1, [r0, r1] = step2;
   return {
     rows: {
-      y: [[T.ext + 0.03, a.y[0] + 0.0055, O], [T.ext + 0.3, 0.7, -1.2], [T.sit, y, O], [f0 - 0.1, y, O], [f1, y + 0.07], [r0 + 0.04, y + 0.1], [(r0 + r1) / 2, y + 0.155], [T.stand, 0.858], [T.stand + 0.3, top, O], [T.go, top, O]],
+      y: [[T.ext + 0.03, a.y[0] + 0.0055, O], [T.ext + way[0], ...way.slice(1)], [T.sit, y, O], [f0 - 0.1, y, O], [f1, y + 0.07], [r0 + 0.04, y + 0.1], [(r0 + r1) / 2, y + 0.155], [T.stand, 0.858], [T.stand + 0.3, top, O], [T.go, top, O]],
       lean: [[T.ext + 0.04, -7.5, O], [T.sit, lean, O], [T.stand, 0, O], [T.go, 0, O], [T.thighs - 0.3, 3]],
       over: [[T.ext + 0.05, 0.056, O], [T.ext + 0.32, 0.02], [T.sit, 0.01, O], [f0 - 0.1, 0.01, O], [(f0 + f1) / 2, -0.055, O], [r0, -0.03], [(r0 + r1) / 2, 0.035], [r1, 0.045, O], [T.stand + 0.25, 0.004, O]],
       heel: { r: [[T.ext + 0.05, 35, O], [T.ext + 0.27, heel + 4, O], [T.sit, heel, O], [f0 - 0.1, heel, O], [f1, heel + 5], [r0, heel + 7, O], [r1, 0, O]], l: [[T.ext + 0.05, 35, O], [T.ext + 0.24, 0, O], [f0 - 0.02, 0, O], [f0 + 0.1, 10, O], [f1, 0, O]] },
@@ -184,11 +184,11 @@ export function lifts(fig, log, { feet = foot(0.15, 0, 18, 27), keys, from = FLO
   const L = new Lifter(fig, log, { half, share, feet }), H = L.hang('тяга', keys, { from }), y = curve([[0, H.y0, O], [T.lift, H.y0, O], [T.top, H.y1, O], [T.go, H.y1, O], [T.floor, H.y0, O], [T.end, H.y0, O]]);
   return L.perform({ total: T.end, body: null, first, levels, gear: [BAR], segs: [{ to: T.end, hang: H, y }], phases: [['touch', T.lift], ['up', T.top], ['top', T.go], ['down', T.floor], ['touch', T.end]], marks: [0, 0.25, 0.4, 0.55, 0.7, 0.85, 1].map((k) => lerp(T.lift, T.top, k)) });
 }
-/** Тяга с подрывом до носков: руки прямые, гриф сам теряет скорость, потом его спокойно опускают. */
-export function pulls(fig, log, { feet = foot(0.15), up, down, from = FLOOR, pull, T, first, levels, half = 0.31, share = 0.6 }) {
-  const L = new Lifter(fig, log, { half, share, feet }), H = L.hang('тяга', up, { from }), D = L.hang('опускание', down, { after: H, to: H });
+/** Тяга с подрывом до носков: руки прямые, гриф сам теряет скорость, потом его спокойно опускают. grip — другой хват: { slant, closed } у Lifter, brake — где гриф начинает терять скорость: [за сколько до ext, на сколько ниже, м/с]. */
+export function pulls(fig, log, { feet = foot(0.15), up, down, from = FLOOR, pull, T, first, levels, half = 0.31, share = 0.6, grip = {}, brake = [0.095, 0.06, 1.3] }) {
+  const L = new Lifter(fig, log, { half, share, feet, ...grip }), H = L.hang('тяга', up, { from }), D = L.hang('опускание', down, { after: H, to: H });
   log(`гриф вверху на ${cm(H.y1)} см`);
-  const yUp = curve([[T.lift, H.y0, O], ...pull, [T.ext - 0.095, H.y1 - 0.06, 1.3], [T.ext, H.y1, O]]), yDown = curve([[T.go, D.y0, O], [T.floor, D.y1, O]]);
+  const yUp = curve([[T.lift, H.y0, O], ...pull, [T.ext - brake[0], H.y1 - brake[1], brake[2]], [T.ext, H.y1, O]]), yDown = curve([[T.go, D.y0, O], [T.floor, D.y1, O]]);
   return L.perform({
     total: T.end, body: null, first, levels, gear: [BAR], segs: [{ to: T.lift, hang: H, y: () => H.y0 }, { to: T.ext, hang: H, y: yUp }, { to: T.go, hang: H, y: () => H.y1 }, { to: T.floor, hang: D, y: yDown }, { to: T.end, hang: H, y: () => H.y0 }],
     phases: [['touch', T.lift], ['up', T.ext], ['top', T.go], ['down', T.floor], ['touch', T.end]], marks: [0, T.lift + 0.4, T.ext - 0.3, T.ext - 0.2, T.ext - 0.1, T.ext, T.go, T.go + 0.3, T.go + 0.6, T.go + 1.1, T.floor],
