@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { SIDES, type Kit, type P3 } from './kit';
+import { SIDES, type Kit } from './kit';
 
 // Снаряды: наклоны в сторону, скручивания с весом.
 
@@ -53,7 +53,7 @@ export function romanchair(k: Kit, g: RomanChair) {
 }
 
 export function flankmachine(k: Kit, g: FlankMachine) {
-  const { group, box, beam, bar, rod, knob, feet, mat } = k, F = mat('frame'), S = mat('steel'), R = mat('rubber'), P = mat('pad'), V = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
+  const { group, box, beam, bar, knob, feet, mat } = k, F = mat('frame'), S = mat('steel'), R = mat('rubber'), P = mat('pad'), V = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
   const [top, z0, z1] = g.seat, [xh, yh, zh] = g.hips, [ya, za] = g.axle, [xp, yp, zp] = g.pads, [yb, zb] = g.back, thick = 0.08, zc = za - 0.1, z3 = zc - 0.36, h = 1.16, crank = 0.17, zk = zc - 0.075;
   // сиденье и упоры у таза
   box(group, P, 0.42, thick, z1 - z0, 0, top - thick / 2, (z0 + z1) / 2, 0.03);
