@@ -13,7 +13,17 @@ export interface Skin { r: number[][]; step: number }
  * Как проходит лента: skin — огибает конечность (ось — местная y), r — огибает трубу такого радиуса (ось — местная y),
  * half — идёт прямо вдоль местной x от −half до half: сквозь кулак, под стопой, в креплении. squeeze — во сколько раз она там собрана по ширине.
  */
-export interface Stop { track?: string; at?: number[]; fist?: 'r' | 'l'; skin?: Skin; r?: number; half?: number; squeeze?: number }
+export interface Stop { track?: string; at?: number[]; fist?: 'r' | 'l'; skin?: Skin; r?: number; half?: number; squeeze?: number; keep?: Keep }
+
+/**
+ * Что закреплено на всё движение. Обычно лента выбирает путь в каждом кадре заново, и если два пути почти равны, она между соседними кадрами
+ * перескакивает: выходит из другого конца кулака, поворачивается ребром, обходит ногу с другой стороны. Там, где так случается, выбор закрепляют;
+ * подбирает его scripts/moves/lib/bandturn.mjs (сам — в bake.mjs), проверяет scripts/moves/bandturn.mjs.
+ * out — из какого конца прямой опоры лента уходит дальше: 1 — со стороны местной x, −1 — с другой. side — в какую сторону она огибает опору вокруг местной y.
+ * rib — как лежит ребро, пока лента выходит из прямой опоры почти вдоль неё: градусы от местной y к местной z (без него — вдоль z).
+ * turn — на сколько примерно лента повёрнута на участке после этой опоры, градусы (без него — как короче).
+ */
+export interface Keep { out?: 1 | -1; side?: 1 | -1; rib?: number; turn?: number }
 
 /**
  * Резиновая лента, натянутая через опоры over по порядку; loop — петля: от последней опоры возвращается к первой.
@@ -22,6 +32,7 @@ export interface Stop { track?: string; at?: number[]; fist?: 'r' | 'l'; skin?: 
  *   петля от ноги к стойке:   { loop: true, over: [{ track: 'ankleL', skin }, { at: [x, y, z], r: 0.026 }] }
  *   петля за стойкой в руках: { over: [{ fist: 'r' }, { at: [x, y, z], r: 0.03 }, { fist: 'l' }] }
  *   лента между кулаками:     { over: [{ fist: 'r' }, { fist: 'l' }] }
+ *   кольцо вокруг щиколотки:  { loop: true, over: [{ track: 'ankleR', skin }] }
  *   под стопами:              { over: [{ fist: 'r' }, { at: [−x, 0.004, z], half: 0.05 }, { at: [x, 0.004, z], half: 0.05 }, { fist: 'l' }] }
  */
 export interface Band { kind: 'band'; over: Stop[]; loop?: boolean; width: number; thick: number; rest: number }
@@ -31,14 +42,14 @@ export interface Post { kind: 'post'; x: number; z: number; r: number; height: n
 
 type Vec = THREE.Vector3;
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
-const TAU = Math.PI * 2, clamp = (v: number, a: number, b: number) => Math.min(b, Math.max(a, v));
+const TAU = Math.PI * 2, DEG = 360 / TAU, clamp = (v: number, a: number, b: number) => Math.min(b, Math.max(a, v));
 const LANES = [-1, -0.5, 0, 0.5, 1], MID = 2; // дорожки поперёк ленты: от нижнего края к верхнему
 const ROUND = 24, SPAN = 8;                   // на сколько отрезков делятся дуга вокруг опоры и прямой участок
 const FIST = 0.047, GATHER = 0.09;            // половина кулака; на таком расстоянии от него лента расправляется
 const GAP = 0.0006;                           // лента лежит на коже, но не сливается с ней
 
 /** Опора в этом кадре: место, оси и то, что найдено: где лента приходит (a) и уходит (b). */
-interface Seat { stop: Stop; p: Vec; x: Vec; y: Vec; z: Vec; half: number; squeeze: number; side: number; n: Vec; from: number; turn: number; a: Vec; b: Vec }
+interface Seat { stop: Stop; keep: Keep; p: Vec; x: Vec; y: Vec; z: Vec; half: number; squeeze: number; side: number; n: Vec; from: number; turn: number; a: Vec; b: Vec }
 
 function seat(stop: Stop, s: Pick<Sample, 'at' | 'grip' | 'gripL'>): Seat {
   const p = V(), q = new THREE.Quaternion();
@@ -52,7 +63,7 @@ function seat(stop: Stop, s: Pick<Sample, 'at' | 'grip' | 'gripL'>): Seat {
     if (v.length > 6) q.set(v[3], v[4], v[5], v[6]).normalize();
   }
   const half = stop.half ?? (stop.fist ? FIST : 0), squeeze = stop.squeeze ?? (stop.fist ? 0.5 : 1);
-  return { stop, p, x: V(1).applyQuaternion(q), y: V(0, 1).applyQuaternion(q), z: V(0, 0, 1).applyQuaternion(q), half, squeeze, side: 1, n: V(), from: 0, turn: 0, a: p.clone(), b: p.clone() };
+  return { stop, keep: stop.keep ?? {}, p, x: V(1).applyQuaternion(q), y: V(0, 1).applyQuaternion(q), z: V(0, 0, 1).applyQuaternion(q), half, squeeze, side: 1, n: V(), from: 0, turn: 0, a: p.clone(), b: p.clone() };
 }
 
 /** От оси опоры до её поверхности под этим углом и на этой высоте, м. */
@@ -88,14 +99,20 @@ function far(o: Seat, m: Vec) {
 
 /** Сделать v поперёк d. */
 const across = (v: Vec, d: Vec) => v.clone().addScaledVector(d, -v.dot(d)).normalize();
+/** Поворот от ребра a к ребру b вокруг хода ленты d; near — из равных поворотов взять ближний к этому, градусы. */
+const turned = (a: Vec, b: Vec, d: Vec, near?: number) => {
+  const t = Math.atan2(a.clone().cross(b).dot(d), a.dot(b));
+  return near === undefined ? t : t + TAU * Math.round((near / DEG - t) / TAU);
+};
 
 /**
- * Как лежит лента в этом кадре: рёбра (по пять точек поперёк, от края до края) вдоль всего пути, растяжение (1 — покой), ширина и толщина сейчас, длина.
+ * Как лежит лента в этом кадре: рёбра (по пять точек поперёк, от края до края) вдоль всего пути, растяжение (1 — покой), ширина и толщина сейчас, длина,
+ * опоры (seats), рёбра на каждой из них (own) и на сколько градусов лента повёрнута на участках между ними (turns).
  * Лицевая сторона — вдоль × поперёк.
  */
 export function lay(g: Omit<Band, 'kind'>, s: Pick<Sample, 'at' | 'grip' | 'gripL'>) {
   const seats = g.over.map((o) => seat(o, s)), count = seats.length, straight = (o: Seat) => o.half > 0;
-  const after = (i: number) => (i + 1 < count ? seats[i + 1] : g.loop ? seats[0] : null), before = (i: number) => (i ? seats[i - 1] : g.loop ? seats[count - 1] : null);
+  const round = g.loop && count > 1, after = (i: number) => (i + 1 < count ? seats[i + 1] : round ? seats[0] : null), before = (i: number) => (i ? seats[i - 1] : round ? seats[count - 1] : null);
   const way = (from: Vec, to: Vec) => to.clone().sub(from).normalize();
   // где лента касается опор: прямые участки и дуги зависят друг от друга, поэтому в несколько проходов
   for (let pass = 0; pass < 5; pass++) seats.forEach((o, i) => {
@@ -103,14 +120,15 @@ export function lay(g: Omit<Band, 'kind'>, s: Pick<Sample, 'at' | 'grip' | 'grip
     if (straight(o)) {
       const ends = [-1, 1].map((k) => o.p.clone().addScaledVector(o.x, k * o.half));
       const long = (a: Vec, b: Vec) => (p ? p.b.distanceTo(a) : 0) + (q ? q.a.distanceTo(b) : 0);
-      const [a, b] = long(ends[0], ends[1]) <= long(ends[1], ends[0]) ? ends : ends.reverse();
+      const [a, b] = (o.keep.out ? o.keep.out > 0 : long(ends[0], ends[1]) <= long(ends[1], ends[0])) ? ends : ends.reverse();
       o.a.copy(a); o.b.copy(b);
       return;
     }
+    if (!p && !q) { o.n.copy(o.y); o.turn = TAU; o.a = spot(o, 0); o.b = o.a.clone(); return; } // кольцо
     const come = p ? way(p.b, o.a) : way(q!.a, o.b), go = q ? way(o.b, q.a) : come.clone().negate();
     if (!pass) {
       const bend = come.clone().cross(go), was = seats.slice(0, i).reverse().find((e) => !straight(e));
-      o.side = (bend.length() > 0.2 ? bend.dot(o.y) : was ? was.y.dot(o.y) * was.side : 1) < 0 ? -1 : 1;
+      o.side = o.keep.side ?? ((bend.length() > 0.2 ? bend.dot(o.y) : was ? was.y.dot(o.y) * was.side : 1) < 0 ? -1 : 1);
     }
     const d = go.clone().sub(come), up = o.y.clone().multiplyScalar(o.side);
     o.n = across(up, d.lengthSq() > 1e-6 ? d.normalize() : up.clone().cross(come).normalize());
@@ -134,11 +152,22 @@ export function lay(g: Omit<Band, 'kind'>, s: Pick<Sample, 'at' | 'grip' | 'grip
   const own: Vec[][][] = [], wrap = Math.max(0, seats.findIndex((o) => !straight(o))), last = (list: Vec[][]) => list[list.length - 1];
   const through = (i: number, hint: Vec | null, back: boolean) => {
     // на входе и выходе лента плавно поворачивает, поперёк — так, чтобы не перекручиваться
-    const o = seats[i], p = before(i), q = after(i), x = way(o.a, o.b), c = Math.min(0.02, o.half * 0.9), flat = across(o.z, x), out: Vec[][] = [];
-    const face = (t: Vec | null) => { const m = t ? t.clone().cross(x) : V(); return m.length() > 0.3 ? m.normalize() : flat.clone(); };
+    const o = seats[i], p = before(i), q = after(i), x = way(o.a, o.b), c = Math.min(0.02, o.half * 0.9), out: Vec[][] = [], { rib } = o.keep;
+    const flat = rib === undefined ? across(o.z, x) : o.y.clone().multiplyScalar(Math.cos(rib / DEG)).addScaledVector(o.z, Math.sin(rib / DEG));
+    const face = (t: Vec | null) => {
+      const m = t ? t.clone().cross(x) : V(), k = m.length();
+      if (rib === undefined || k > 0.3) return k > 0.3 ? m.normalize() : flat.clone();
+      const u = Math.max(0, k / 0.15 - 1), s = u * u * (3 - 2 * u); // чем прямее выходит лента, тем ближе ребро к закреплённому направлению
+      return m.multiplyScalar(((m.dot(flat) < 0 ? -1 : 1) * s) / Math.max(k, 1e-6)).addScaledVector(flat, 1 - s).normalize();
+    };
     const come = p ? way(p.b, o.a) : null, go = q ? way(o.b, q.a) : null, first = face(come ?? go), end = face(go ?? come);
     if (first.dot(end) < 0) end.negate();
-    if (hint && (back ? end : first).dot(hint) < 0) { first.negate(); end.negate(); }
+    if (hint) {
+      const e = back ? end : first, d = back ? go! : come!, { turn } = (back ? o : p!).keep;
+      // лента одинакова с обеих сторон, поэтому ребро можно развернуть на пол-оборота
+      const near = turn === undefined ? e.dot(hint) : Math.cos(turned(across(hint, d), across(e, d), d) * (back ? -1 : 1) - turn / DEG);
+      if (near < 0) { first.negate(); end.negate(); }
+    }
     const add = (at: Vec, e: Vec) => out.push(LANES.map((l) => at.clone().addScaledVector(e, l * w * o.squeeze)));
     const corner = (from: Vec, mid: Vec, to: Vec, e: Vec) => { for (let k = 0; k <= 5; k++) { const t = k / 5; add(from.clone().multiplyScalar((1 - t) ** 2).addScaledVector(mid, 2 * t * (1 - t)).addScaledVector(to, t * t), e); } };
     if (come) corner(o.a.clone().addScaledVector(come, -c), o.a, o.a.clone().addScaledVector(x, c), first); else for (const k of [0, c]) add(o.a.clone().addScaledVector(x, k), first);
@@ -150,7 +179,7 @@ export function lay(g: Omit<Band, 'kind'>, s: Pick<Sample, 'at' | 'grip' | 'grip
     own[i] = straight(seats[i]) ? through(i, near && near[4].clone().sub(near[0]), back) : arcs(seats[i]);
   }
   // потом прямые участки между ними: поворот и ширина плавно меняются от одной опоры к другой, у кулака лента собрана
-  const ribs: Vec[][] = [], ease = (x: number) => { const t = clamp(x / GATHER, 0, 1); return t * t * (3 - 2 * t); };
+  const ribs: Vec[][] = [], turns: number[] = [], ease = (x: number) => { const t = clamp(x / GATHER, 0, 1); return t * t * (3 - 2 * t); };
   own.forEach((list, i) => {
     ribs.push(...list);
     const q = after(i);
@@ -158,14 +187,15 @@ export function lay(g: Omit<Band, 'kind'>, s: Pick<Sample, 'at' | 'grip' | 'grip
     const A = last(list), B = own[(i + 1) % count][0], len = A[MID].distanceTo(B[MID]), axis = way(A[MID], B[MID]), ka = seats[i].squeeze, kb = q.squeeze;
     // край участка: куда смотрит ребро поперёк хода ленты, насколько оно наклонено и как отходит от прямой (на конусе ноги)
     const edge = (rib: Vec[]) => { const full = rib[4].clone().sub(rib[0]), e = across(full, axis), half = full.dot(e) / 2; return { e, lean: (half * 2) / full.length(), rest: rib.map((v, l) => v.clone().sub(rib[MID]).addScaledVector(e, -LANES[l] * half)) }; };
-    const a = edge(A), b = edge(B), twist = Math.atan2(a.e.clone().cross(b.e).dot(axis), a.e.dot(b.e));
+    const a = edge(A), b = edge(B), twist = turned(a.e, b.e, axis, seats[i].keep.turn);
+    turns.push(twist * DEG);
     for (let j = 1; j < SPAN; j++) {
       const t = j / SPAN, c = A[MID].clone().lerp(B[MID], t), e = a.e.clone().applyAxisAngle(axis, twist * t);
       const half = w * Math.min(ka + (1 - ka) * ease(len * t), kb + (1 - kb) * ease(len * (1 - t))) * (a.lean + (b.lean - a.lean) * t);
       ribs.push(LANES.map((l, n) => c.clone().addScaledVector(e, l * half).addScaledVector(a.rest[n], 1 - t).addScaledVector(b.rest[n], t)));
     }
   });
-  return { ribs, stretch, width, thick, length };
+  return { ribs, stretch, width, thick, length, seats, own, turns };
 }
 
 /** Лента: сетка пересчитывается в каждом кадре. */

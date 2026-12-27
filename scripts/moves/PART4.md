@@ -23,6 +23,7 @@ Read `GUIDE.md` first; everything there holds except what is said here. The owne
 7. Texts for the whole pack; `pictures.mjs`, `clash.mjs`, `ready.mjs` with all ids in one command each. Commit after each family, not only at the end.
    `clash.mjs` compares only the body with the gear. For free weights that come near each other, a bench or a rack, also run `node scripts/moves/gear.mjs n<id>…`: it finds one piece of gear inside another. Ignore its lines about cables, bands, chains, and plates on guide rods: those touch by design.
    `node scripts/moves/support.mjs <ids or pack>` checks the opposite mistake, which no other program sees: a still foot or knee that nearly touches the floor, the mat or a step but hangs over it, and a part of the body that is more than 1 cm below the floor. It cannot tell a foot that is lifted on purpose: skip such a line, cure the others.
+   `node scripts/moves/bandturn.mjs <ids or pack>` finds the frames where a band (`kind: 'band'`) turns over, comes out of the other end of the fist or goes round a leg on the other side within one frame; neither sheets nor strips show it. `bake.mjs` prevents most of this itself («лента перескакивала … и закреплена: …»). What it could not cure it prints as «ЛЕНТА ПЕРЕСКАКИВАЕТ: …»: there the fist rolls round the band, or the band pulls now across a leg, now along it, so the solver has to be changed (a band tied round both ankles: `tiedBand` in `lib/legmach-curls.mjs`).
 
 One heavy command at a time. A pack normally takes 40–70 of your steps.
 
