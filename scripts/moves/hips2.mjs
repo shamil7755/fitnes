@@ -11,7 +11,10 @@ import { dress, openHand, planted } from './lib/hands.mjs';
 import { crossArms } from './lib/posterior-arms.mjs';
 import { bellOnHip, belt, heldBridge, onBall } from './lib/hips2-bridges.mjs';
 import { circling, lifting, onBench, reaching, thigh } from './lib/hips2-fours.mjs';
+import { aside, footUp, lowShell, openLeg, overLow, restLeg, shellText } from './lib/hips2-lying.mjs';
 import { proneRest } from './lib/legmach-curls.mjs';
+import { lieOnArm, lieOnElbow, matGear as sideMat, palmAhead, palmOnHip, shellLeg } from './lib/sidelying.mjs';
+import { alongside, lieDown } from './lib/supine.mjs';
 import { MAT as YMAT } from './lib/yoga-floor.mjs';
 import { BRIDGE, MAT, palms } from './posterior.mjs';
 
@@ -169,6 +172,45 @@ export const moves = {
     return cycle(b, log, {
       rhythm: tempo([{ id: 'top', dur: 0.15 }, { id: 'down', dur: 1.25 }, { id: 'touch', dur: 0.15 }, { id: 'up', dur: 1.25 }]), pose: legs, gear: () => [{ kind: 'bench', ...pad, from: 0, alone: true }],
       levels: { gluteal: 1, lower_back: 0.8, hamstring: 0.6 },
+    });
+  },
+
+  // ---------- лёжа на боку и на спине ----------
+  // Колени лежат одно на другом, поднимается только верхняя стопа: бедро поворачивается внутрь
+  'n1607': (fig, log) => {
+    const b = new Body(fig);
+    lieOnArm(b, { legs: () => { lowShell(b); overLow(b); } }, log);
+    const raise = footUp(b, {}, log), put = palmAhead(b, {}, log);
+    for (const v of [0, 8, 16, 32]) { const r = raise(v); log(`${v}°: колено ${r.knee.toFixed(0)}°, зазор ног ${r.gap.toFixed(0)} мм; ${shellText(b)}`); }
+    return cycle(b, log, {
+      rhythm: tempo([{ id: 'top', dur: 0.6 }, { id: 'down', dur: 2 }, { id: 'touch', dur: 0.4 }, { id: 'up', dur: 1.5 }]), pose: (u) => { raise(32 * u); put(); }, gear: () => [sideMat(0.12, 1.75)],
+      levels: { 'gluteus_medius@r': 1, 'gluteus_minimus@r': 0.9, 'tensor_fasciae_latae@r': 0.6, 'obliques@l': 0.2 },
+    });
+  },
+
+  // Верхнее колено всё время поднято: то оно раскрывается вверх, а стопа внизу, то стопа поднимается выше колена
+  'n1608': (fig, log) => {
+    const b = new Body(fig);
+    lieOnElbow(b, { legs: () => { lowShell(b); overLow(b); } }, log);
+    shellLeg(b)(7);
+    const foot = { quat: b.leg.r.foot.quat.clone() }, put = palmOnHip(b, {}, log), way = (u) => openLeg(b, { up: lerp(23, 13, u), turn: lerp(-42, 26, u), foot });
+    for (const u of [0, 0.5, 1]) { const r = way(u); log(`${u}: колено ${r.knee.toFixed(0)}°; ${shellText(b)}`); }
+    return cycle(b, log, {
+      rhythm: tempo([{ id: 'top', dur: 0.6 }, { id: 'down', dur: 1.9 }, { id: 'touch', dur: 0.6 }, { id: 'up', dur: 1.9 }]), pose: (u) => { way(u); put(); }, gear: () => [sideMat(0.05, 1.6)],
+      levels: { 'gluteus_medius@r': 1, 'gluteus_minimus@r': 0.9, 'gluteus_maximus@r': 0.6, 'deep_hip_rotators@r': 0.7, 'piriformis@r': 0.7, 'tensor_fasciae_latae@r': 0.5, 'obliques@l': 0.25 },
+    });
+  },
+
+  // Прямая нога уходит в сторону над самым полом, как через низкое препятствие; таз и корпус лежат неподвижно
+  'n1551': (fig, log) => {
+    const b = new Body(fig), top = MAT.thick, stay = () => restLeg(b, 'l', { top });
+    lieDown(b, top, () => { stay(); restLeg(b, 'r', { top }); }, {}, log);
+    const put = alongside(b, top, { out: 0.125, bend: 24, toe: 11 }, log), rest = restLeg(b, 'r', { top }), low = b.patch('leg r low', /^(shin|foot|toes)(_ease\d)?_r/);
+    stay(); put(80);
+    for (const u of [0, 0.1, 0.25, 0.5, 0.75, 1]) { const r = aside(b, u, { rest }); log(`${u}: колено ${r.knee.toFixed(1)}°, голеностоп ${b.joint('foot_r').toArray().map(cm).join(' ')}, над ковриком ${((b.gap(low, Y, top)) * 1000).toFixed(0)} мм`); }
+    return cycle(b, log, {
+      rhythm: tempo([{ id: 'top', dur: 0.7 }, { id: 'down', dur: 2.2 }, { id: 'touch', dur: 0.4 }, { id: 'up', dur: 2 }]), pose: (u) => { aside(b, u, { rest }); }, gear: () => [{ kind: 'mat', ...MAT, z: 0.03, length: 1.9 }],
+      levels: { 'gluteus_medius@r': 1, 'gluteus_minimus@r': 0.9, 'tensor_fasciae_latae@r': 0.6, 'sartorius@r': 0.4 },
     });
   },
 };
