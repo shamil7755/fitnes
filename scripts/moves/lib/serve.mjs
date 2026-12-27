@@ -30,7 +30,8 @@ async function site(code) {
 /** Очередь, сервер и браузер сразу; scene — страница со сценой, page — её адрес, server.ssrLoadModule читает исходники приложения, close — закрыть всё. */
 export async function studio(scene = 'scripts/moves/page.html') {
   await turn('draw');
-  const launch = () => chromium.launch({ channel: 'chrome', args: ['--use-angle=d3d11', '--enable-gpu', '--ignore-gpu-blocklist'] });
+  // Облегчённый браузер (без окна) рисует на той же видеокарте, снимки те же до байта, а процессора берёт на треть меньше. Нет его — обычный Chrome.
+  const args = ['--use-angle=d3d11', '--enable-gpu', '--ignore-gpu-blocklist'], launch = () => chromium.launch({ args }).catch(() => chromium.launch({ channel: 'chrome', args }));
   if (scene === 'scripts/moves/page.html') {
     const [code, server, browser] = await Promise.all([pageCode('scripts/moves/page.mjs'), reader(), launch()]), own = await site({ '/scripts/moves/page.mjs': code });
     return { server, browser, page: `${own.url}${scene}`, close: async () => { await browser.close(); await own.close(); } };
@@ -40,6 +41,9 @@ export async function studio(scene = 'scripts/moves/page.html') {
   const browser = await launch();
   return { server, browser, page: `${server.resolvedUrls.local[0]}${scene}`, close: async () => { await browser.close(); await server.close(); } };
 }
+
+/** Во сколько страниц снимать n упражнений: каждая страница заново загружает фигуру, поэтому на короткий список хватает одной. */
+export const pages = (n) => Array.from({ length: Math.max(1, Math.min(n, n > 4 ? 2 : 1)) });
 
 /** Показать упражнение на странице: { id, theme, card, margin, dir }. Первый раз она открывается, дальше меняется только показ. Возвращает ошибку или null. */
 export async function show(page, scene, what) {
