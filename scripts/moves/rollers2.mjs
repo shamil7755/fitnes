@@ -1,6 +1,7 @@
 // Раскатка на ролике и мяче, растяжка с резиной.
 import { V, tempo } from './lib/kit.mjs';
 import { F, backRoll, ballSeat, groinRoll, lyingBand, proneRoll, pulledBack, reachLeg, seatRoll, shinRoll, sideRoll, stairs, toeStretch } from './lib/rollers2.mjs';
+import { limberLoop } from './lib/rollers2-limber.mjs';
 import { breath, hold } from './lib/stretch-pose.mjs';
 import { cycle } from './lib/cycle.mjs';
 import { moves as calves3 } from './calves3.mjs';
@@ -51,6 +52,13 @@ export const moves = {
     const rhythm = stairs([['hold', 2.6, 1], ['down', 1.8, 0], ['touch', 0.4, 0], ['up', 1.4, 0.45], ['rest', 1.2, 0.42], ['up', 1.3, 0.78], ['rest', 1.2, 0.75], ['up', 1.3, 1]]);
     return cycle(M.b, log, { rhythm, grips: 'rl', pose: (u, t) => M.pose(u - (t < 2.6 ? 0.03 * Math.sin((Math.PI * t) / 2.6) ** 2 : 0)), levels: { 'hamstring@r': 1, 'gastrocnemius_medial@r': 0.6, 'gastrocnemius_lateral@r': 0.6 }, gear: M.gear });
   },
+
+  // Комплекс: три его части по кругу — «скалолаз», «лягушка», «пожарный гидрант»; ладони всё время на полу
+  'n1588': (fig, log) => limberLoop(fig, log, {
+    levels: { abductors: 1, iliacus: 0.9, psoas_major: 0.9, gluteus_medius: 0.8, gluteus_minimus: 0.7, gluteus_maximus: 0.5, quadriceps: 0.5, tensor_fasciae_latae: 0.5, abs: 0.35 },
+    mat: { width: 1.14, length: 1.66, z: -0.53 },
+    roll: { at: [0.72, 0.075, -0.68, 0.4], gear: { kind: 'foamroll', r: 0.075, length: 0.45, turn: 90 } }, ball: { at: [0.68, 0.032, -0.3, 0.5], gear: { kind: 'massball', r: 0.032 } },
+  }),
 
   // Сидя, нога вытянута: резина охватывает верх стопы, концы тянут под пяткой назад, носок уходит от себя
   'n1225': (fig, log) => {
