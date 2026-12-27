@@ -1,5 +1,5 @@
 // Трицепс со свободным весом: французские жимы лёжа и над головой, кикбэки, разгибания с цепями, санями и полотенцем.
-import { V, lerp, tempo } from './lib/kit.mjs';
+import { V, lerp, rad, tempo } from './lib/kit.mjs';
 import { Body, cm } from './lib/body.mjs';
 import { onBench, onThigh, sit, square, stand } from './lib/base.mjs';
 import { cycle } from './lib/cycle.mjs';
@@ -8,9 +8,10 @@ import { gripFor } from './lib/grip.mjs';
 import { cup, dress } from './lib/hands.mjs';
 import { blades, onDecline, onFloor } from './lib/presses.mjs';
 import { person } from './lib/barbench.mjs';
-import { deskGear, onDesk } from './lib/chainbench.mjs';
+import { deskGear, handleChain, hookOf, onDesk } from './lib/chainbench.mjs';
 import { matGear } from './lib/supine.mjs';
 import { KETTLES, R, ballGap, chestToThighs, chinTop, cupped, girdle, handOnShin, horned, kickback, nearHead, skull, straight, through, toHead, upper } from './lib/freetri.mjs';
+import { mates, pulled, together, tow } from './lib/freetri-pull.mjs';
 import { FLAT, LYING } from './bench-press.mjs';
 import { STANCE } from './biceps.mjs';
 
@@ -141,5 +142,45 @@ export const moves = {
     b.setArms({ flexion: -40, abduction: 10, elbow: 10, protraction: -10, elevation: -2 });
     onDesk(b, desk, { over: 0.02, neck: [-3, -3, -3], feet: { x: 0.27, yaw: 12, heel: 34, knee: 7 } }, log);
     return kickback(fig, b, log, { rise: 0.02, levels: { triceps: 1, deltoid_posterior: 0.35, rhomboids: 0.35 }, gear: [deskGear(desk)] });
+  },
+
+  // ---------- цепи, сани, полотенце ----------
+  // Рукояти блока, на каждой висит цепь: внизу часть звеньев ложится на пол, вверху вес наибольший
+  'n147': (fig, log) => {
+    const lean = 28, hooks = [], bench = { ...FLAT, from: -0.24, length: 1.14 }, b = blades(onBench(person(fig, 10, { r: KNURL }, log), { bench, sink: LYING.sink, spine: LYING.arch, feet: LYING.feet }, log), [-4, -4]);
+    const grip = straight(upper(4, 0.13), { half: 0.2, wrist: -8 }), bend = (k) => lerp(108, 13, k);
+    return elbows(fig, log, {
+      b, rhythm: pause({ top: 0.9 }), levels: TRI, grips: 'r', arm: (k) => grip.spec(bend(k)), track: (h) => { hooks.push(hookOf(h, lean)); return {}; },
+      gear: () => [{ kind: 'bench', ...bench, alone: true }, { kind: 'chainhandles', r: KNURL, lean, ...handleChain(hooks, { tail: [-0.3, -0.4] }, log) }],
+    });
+  },
+
+  // Сани за спиной: руки разгибаются и тянут их вперёд, потом человек сгибает руки и двумя шагами выбирает слабину
+  'n698': (fig, log) => {
+    const floor = 0.012, eye = 0.16, b = girdle(held(fig, log), 4, 6), feet = { r: { x: 0.1, z: -0.24, yaw: 8, y: floor, heel: 24 }, l: { x: 0.1, z: 0.2, yaw: 6, y: floor } };
+    stand(b, { feet, hip: 0.848 + floor, lean: 10, spine: [3, 3, 2, 1, 0], neck: [-3, -3, -3], load: [[0.12, V(0, 1.6, -0.3)]] }, log);
+    const spec = together(V(-0.04, Math.cos(rad(19)), Math.sin(rad(19))).normalize());
+    return tow(b, log, {
+      arm: (k) => spec(lerp(110, 14, k), lerp(22, -3, k)), far: 1.35, eye: floor + eye, feet, levels: OVERHEAD,
+      rhythm: tempo([{ id: 'touch', dur: 0.35 }, { id: 'up', dur: 1.4 }, { id: 'top', dur: 0.5 }, { id: 'down', dur: 2.6 }]),
+      go: { r: [0.05, 1.15], l: [1.22, 2.36] },
+      heel: { r: [[0, 24], [0.4, 34], [1.1, 0], [1.6, 0], [2.6, 24]], l: [[0.6, 0], [1.35, 27], [1.6, 30], [2.3, 0]] },
+      gear: ({ rear, long, mark }) => {
+        const from = rear - 0.86, to = 0.6;
+        return [{ kind: 'walkway', length: to - from, width: 0.86, step: mark, top: floor, z: (from + to) / 2 }, { kind: 'dragsled', top: floor, eye, r: KNURL, long, plates: [20, 10] }];
+      },
+    });
+  },
+
+  // Полотенце, другой конец которого держит партнёр за спиной: его кулаки идут за полотенцем и всё время его натягивают
+  'n791': (fig, log) => {
+    const r = 0.0145, slant = 6, half = 0.048, turn = 0.07, b = new Body(fig, { ...gripFor(fig, r, slant, log), slant });
+    girdle(stand(b, { ...STANCE, feet: { x: 0.16, z: 0, yaw: 10 }, neck: [2, 2, 2], load: [[0.08, V(0, 1.4, -0.3)]] }, log));
+    const spec = together(V(-0.06, 1, 0.12).normalize(), { half });
+    return pulled(b, log, {
+      arm: (k) => spec(lerp(136, 16, k), lerp(26, -3, k)), long: 0.7, turn, angle: (k) => lerp(58, 64, k), levels: OVERHEAD,
+      rhythm: tempo([{ id: 'top', dur: 0.5 }, { id: 'down', dur: 2.0 }, { id: 'touch', dur: 0.4 }, { id: 'up', dur: 1.5 }]),
+      gear: () => [{ kind: 'pulltowel', r, half: [half, half], turn, width: 0.15, tail: [0.07, 0.1] }, { kind: 'twofists', track: 'mate', mesh: mates(fig, { r, half }, log) }],
+    });
   },
 };
