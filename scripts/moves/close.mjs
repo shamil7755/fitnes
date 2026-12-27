@@ -4,7 +4,7 @@
 //   node scripts/moves/close.mjs .shots/hands.png n47+n49@0,1.5=60:15:-0.27:0.85:-0.12:1.5,-50:25:0.17:0.57:0:1.5 n102@0=90:10
 import fs from 'node:fs';
 import path from 'node:path';
-import { show, studio } from './lib/serve.mjs';
+import { pages, show, studio } from './lib/serve.mjs';
 
 const args = process.argv.slice(2), opt = Object.fromEntries(args.filter((a) => a.startsWith('--')).map((a) => a.slice(2).split('='))), [out, ...specs] = args.filter((a) => !a.startsWith('--')), size = Number(opt.size ?? 360);
 const jobs = specs.flatMap((s) => {
@@ -15,7 +15,7 @@ const jobs = specs.flatMap((s) => {
 const { browser, page: SCENE, close } = await studio(), shots = [];
 try {
   const queue = [...jobs.entries()];
-  await Promise.all([1, 2].slice(0, jobs.length).map(async () => {
+  await Promise.all(pages(jobs.length).map(async () => {
     const page = await browser.newPage({ viewport: { width: size, height: size } });
     page.on('pageerror', (e) => console.log('ОШИБКА', e.message));
     for (let job = queue.shift(); job; job = queue.shift()) {
