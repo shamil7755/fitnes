@@ -13,6 +13,7 @@ import { bosuStand } from './lib/hops2-bosu.mjs';
 import { ballBalance } from './lib/hops2-ball.mjs';
 import { airplane, bellCircles } from './lib/hops2-bell.mjs';
 import { ropeWaves } from './lib/hops2-ropes.mjs';
+import { wallBall } from './lib/hops2-wall.mjs';
 
 export const moves = {
   // Прыжок с быстрым подседом и махом рук: руки назад — вперёд — вверх
@@ -127,4 +128,7 @@ export const moves = {
 
   // Боевые канаты: рука от бедра до уровня плеча, пока другая опускается; волны бегут к креплению и гаснут
   'n67': (fig, log) => ropeWaves(fig, log, { front_deltoids: 1, deltoid_lateral: 0.9, forearm: 0.5, abs: 0.35 }),
+
+  // Медбол в стену: присед с мячом у груди, бросок в метку, ловля над головой — и сразу вниз
+  'n1153': (fig, log) => wallBall(fig, log, { quadriceps: 1, gluteal: 0.9, front_deltoids: 1, triceps: 0.6, hamstring: 0.5 }),
 };

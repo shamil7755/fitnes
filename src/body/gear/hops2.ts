@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { SIDES, type Kit, type P3 } from './kit';
 import { bell } from './deads2';
+import { wall } from './stretch';
 
 const TURN = Math.PI * 2, V = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
 
@@ -179,6 +180,19 @@ export function bigropes(k: Kit, g: BigRopes) {
   k.reach.push(({ at }) => [at.ropeR, at.ropeL].flatMap((v) => (v ? [V(v[0], v[1] + 0.03, v[2])] : [])));
 }
 
+/** Стена с круглой меткой, в которую бросают мяч: z — лицевая сторона, mark — высота середины метки и её радиус. */
+export interface AimWall { kind: 'aimwall'; z: number; width: number; height: number; mark: [number, number] }
+
+export function aimwall(k: Kit, { z, width, height, mark: [y, r] }: AimWall) {
+  wall(k, { kind: 'wall', z, width, height });
+  // метка нарисована только на лицевой стороне: сзади, где стена почти прозрачна, её не видно
+  for (const [from, to] of [[0.8, 1], [0, 0.22]]) {
+    const o = k.add(k.group, from ? new THREE.RingGeometry(r * from, r * to, 96) : new THREE.CircleGeometry(r * to, 64), k.mat('rubber'), 0, y, z - 0.002);
+    o.rotation.y = Math.PI;
+    o.castShadow = false;
+  }
+}
+
 /** Всё, что собирает этот файл: вид снаряда → сборка. */
-export type Hops2Gear = Bosu | PassBell | BigRopes;
-export const HOPS2 = { bosu, passbell, bigropes };
+export type Hops2Gear = Bosu | PassBell | BigRopes | AimWall;
+export const HOPS2 = { bosu, passbell, bigropes, aimwall };
