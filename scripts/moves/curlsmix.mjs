@@ -1,14 +1,16 @@
 // Сгибания со штангой и на блоке, армрестлинг на блоке.
 import { V, lerp, round, tempo } from './lib/kit.mjs';
 import { Body, SIDES, X, Z, cm } from './lib/body.mjs';
-import { onBench, square, stand } from './lib/base.mjs';
+import { onBench, onThigh, square, stand } from './lib/base.mjs';
+import { onWaist } from './lib/cablecurls-hold.mjs';
 import { arc, cables } from './lib/cablefly.mjs';
 import { deskGear, onDesk } from './lib/chainbench.mjs';
-import { BI, curling, hang, held } from './lib/dbcurls1.mjs';
-import { toThighs } from './lib/elbow.mjs';
+import { BI, curling, hang, held, right } from './lib/dbcurls1.mjs';
+import { KNURL, toThighs } from './lib/elbow.mjs';
 import { INNER, backwards, barClear, ezHold, faceDown, straight, underOneFoot } from './lib/curlsmix.mjs';
 import { clocked, curlUnder, standing } from './lib/curlsmix-body.mjs';
 import { atFootrest, cableClear, elbowsDown, onCable } from './lib/curlsmix-cable.mjs';
+import { backPressure, cupping, strapTurn } from './lib/curlsmix-wrestle.mjs';
 import { STANCE } from './biceps.mjs';
 import { FLAT, LYING } from './bench-press.mjs';
 
@@ -19,6 +21,17 @@ const HOLD = [{ id: 'top', dur: 1 }, { id: 'down', dur: 2.2 }, { id: 'touch', du
 const BOTH = { biceps_brachii_long: 0.9, biceps_brachii_short: 0.9, brachialis: 1, brachioradialis: 1, extensor_carpi_radialis_longus: 0.8, extensor_carpi_radialis_brevis: 0.8, extensor_carpi_ulnaris: 0.8, extensor_digitorum: 0.8 };
 /** Держат груз пальцы и сгибатели кисти, помогают плечи, бицепс и трапеция. */
 const HOLDING = { flexor_carpi_radialis: 1, palmaris_longus: 1, flexor_carpi_ulnaris: 1, flexor_digitorum_superficialis: 1, brachioradialis: 0.8, extensor_carpi_radialis_longus: 0.8, extensor_carpi_radialis_brevis: 0.8, extensor_digitorum: 0.8, biceps_brachii_long: 0.5, biceps_brachii_short: 0.5, brachialis: 0.5, deltoid_anterior: 0.5, deltoid_lateral: 0.4, deltoid_posterior: 0.5, trapezius_middle: 0.5, trapezius_lower: 0.5 };
+/** Раскрытые пальцы: рукоять висит на последних фалангах, большой палец лежит рядом (как в grips.mjs). */
+const OPEN = { open: [[8, 30, 46], [12, 38, 46], [10, 36, 46], [8, 32, 44]], thumb: { thumb_01: { flexion: -6, abduction: 6, rotation: 4 }, thumb_02: { flexion: 10 }, thumb_03: { flexion: 14 } } };
+/** Ремень для поворотов предплечья и стойка с ним: человек стоит прямо, левая рука на поясе. */
+const STRAP = { width: 0.036, long: 0.3, out: [0.058, 0.062] };
+const TURN = [{ id: 'top', dur: 0.9 }, { id: 'down', dur: 2.2 }, { id: 'touch', dur: 0.35 }, { id: 'up', dur: 1.75 }];
+function turning(fig, log, set) {
+  const r = 0.0145, b = stand(new Body(fig, held(fig, 4, log, r)), { feet: { x: 0.15, z: 0, yaw: 11 }, hip: 0.868, lean: 1, spine: 0, neck: [1, 1, 0] }, log);
+  onWaist(b, log);
+  Object.assign(b.arm.r, { protraction: -3, elevation: -3 });
+  return strapTurn(b, log, { u: V(-0.08, -1, 0.03).normalize(), r, strap: STRAP, rhythm: tempo(TURN), ...set, levels: right(set.levels) });
+}
 const DESK = { top: 0.37, width: 0.27, thick: 0.07, back: 0.88, seat: 0.36, rise: 4, tilt: 45 };
 
 const curls = (fig, log, set) => curling(fig, log, { rhythm: tempo(HOLD), levels: BI, grips: '', ...set });
@@ -162,4 +175,33 @@ export const moves = {
       pulley: { x: 1.36, y: 1.26, z: round(z) }, shoulders: [{ protraction: 2, elevation: 4 }, { protraction: -4, elevation: -5 }], rhythm, levels: HOLDING, picked: 8,
     });
   },
+
+  // ---------- армрестлинг ----------
+  // Стойка армрестлера, правый бок к блоку: рукоять идёт к правому плечу, кисть всё время согнута к себе
+  'n1706': (fig, log) => {
+    const b = new Body(fig, held(fig, 12, log));
+    return backPressure(b, log, {
+      turn: 45, far: 0.86, pulley: 1.27, feet: { r: { x: 0.25, z: 0.15, yaw: 34 }, l: { x: 0.1, z: -0.17, yaw: 4 } }, high: 0.838, hips: [0.03, -0.045], lean: [6, -7],
+      raise: [42, -4], bend: [88, 118], aside: [0.05, 0.12], inward: 10, twist: 78, wrist: 24, girdle: [10, -8], r: KNURL, rest: (body) => onWaist(body, log),
+      rhythm: tempo([{ id: 'touch', dur: 0.4 }, { id: 'up', dur: 1.3 }, { id: 'top', dur: 0.7 }, { id: 'down', dur: 2.1 }]),
+      levels: right({ latissimus_dorsi: 1, biceps_brachii_long: 1, biceps_brachii_short: 1, brachialis: 0.8, teres_major: 0.8, deltoid_posterior: 0.5, rhomboids: 0.5, trapezius_middle: 0.4, brachioradialis: 0.5, flexor_carpi_radialis: 0.6, palmaris_longus: 0.6, flexor_carpi_ulnaris: 0.6 }),
+    });
+  },
+
+  // Сидя у нижнего блока, предплечье на бедре: рукоять с кончиков пальцев закатывается в кулак, потом гнётся запястье
+  'n1705': (fig, log) => {
+    const slant = 10, closed = held(fig, slant, log), b = new Body(fig, closed), seat = 0.43, front = 0.1;
+    return cupping(fig, b, log, {
+      lap: { up: true, seat, front, feet: { x: 0.22, z: 0.42, yaw: 13 }, spine: [4, 5, 5, 5, 4], neck: [-6, -6, -6], wrist: [0.21, 0.03], elbow: 0.18, slope: 26, free: 11 },
+      range: [-36, 48], r: KNURL, closed, slant: [slant, slant], ...OPEN, rest: (body) => onThigh(body, 'l', { k: 0.72, up: V(0.15, 1, 0), pole: V(1, 0.1, -0.6), slant: 0 }, log),
+      rhythm: tempo([{ id: 'top', dur: 1 }, { id: 'down', dur: 2 }, { id: 'touch', dur: 0.4 }, { id: 'up', dur: 1.5 }]),
+      levels: right({ flexor_digitorum_superficialis: 1, flexor_carpi_radialis: 1, palmaris_longus: 1, flexor_carpi_ulnaris: 1 }),
+      C: { kind: 'lowcable', x: -0.212, z: 0.9, pulley: 0.15, hold: 'handle' }, gear: [{ kind: 'bench', top: seat, width: 0.28, length: 1.1, thick: 0.08, from: -0.55, alone: true, at: [0, round(front - 0.14), 90] }],
+    });
+  },
+
+  // Блок справа: ремень огибает тыл кисти и тянет ладонь вверх, предплечье поворачивает её вниз
+  'n1708': (fig, log) => turning(fig, log, { from: 8, to: 172, side: -1, far: 0.94, levels: { pronator_teres: 1, pronator_quadratus: 1, flexor_carpi_radialis: 0.6, brachioradialis: 0.5, flexor_digitorum_superficialis: 0.5 } }),
+  // Блок слева: ремень идёт поверх пальцев и тянет ладонь вниз, предплечье поворачивает её вверх
+  'n1709': (fig, log) => turning(fig, log, { from: 172, to: 8, side: 1, far: 0.86, levels: { supinator: 1, brachioradialis: 0.8, extensor_carpi_radialis_longus: 0.5, extensor_carpi_radialis_brevis: 0.5, extensor_digitorum: 0.5, biceps_brachii_long: 0.5, biceps_brachii_short: 0.5 } }),
 };
