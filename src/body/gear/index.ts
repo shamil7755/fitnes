@@ -84,6 +84,66 @@ import { BALLS, type BallsGear } from './balls';
 import { PLYO, type PlyoGear } from './plyo';
 import { DANCE, type DanceGear } from './dance';
 import { SIDESTEPS, type SidestepsGear } from './sidesteps';
+import { PUSHFLOOR, type PushfloorGear } from './pushfloor';
+import { PUSHGEAR, type PushgearGear } from './pushgear';
+import { PUSHRINGS, type PushringsGear } from './pushrings';
+import { STRAPS2, type Straps2Gear } from './straps2';
+import { HANDSTAND, type HandstandGear } from './handstand';
+import { BARBENCH, type BarbenchGear } from './barbench';
+import { CHAINBENCH, type ChainbenchGear } from './chainbench';
+import { DBBENCH, type DbbenchGear } from './dbbench';
+import { DBFLY, type DbflyGear } from './dbfly';
+import { MACHPRESS, type MachpressGear } from './machpress';
+import { CABPRESS, type CabpressGear } from './cabpress';
+import { CABTRI, type CabtriGear } from './cabtri';
+import { FREETRI, type FreetriGear } from './freetri';
+import { DBCURLS1, type Dbcurls1Gear } from './dbcurls1';
+import { DBCURLS2, type Dbcurls2Gear } from './dbcurls2';
+import { CURLSMIX, type CurlsmixGear } from './curlsmix';
+import { HANDWORK, type HandworkGear } from './handwork';
+import { PULLUPS2, type Pullups2Gear } from './pullups2';
+import { BARHOLDS, type BarholdsGear } from './barholds';
+import { CLIMB, type ClimbGear } from './climb';
+import { HANGLEGS, type HanglegsGear } from './hanglegs';
+import { CABLATS1, type Cablats1Gear } from './cablats1';
+import { CABLATS2, type Cablats2Gear } from './cablats2';
+import { DBROWS, type DbrowsGear } from './dbrows';
+import { BARROWS, type BarrowsGear } from './barrows';
+import { DBPRESS, type DbpressGear } from './dbpress';
+import { KBPRESS, type KbpressGear } from './kbpress';
+import { BARPRESS, type BarpressGear } from './barpress';
+import { SIDERAISE, type SideraiseGear } from './sideraise';
+import { FRONTRAISE, type FrontraiseGear } from './frontraise';
+import { REARDELT, type ReardeltGear } from './reardelt';
+import { REARCABLE, type RearcableGear } from './rearcable';
+import { ROTATORS2, type Rotators2Gear } from './rotators2';
+import { SHRUGS2, type Shrugs2Gear } from './shrugs2';
+import { CLEANS, type CleansGear } from './cleans';
+import { SNATCHES, type SnatchesGear } from './snatches';
+import { KBCLEANS, type KbcleansGear } from './kbcleans';
+import { KBJERKS, type KbjerksGear } from './kbjerks';
+import { STRONGMAN, type StrongmanGear } from './strongman';
+import { BARSQUAT, type BarsquatGear } from './barsquat';
+import { SQUATS3, type Squats3Gear } from './squats3';
+import { BODYSQUAT, type BodysquatGear } from './bodysquat';
+import { LUNGESB, type LungesbGear } from './lungesb';
+import { LEGMACH, type LegmachGear } from './legmach';
+import { DEADS4, type Deads4Gear } from './deads4';
+import { HIPS2, type Hips2Gear } from './hips2';
+import { HOPS2, type Hops2Gear } from './hops2';
+import { CRUNCHES, type CrunchesGear } from './crunches';
+import { LEGRAISES, type LegraisesGear } from './legraises';
+import { PLANKWORK, type PlankworkGear } from './plankwork';
+import { ABSCABLE, type AbscableGear } from './abscable';
+import { SIDEBENDS, type SidebendsGear } from './sidebends';
+import { BREATH, type BreathGear } from './breath';
+import { MOBCHEST, type MobchestGear } from './mobchest';
+import { MOBBACK, type MobbackGear } from './mobback';
+import { MOBNECK, type MobneckGear } from './mobneck';
+import { ROLLERS2, type Rollers2Gear } from './rollers2';
+import { HIPMOB, type HipmobGear } from './hipmob';
+import { HAMSTRETCH, type HamstretchGear } from './hamstretch';
+import { QUADSTRETCH, type QuadstretchGear } from './quadstretch';
 
 export type { Sample } from './kit';
 
@@ -172,7 +232,67 @@ export type Gear =
   | BallsGear
   | PlyoGear
   | DanceGear
-  | SidestepsGear;
+  | SidestepsGear
+  | PushfloorGear
+  | PushgearGear
+  | PushringsGear
+  | Straps2Gear
+  | HandstandGear
+  | BarbenchGear
+  | ChainbenchGear
+  | DbbenchGear
+  | DbflyGear
+  | MachpressGear
+  | CabpressGear
+  | CabtriGear
+  | FreetriGear
+  | Dbcurls1Gear
+  | Dbcurls2Gear
+  | CurlsmixGear
+  | HandworkGear
+  | Pullups2Gear
+  | BarholdsGear
+  | ClimbGear
+  | HanglegsGear
+  | Cablats1Gear
+  | Cablats2Gear
+  | DbrowsGear
+  | BarrowsGear
+  | DbpressGear
+  | KbpressGear
+  | BarpressGear
+  | SideraiseGear
+  | FrontraiseGear
+  | ReardeltGear
+  | RearcableGear
+  | Rotators2Gear
+  | Shrugs2Gear
+  | CleansGear
+  | SnatchesGear
+  | KbcleansGear
+  | KbjerksGear
+  | StrongmanGear
+  | BarsquatGear
+  | Squats3Gear
+  | BodysquatGear
+  | LungesbGear
+  | LegmachGear
+  | Deads4Gear
+  | Hips2Gear
+  | Hops2Gear
+  | CrunchesGear
+  | LegraisesGear
+  | PlankworkGear
+  | AbscableGear
+  | SidebendsGear
+  | BreathGear
+  | MobchestGear
+  | MobbackGear
+  | MobneckGear
+  | Rollers2Gear
+  | HipmobGear
+  | HamstretchGear
+  | QuadstretchGear;
 
 const BUILD: { [K in Gear['kind']]: (k: Kit, g: Extract<Gear, { kind: K }>) => void } = {
   column,
@@ -259,6 +379,66 @@ const BUILD: { [K in Gear['kind']]: (k: Kit, g: Extract<Gear, { kind: K }>) => v
   ...PLYO,
   ...DANCE,
   ...SIDESTEPS,
+  ...PUSHFLOOR,
+  ...PUSHGEAR,
+  ...PUSHRINGS,
+  ...STRAPS2,
+  ...HANDSTAND,
+  ...BARBENCH,
+  ...CHAINBENCH,
+  ...DBBENCH,
+  ...DBFLY,
+  ...MACHPRESS,
+  ...CABPRESS,
+  ...CABTRI,
+  ...FREETRI,
+  ...DBCURLS1,
+  ...DBCURLS2,
+  ...CURLSMIX,
+  ...HANDWORK,
+  ...PULLUPS2,
+  ...BARHOLDS,
+  ...CLIMB,
+  ...HANGLEGS,
+  ...CABLATS1,
+  ...CABLATS2,
+  ...DBROWS,
+  ...BARROWS,
+  ...DBPRESS,
+  ...KBPRESS,
+  ...BARPRESS,
+  ...SIDERAISE,
+  ...FRONTRAISE,
+  ...REARDELT,
+  ...REARCABLE,
+  ...ROTATORS2,
+  ...SHRUGS2,
+  ...CLEANS,
+  ...SNATCHES,
+  ...KBCLEANS,
+  ...KBJERKS,
+  ...STRONGMAN,
+  ...BARSQUAT,
+  ...SQUATS3,
+  ...BODYSQUAT,
+  ...LUNGESB,
+  ...LEGMACH,
+  ...DEADS4,
+  ...HIPS2,
+  ...HOPS2,
+  ...CRUNCHES,
+  ...LEGRAISES,
+  ...PLANKWORK,
+  ...ABSCABLE,
+  ...SIDEBENDS,
+  ...BREATH,
+  ...MOBCHEST,
+  ...MOBBACK,
+  ...MOBNECK,
+  ...ROLLERS2,
+  ...HIPMOB,
+  ...HAMSTRETCH,
+  ...QUADSTRETCH,
 };
 
 /** Снаряды, которые нужны только неподвижным картинкам: страница рисования добавляет их сюда (gear/stills.ts), в приложение они не входят. */

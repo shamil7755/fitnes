@@ -1,0 +1,38 @@
+# Part four: every exercise that still has no animation
+
+(Памятка помощникам на четвёртую часть: анимации всем оставшимся упражнениям, пачками по 10–20. На английском, чтобы читалось короче.)
+
+Read `GUIDE.md` first; everything there holds except what is said here. The owner approved the look of the finished 587 animations and wants the rest **exactly as good**.
+
+## Your lane and files
+
+- You work in the worktree and on the branch named in your task (`D:\Fitnes\.claude\worktrees\laneN`, branch `laneN`). First command: `git merge --ff-only search`. Never leave the worktree, never push, never use `git stash`, `npx`, `npm install`, `FITNES_NOW`.
+- `node scripts/moves/task.mjs <pack>` prints your exercises: number, name, gear, catalogue text, working muscles, similar finished moves with the file of their solver, and whether a still pose exists. `--done` prints only what is missing.
+- Move ids are **`n<catalogue number>`** (`n1625`): solver key, `id:` in the texts, json and pictures. Files: `scripts/moves/<pack>.mjs`, `scripts/moves/lib/<pack>*.mjs`, `src/body/moves/<pack>.ts`, `src/body/gear/<pack>.ts` (already registered, empty). Gear kinds must have unique names: prefix new ones with something specific and check `grep -rn "kind: '" src/body/gear | grep <name>`.
+
+## Work in batches — the computer is the bottleneck, not you
+
+1. Read the task, group the exercises into 3–5 families, read only the solvers you will reuse. Most exercises are variants of finished ones: import the finished solver, change grip, angle, stance, load, tempo. If a solver has no parameter you need, wrap it in your own lib file; do not edit shared files.
+2. Write the solvers of the whole pack as small parametric functions, then bake **all ids in one command**. Read the numbers.
+3. `node scripts/moves/review.mjs .shots/r <ids or pack>` → sheets with four exercises each: three views, both extreme poses. Look at them critically, fix, bake and render again **only the ids you changed**.
+4. Close-ups (`shoot.mjs`) for every contact that is not inherited unchanged from a finished exercise: hands, feet, knees, pads, straps, chains.
+5. Texts for the whole pack; `pictures.mjs`, `clash.mjs`, `ready.mjs` with all ids in one command each. Commit after each family, not only at the end.
+
+One heavy command at a time. A pack normally takes 40–70 of your steps.
+
+## Quality bar
+
+- The movement matches the catalogue text **and** standard technique. When they disagree, follow safe technique and say so in the report. A variant must show what makes it a variant (grip, pause, chains, angle, one arm …) — in the pose, in `alt` and in the first tip.
+- Gear is complete and believable, stands on the floor, never cuts through the body; plates, chains, bands and cables move with the load. Hands close around handles with natural fingers; feet stand flat unless the exercise says otherwise; nothing floats.
+- One-sided exercises work with the right side (x < 0) unless the technique needs alternation. Alternating exercises show both sides in one loop.
+- Holds and stretches: a slow way in, a visible hold, a way out (GUIDE section 4). Breathing or isometric exercises: small but visible movement.
+- Olympic lifts, throws, jumps: the real phases in the right order, natural speed (a pull lasts under a second), the bar close to the body, a stable finish; then a calm way back to the start.
+- `levels` agree with the muscles printed by `task.mjs`: main groups 0.8–1, helpers 0.4–0.6, nothing else above 0.35.
+- Partner, dog-eared or exotic gear (tyre, stone, sled, rope …): build it simply but recognisably. If a partner is needed, show only what touches the person (hands or a towel), not a second figure.
+- If an exercise is really the same as a finished one (same movement, gear, grip, body position), do not make a copy: put it in the report as `same: <number> → <id>`.
+
+## Definition of done
+
+`ready.mjs <all ids>` ends with «ГОТОВО»; you have looked at the final review sheets and at the close-ups; `node scripts/moves/review.mjs .shots/final <pack> --name=<pack>` has been run last, so that the sheets show the final state; `node scripts/moves/task.mjs <pack> --done` prints nothing except the `same` ones; everything is committed, no `_*` files left.
+
+Final message, short: `pack — done N of M`; `same:` list; what is imperfect or doubtful, honestly, with ids; new gear and lib functions that others can reuse. No table of numbers.

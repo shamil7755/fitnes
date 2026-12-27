@@ -84,6 +84,66 @@ import { balls } from './balls';
 import { plyo } from './plyo';
 import { dance } from './dance';
 import { sidesteps } from './sidesteps';
+import { pushfloor } from './pushfloor';
+import { pushgear } from './pushgear';
+import { pushrings } from './pushrings';
+import { straps2 } from './straps2';
+import { handstand } from './handstand';
+import { barbench } from './barbench';
+import { chainbench } from './chainbench';
+import { dbbench } from './dbbench';
+import { dbfly } from './dbfly';
+import { machpress } from './machpress';
+import { cabpress } from './cabpress';
+import { cabtri } from './cabtri';
+import { freetri } from './freetri';
+import { dbcurls1 } from './dbcurls1';
+import { dbcurls2 } from './dbcurls2';
+import { curlsmix } from './curlsmix';
+import { handwork } from './handwork';
+import { pullups2 } from './pullups2';
+import { barholds } from './barholds';
+import { climb } from './climb';
+import { hanglegs } from './hanglegs';
+import { cablats1 } from './cablats1';
+import { cablats2 } from './cablats2';
+import { dbrows } from './dbrows';
+import { barrows } from './barrows';
+import { dbpress } from './dbpress';
+import { kbpress } from './kbpress';
+import { barpress } from './barpress';
+import { sideraise } from './sideraise';
+import { frontraise } from './frontraise';
+import { reardelt } from './reardelt';
+import { rearcable } from './rearcable';
+import { rotators2 } from './rotators2';
+import { shrugs2 } from './shrugs2';
+import { cleans } from './cleans';
+import { snatches } from './snatches';
+import { kbcleans } from './kbcleans';
+import { kbjerks } from './kbjerks';
+import { strongman } from './strongman';
+import { barsquat } from './barsquat';
+import { squats3 } from './squats3';
+import { bodysquat } from './bodysquat';
+import { lungesb } from './lungesb';
+import { legmach } from './legmach';
+import { deads4 } from './deads4';
+import { hips2 } from './hips2';
+import { hops2 } from './hops2';
+import { crunches } from './crunches';
+import { legraises } from './legraises';
+import { plankwork } from './plankwork';
+import { abscable } from './abscable';
+import { sidebends } from './sidebends';
+import { breath } from './breath';
+import { mobchest } from './mobchest';
+import { mobback } from './mobback';
+import { mobneck } from './mobneck';
+import { rollers2 } from './rollers2';
+import { hipmob } from './hipmob';
+import { hamstretch } from './hamstretch';
+import { quadstretch } from './quadstretch';
 import type { MoveInfo, Moves } from './types';
 
 export type { MoveInfo } from './types';
@@ -179,6 +239,66 @@ export const MOVES: Moves = {
   ...plyo,
   ...dance,
   ...sidesteps,
+  ...pushfloor,
+  ...pushgear,
+  ...pushrings,
+  ...straps2,
+  ...handstand,
+  ...barbench,
+  ...chainbench,
+  ...dbbench,
+  ...dbfly,
+  ...machpress,
+  ...cabpress,
+  ...cabtri,
+  ...freetri,
+  ...dbcurls1,
+  ...dbcurls2,
+  ...curlsmix,
+  ...handwork,
+  ...pullups2,
+  ...barholds,
+  ...climb,
+  ...hanglegs,
+  ...cablats1,
+  ...cablats2,
+  ...dbrows,
+  ...barrows,
+  ...dbpress,
+  ...kbpress,
+  ...barpress,
+  ...sideraise,
+  ...frontraise,
+  ...reardelt,
+  ...rearcable,
+  ...rotators2,
+  ...shrugs2,
+  ...cleans,
+  ...snatches,
+  ...kbcleans,
+  ...kbjerks,
+  ...strongman,
+  ...barsquat,
+  ...squats3,
+  ...bodysquat,
+  ...lungesb,
+  ...legmach,
+  ...deads4,
+  ...hips2,
+  ...hops2,
+  ...crunches,
+  ...legraises,
+  ...plankwork,
+  ...abscable,
+  ...sidebends,
+  ...breath,
+  ...mobchest,
+  ...mobback,
+  ...mobneck,
+  ...rollers2,
+  ...hipmob,
+  ...hamstretch,
+  ...quadstretch,
 };
 
 /** Показ упражнения: свой или — если в каталоге это то же самое под другим названием — общий. */
