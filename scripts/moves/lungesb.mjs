@@ -11,6 +11,7 @@ import { railJump, sideLunge, splitSquat } from './lib/lungesb-split.mjs';
 import { oneLegStep, stepDrive } from './lib/lungesb-box.mjs';
 import { barred, edgeRow, stepping, withRod } from './lib/lungesb-step.mjs';
 import { trxSplit } from './lib/lungesb-trx.mjs';
+import { floorTwist } from './lib/lungesb-twist.mjs';
 
 const LEGS = { quads: 1, glute: 0.9, medius: 0.4, hams: 0.4, inner: 0.35, calf: 0.3 };
 /** Выпады в движении: время от нижнего положения — см. walking. */
@@ -153,4 +154,17 @@ export const moves = {
       levels: { quads: 1, glute: 1, medius: 0.5, hams: 0.4, inner: 0.3, calf: 0.3 }, gear: () => [{ kind: 'stepbox', top, width: 0.56, depth: 0.42, at: [0, 0.125] }],
     });
   },
+
+  // Сидя с отклоном назад, стопы на весу: корпус поворачивается вправо и влево, обе руки каждый раз касаются пола сбоку от таза
+  'n1564': (fig, log) => floorTwist(fig, log, {
+    trunk: { pitch: -46, flexion: [3, 3, 2, 1, 0], neck: [6, 6, 6], turn: [7, 10, 13, 13, 12], bend: [2, 3, 3, 3, 1], reach: [6, 16, -6], look: 3, head: 4, roll: 4 }, back: 0.035,
+    legs: { thigh: 35, shin: -20, x: 0.05, point: 22, out: 0.3 },
+    hand: {
+      mid: { at: V(-0.165, 0.48, 0.05), d: V(0.35, 0, 0.93), n: V(-0.3, 0.95, 0), pole: V(-1, -0.3, 0) },
+      near: { at: [-0.41, -0.17], d: V(0.0, -0.65, 0.75), n: V(-0.3, 0.7, 0.6), pole: V(-1, 0.1, -0.8) },
+      far: { at: [0.3, -0.08], d: V(0.3, -0.93, 0.1), n: V(0.55, 0.3, 0.78), pole: V(0.15, 0.5, 0.85) },
+    },
+    mat: { z: 0.1, width: 1, length: 1.5 },
+    levels: { external_oblique: 1, internal_oblique: 1, rectus_abdominis: 0.7, lower_back: 0.35, iliacus: 0.45, psoas_major: 0.45, rectus_femoris: 0.4 },
+  }),
 };
