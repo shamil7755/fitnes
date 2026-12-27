@@ -1,4 +1,4 @@
-import type { MoveInfo, Moves } from './types';
+import type { Moves } from './types';
 
 const FLEXORS = 'Сгибатели бедра и передняя поверхность бедра';
 
@@ -239,7 +239,7 @@ export const strhip: Moves = {
     views: [
       { name: 'Общий вид', view: { az: 26, el: 36 } },
       { name: 'Сверху', view: { az: 6, el: 72 } },
-      { name: 'Рука и ремень', view: { az: 64, el: 20, at: [-0.4, 0.15, -0.1], dist: 1.9 } },
+      { name: 'С другой стороны', view: { az: -60, el: 20 } },
     ],
     beats: [
       { text: 'Мягко тяните ремень — держите', phases: ['hold'] },
