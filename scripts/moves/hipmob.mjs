@@ -57,11 +57,11 @@ export const moves = {
   'n1428': (fig, log) => {
     const top = 0.44, rhythm = stay({ out: 1.8, back: 2, more: 1.4, near: 0.88, give: 0.06 }), T = { pitch: [9, 13], spine: [[-1, -1, 0, 0, 0], [-1, -1, 0, 0, 0]], neck: [[0, 0, 0], [-1, -1, -1]], protraction: [12, 12], elevation: [-2, -4] };
     const M = seatFour(fig, {
-      s: 'l', top, seat: [-0.17, 0.08], feet: { x: 0.1, z: 0.4, yaw: 5 }, shape: (b, u, air) => trunk(b, T, u, air), rise: [0.52, 0.14],
+      s: 'l', top, seat: [-0.19, 0.07], sink: 0.012, feet: { x: 0.1, z: 0.4, yaw: 5 }, shape: (b, u, air) => trunk(b, T, u, air), rise: [0.52, 0.14],
       hands: [{ s: 'l', bone: 'thigh', k: 0.82, face: V(0, 1, 0.1), dir: V(-0.77, 0, 0.64), pole: [V(1, -0.1, -0.6), V(1, -0.1, -0.6)] }, { s: 'r', bone: 'shin', k: 0.78, face: V(0, 1, 0.1), dir: V(0.85, 0, 0.5), pole: [V(-1, -0.3, -0.4), V(-1, -0.3, -0.4)] }],
     }, log), { b } = M;
     M.show();
-    return cycle(b, log, { rhythm, pose: (u, t) => { M.body(u, rhythm.breath(t)); M.arms(u); }, levels: { 'gluteus_maximus@l': 1, 'piriformis@l': 1, 'deep_hip_rotators@l': 1, 'gluteus_medius@l': 0.5, 'adductor_longus@l': 0.4 }, gear: () => [{ kind: 'bench', top, width: 0.32, length: 1.1, thick: 0.075, from: -0.55, alone: true, at: [0, -0.015, 90] }] });
+    return cycle(b, log, { rhythm, pose: (u, t) => { M.body(u, rhythm.breath(t)); M.arms(u); }, levels: { 'gluteus_maximus@l': 1, 'piriformis@l': 1, 'deep_hip_rotators@l': 1, 'gluteus_medius@l': 0.5, 'adductor_longus@l': 0.4 }, gear: () => [{ kind: 'bench', top, width: 0.32, length: 1.1, thick: 0.075, from: -0.55, alone: true, at: [0, -0.035, 90] }] });
   },
 
   // Сидя на краю стула: правая пятка на низкой подставке, колено на весу; обе ладони над коленной чашечкой мягко давят вниз, и нога выпрямляется
@@ -108,7 +108,7 @@ export const moves = {
 
   // На четвереньках: правая нога вытянута в сторону, вся стопа на полу; таз с ровной спиной уходит назад к левой пятке и возвращается
   'n1643': (fig, log) => {
-    const M = rockBack(fig, { swing: [0, 47], hand: 0.19, half: 0.1, base: 0.47, foot: { x: 0.78, z: -0.045, yaw: 4, roll: 12 }, x: [0.012, 0.03], arm: 8, spine: [0, 0, 0, 0, 0], neck: [-3, -4, -4], girdle: { protraction: 6, elevation: -2 } }, log), { b } = M;
+    const M = rockBack(fig, { swing: [0, 47], hand: 0.19, half: 0.1, base: 0.47, foot: { x: 0.784, z: -0.045, yaw: 4, roll: 12 }, x: [0.012, 0.03], arm: 8, spine: [0, 0, 0, 0, 0], neck: [-3, -4, -4], girdle: { protraction: 6, elevation: -2 } }, log), { b } = M;
     M.show();
     const rhythm = tempo([{ id: 'hold', dur: 1.4 }, { id: 'down', dur: 2.2 }, { id: 'touch', dur: 0.5 }, { id: 'up', dur: 2.4 }]);
     return cycle(b, log, { rhythm, pose: (u) => { M.body(u); }, levels: { 'adductor_longus@r': 1, 'adductor_brevis@r': 1, 'adductor_magnus@r': 1, 'gracilis@r': 1, 'hamstring@r': 0.4 }, gear: () => [mat(0.05, 1.6, 0.64)] });

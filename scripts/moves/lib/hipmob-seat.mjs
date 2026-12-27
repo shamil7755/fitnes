@@ -45,9 +45,9 @@ export const armsText = (b, r) => r.map((a) => `${a.s}: локоть ${a.bend.to
 
 /**
  * Сидя «четвёркой»: стопа ноги o стоит на полу, лодыжка ноги s лежит поперёк бедра o у колена. shape(u, air) ставит корпус.
- * rise — насколько колено s выше линии «таз — голеностоп» [начало, конец], fore — насколько оно вперёд; k — место лодыжки на бедре, out — за его середину наружу.
+ * seat — часть сиденья по z, на которой лежит таз, sink — насколько он вдавлен (см. seatOn); rise — насколько колено s выше линии «таз — голеностоп» [начало, конец], fore — насколько оно вперёд; k — место лодыжки на бедре, out — за его середину наружу.
  */
-export function seatFour(fig, { s, top, seat, feet, shape, rise, fore = 0.1, k = 0.87, out = 0.02, hands, ankle = 8 }, log) {
+export function seatFour(fig, { s, top, seat, sink, feet, shape, rise, fore = 0.1, k = 0.87, out = 0.02, hands, ankle = 8 }, log) {
   const b = new Body(fig), o = s === 'r' ? 'l' : 'r', side = (v) => (s === 'r' ? v : flip(v)), I = new THREE.Quaternion();
   const lower = b.patch('lower shin ' + s, new RegExp(`^(shin_${s}|foot_${s})$`), (p) => p[1] < 0.12), v = V(0, 0, 0);
   let lift = () => [0.1], up;
@@ -60,7 +60,7 @@ export function seatFour(fig, { s, top, seat, feet, shape, rise, fore = 0.1, k =
   };
   let stand, over;
   const legs = (u, h = lift(u)[0]) => { stand = b.step(o, feet); over = cross(u, h); };
-  const height = () => table(4, (u) => { shape(b, u, 0); return [seatOn(b, { top, seat }, () => legs(u))]; });
+  const height = () => table(4, (u) => { shape(b, u, 0); return [seatOn(b, { top, seat, sink }, () => legs(u))]; });
   let tall = height();
   const contact = (u) => {
     shape(b, u, 0); b.hipsAt(V(0, tall(u)[0], 0)); legs(u);
