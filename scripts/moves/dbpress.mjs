@@ -215,7 +215,7 @@ export const moves = {
     keys: [
       { t: 0, name: 'у пола', stop: true, floor: 0.09, knee: 95, lean: 56, flex: 20, nod: -26, phi: 0, psi: 0, slide: 0.047, pr: 8, up: -4, prL: 8, upL: -4, ax: -1, ay: 0.1, az: -0.6, bx: -1, by: 0.1, bz: -0.6, wrist: -4 },
       { t: 0.45, name: 'у пола', stop: true, floor: 0.09, knee: 95, phi: 0 },
-      { t: 1.05, name: 'у колен', hang: 0.1, knee: 58, lean: 44, flex: 14, nod: -16, phi: 8 },
+      { t: 1.05, name: 'у колен', hang: 0.17, knee: 58, lean: 44, flex: 14, nod: -16, phi: 8 },
       { t: 1.42, name: 'у бёдер', knee: 16, lean: 12, flex: 2, nod: -4, rx: 0.17, ry: -0.47, rz: 0.225, phi: 42, pr: 4, up: 4, prL: 4, upL: 4, ax: -1, ay: -0.3, az: -0.6, bx: -1, by: -0.3, bz: -0.6 },
       { t: 1.68, name: 'у живота', knee: 5, lean: -4, heel: 12, flex: 0, nod: 0, rx: 0.12, ry: -0.24, rz: 0.29, phi: 84, up: 8, ax: -0.7, ay: -1, az: -0.3, bx: -0.6, by: -1, bz: -0.2 },
       { t: 1.92, name: 'у груди', knee: 10, lean: -3, heel: 5, rx: -0.03, ry: -0.01, rz: 0.265, phi: 126, psi: -8, prL: 10, ax: -0.5, ay: -1, az: 0.1, bx: 0, by: -0.7, bz: 1 },
@@ -233,7 +233,7 @@ export const moves = {
       { t: 6.15, name: 'у груди', knee: 10, lean: -2, rx: -0.03, ry: -0.01, rz: 0.265, phi: 126, psi: -8, prL: 10, ax: -0.5, ay: -1, az: 0.1, bx: 0, by: -0.7, bz: 1 },
       { t: 6.42, name: 'у живота', knee: 12, lean: 0, rx: 0.12, ry: -0.24, rz: 0.29, phi: 84, psi: 0, ax: -0.7, ay: -1, az: -0.3, bx: -0.6, by: -1, bz: -0.2 },
       { t: 6.72, name: 'у бёдер', knee: 24, lean: 16, flex: 2, nod: -4, rx: 0.17, ry: -0.47, rz: 0.225, phi: 42, ax: -1, ay: -0.3, az: -0.6, bx: -1, by: -0.3, bz: -0.6 },
-      { t: 7.15, name: 'у колен', hang: 0.1, knee: 60, lean: 44, flex: 14, nod: -16, phi: 8, up: -4, upL: -4, pr: 8, prL: 8, ax: -1, ay: 0.1, az: -0.6, bx: -1, by: 0.1, bz: -0.6 },
+      { t: 7.15, name: 'у колен', hang: 0.17, knee: 60, lean: 44, flex: 14, nod: -16, phi: 8, up: -4, upL: -4, pr: 8, prL: 8, ax: -1, ay: 0.1, az: -0.6, bx: -1, by: 0.1, bz: -0.6 },
       { t: 7.85, name: 'у пола', stop: true, floor: 0.09, knee: 95, lean: 56, flex: 20, nod: -26, phi: 0 },
     ],
   }),

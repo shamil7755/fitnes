@@ -9,7 +9,7 @@ export const blocks = (bar, z) => ({ kind: 'liftblocks', top: +(bar - FLOOR).toF
 
 const wane = (a) => { const v = a.lean[0]; return (p) => v * (1 - step(0, 0.35, p)); };
 /** Подрыв кончился, гриф летит вдоль живота и груди, локти уходят вверх и в стороны, проходят под грифом и выходят вперёд. a — стык с тягой, r — поза у плеч. */
-export const turnover = (L, a, r) => L.path('подсед', [
+export const turnover = (L, a, r, how = {}) => L.path('подсед', [
   [0, a.off.y, a.off.z, E(a.E), 0, a.girdle, 0, 0],
   [0.2, -0.43, 0.135, [-0.82, -0.52, -0.1], 0, [2, 16], 0, 0],
   [0.34, -0.31, 0.152, [-0.985, -0.1, 0], 0, [-2, 13], 0, 0.1],
@@ -19,7 +19,9 @@ export const turnover = (L, a, r) => L.path('подсед', [
   [0.76, 0.006, 0.14, [-0.24, -0.95, 0.12], -60, [16, 11], 0.7, 1],
   [0.88, 0.034, 0.1, [-0.05, -0.8, 0.6], -72, [20, 12], 1, 1],
   [1, r.off.y, r.off.z, r.E, -80, r.girdle, 1, 1],
-], { start: a.arm, end: r.arm, guard: 0.6, lean: wane(a) });
+], { start: a.arm, end: r.arm, guard: 0.6, lean: wane(a), ...how });
+/** В глубоком подседе локти не опускаются вслед за корпусом: на какую долю наклона они остаются выше. Дельты при этом поднимаются, и гриф на них лежит чуть выше. */
+const proudly = (k) => (k ? { proud: (p) => k * step(0.72, 1, p), tune: (p, lean) => [0.00022 * k * Math.max(0, lean) * step(0.72, 1, p), 0] } : {});
 /** Штанга возвращается с плеч на бёдра: локти опускаются, гриф скользит вдоль груди и живота, руки выпрямляются. a — стык с опусканием. */
 export const lowering = (L, a, r) => L.path('с плеч на бёдра', [
   [0, a.off.y, a.off.z, E(a.E), 0, a.girdle, 0, 0],
@@ -89,15 +91,16 @@ export const lunge = ({ x, plant, sit, up, stand }, { y, lean = 1, top, front, r
 /**
  * Толчок от груди: штанга на плечах, подсед с отвесным корпусом, выталкивание, спортсмен уходит под гриф (land), встаёт и опускает штангу на грудь.
  * T: s — начало подседа, d — низ, off — гриф сошёл с плеч, x — ноги выпрямлены, plant, sit, up, stand — см. under и lunge, down — штанга пошла вниз, rack — легла на плечи, end — конец.
+ * high — узлы высоты грифа между плечами и прямыми руками [с после off, м, м/с]: в глубоком подседе он взлетает невысоко и опускается вместе со спортсменом.
  */
-export function jerk(fig, log, { half = 0.3, feet = foot(0.13, 0, 12), T, dip = 51, land, catches, path = {}, first, levels, share = 0.6, fit, gear = [BAR], grip = JERK, marks = [], phases }) {
+export function jerk(fig, log, { half = 0.3, feet = foot(0.13, 0, 12), T, dip = 51, land, catches, path = {}, first, levels, share = 0.6, fit, gear = [BAR], grip = JERK, high = null, pm = 0.8, tail = 1.6, marks = [], phases }) {
   const L = new Lifter(fig, log, { half, share, feet }), j = L.rack(grip), up = overhead(L, j, path), top = L.height(8, 0), low = L.height(dip, 0), aloft = { load: () => L.C().add(V(0, 0.55, 0)) }, tall = L.height(11, 0, feet, aloft);
   const { rows, moves: steps } = land(T, { ...catches, top: tall, feet, high: catches.wide ? L.height(18, 0, catches.wide, aloft) : tall, y: catches.y ?? L.height(catches.knee, catches.lean ?? 1, catches.wide) });
   log(`таз: стоя ${(top * 100).toFixed(1)}, со штангой наверху ${(tall * 100).toFixed(1)}, в подседе ${(low * 100).toFixed(1)}`);
   const soft = { y: [[0, top, O], [T.down, tall, O], [T.rack - 0.1, top, O], [T.rack + 0.14, top - 0.03, O], [T.rack + 0.45, top, O], [T.end, top, O]], lean: [[0, 0, O], [T.down, 0, O], [T.end, 0, O]], over: [[0, 0.004, O], [T.down, 0.004, O], [T.end, 0.004, O]], heel: [[0, 0, O], [T.down, 0, O], [T.end, 0, O]], neck: [[0, -2, O], [T.down, -2, O], [T.rack - 0.32, -11, O], [T.rack + 0.1, -2, O], [T.end, -2, O]] };
   const body = flow({ rows: join(soft, dipDrive(T, { top, dip: low }), { neck: headBack(T.off, T.plant + 0.06) }, rows), feet: L.feet, moves: steps, mid: L.mid({ r: planted('r', feet), l: planted('l', feet) }) });
   const bar = (t, p = 0) => { L.put({ ...body(t), girdle: up.girdle(p) }, () => L.spot(up, p)); return L.spot(up, p).y; }, v0 = (bar(T.off + 0.004) - bar(T.off - 0.004)) / 0.008;
-  const f = L.flight(up, { from: T.off, pm: 0.8, tail: 1.6, high: curve([[T.off, bar(T.off), v0, O], [T.lock, bar(T.lock, 1), (bar(T.lock + 0.004, 1) - bar(T.lock - 0.004, 1)) / 0.008]]), body: (t, p) => bar(t, p) });
+  const f = L.flight(up, { from: T.off, pm, tail, high: curve([[T.off, bar(T.off), v0, ...(high ? [] : [O])], ...(high ?? []).map(([t, ...v]) => [T.off + t, ...v]), [T.lock, bar(T.lock, 1), (bar(T.lock + 0.004, 1) - bar(T.lock - 0.004, 1)) / 0.008]]), body: (t, p) => bar(t, p) });
   log(`гриф сходит с плеч на ${T.off} с со скоростью ${v0.toFixed(2)} м/с, руки прямые с ${f.to.toFixed(2)} с`);
   const back = curve([[T.down, 1, O], [T.rack, 0, O]]);
   return L.perform({
@@ -159,13 +162,13 @@ export const split = ({ y, lean = 2, front, rear, heel, step1, step2, way = [0.3
  * T: lift — отрыв, ext — полное вытягивание, sit — самый низ подседа, stand — встал, go — штанга пошла вниз, thighs — она у бёдер, floor — на месте, end — конец.
  * sink — [сгиб колен, наклон] в самом низу, high — как гриф летит от вытягивания [с после ext, м, м/с], drop — таз на пути вниз [с после ext, м, м/с]; hop — стойка в подседе; land — как встают ноги.
  */
-export function clean(fig, log, { feet = foot(0.15), hop = foot(0.18, 0, 20), up, down = null, from = null, pull, speed = 1.6, back = [], T, sink = [70, 10], drop, high, heads = [-1, -4], land = squatted, first, gear = () => [BAR], levels = PULL, pm = 0.62, tail = 1.8, marks = [], phases, fit }) {
+export function clean(fig, log, { feet = foot(0.15), hop = foot(0.18, 0, 20), up, down = null, from = null, pull, speed = 1.6, back = [], T, sink = [70, 10], drop, high, heads = [-1, -4], land = squatted, first, gear = () => [BAR], levels = PULL, pm = 0.62, tail = 1.8, proud = 0, marks = [], phases, fit }) {
   const L = new Lifter(fig, log, { half: 0.31, share: 0.6, feet });
   const H = L.hang('тяга', up, { from }), D = down && L.hang('опускание', down, { to: H });
   const yUp = curve([[T.lift, H.y0, O], ...pull, [T.ext, H.y1, speed]]), yDown = D && curve([[T.thighs, D.y0, -0.3], ...back, [T.floor, D.y1, O]]);
   const a = L.edge(H, yUp, T.ext, -1), z = D ? L.edge(D, yDown, T.thighs, 1) : L.still(H), r = L.rack(), low = L.height(...sink, hop), top = L.height(8, 0, hop);
   log(`таз внизу ${(low * 100).toFixed(1)}, стоя ${(top * 100).toFixed(1)}`);
-  const fly = turnover(L, a, r), way = lowering(L, z, r), { rows, moves: steps } = land({ T, a, low, top, sink, drop, hop, feet, back: !!D });
+  const fly = turnover(L, a, r, proudly(proud)), way = lowering(L, z, r), { rows, moves: steps } = land({ T, a, low, top, sink, drop, hop, feet, back: !!D });
   rows.neck = [[T.sit, heads[1], O], [T.stand, heads[0], O], [T.go, heads[0], O]];
   const body = flow({ from: [T.ext, a], to: [T.thighs, z], feet: L.feet, rows, moves: steps, mid: L.mid({ r: planted('r', L.feet.r), l: planted('l', L.feet.l) }) });
   const f = L.flight(fly, { from: T.ext, pm, tail, high: curve([[T.ext, H.y1, a.speed], ...high.map(([t, ...v]) => [T.ext + t, ...v])]), body: (t, p) => L.put({ ...body(t), girdle: fly.girdle(p) }, () => L.spot(fly, p)) });
@@ -195,7 +198,8 @@ export function pulls(fig, log, { feet = foot(0.15), up, down, from = FLOOR, pul
   });
 }
 
-const DEEP = { sink: [116, 18], hop: foot(0.19, 0, 23), heads: [-1, -9], drop: [[0.22, 0.835, -1.2], [0.48, 0.52, -0.95]], high: [[0.2, 1.11, 0.6], [0.36, 1.155, O], [0.5, 1.1, -0.65]] };
+// Полный фронтальный присед: таз ниже колен, пятки на полу, корпус почти отвесный, локти высоко
+const DEEP = { sink: [136, 16], hop: foot(0.2, 0, 25), heads: [-1, -8], proud: 1, tail: 1.7, drop: [[0.24, 0.79, -1.5], [0.5, 0.44, -1]], high: [[0.17, 1.085, 0.58], [0.29, 1.12, O], [0.43, 1.065, -0.75]] };
 /** С плинтов: гриф у колен, спина под тем же углом, что в тяге с пола. */
 const FROM_BLOCKS = [{ s: 0, knee: 66, lean: 48, neck: -12, shrug: -6, fwd: 8, over: 0.006, line: 0.05 }, { s: 0.26, knee: 47, lean: 46, neck: -11, over: 0.008 }, { s: 0.52, knee: 42, lean: 29, neck: -8, over: 0.012 }, { s: 0.76, knee: 34, lean: 9, neck: -4, over: 0.02, heel: 3, shrug: -4 }, { s: 0.9, knee: 15, lean: -3, neck: -2, over: 0.05, heel: 16, shrug: 3 }, TOP[3]];
 const TO_BLOCKS = [{ s: 0, knee: 30, lean: 13, neck: -4, over: 0.005, line: 0.05 }, { s: 0.6, knee: 44, lean: 42, neck: -10 }];
@@ -204,11 +208,11 @@ const TO_BLOCKS = [{ s: 0, knee: 30, lean: 13, neck: -4, over: 0.005, line: 0.05
  * Взятие и сразу толчок или жим стоя — одним повтором. T — взятие и путь вниз: lift, ext, sit, stand — как в clean(), grip — [с, до], локти опускаются из взятия в положение для толчка,
  * go — штанга сходит с плеч вниз, thighs, floor, end. K — толчок (времена jerk()) или жим: s — начало, lock — руки прямые, down — пошла вниз, rack — снова на плечах. land — подсед под гриф в толчке, без него — жим стоя.
  */
-export function combo(fig, log, { feet = foot(0.15), hop, pull, speed = 1.6, back = [], sink, drop, high, heads = [-1, -4], T, K, land = null, catches = {}, dip = 51, pm = 0.62, tail = 1.8, first, levels, marks = [], fit }) {
+export function combo(fig, log, { feet = foot(0.15), hop, pull, speed = 1.6, back = [], sink, drop, high, heads = [-1, -4], T, K, land = null, catches = {}, dip = 51, pm = 0.62, tail = 1.8, proud = 0, first, levels, marks = [], fit }) {
   const L = new Lifter(fig, log, { half: 0.31, share: 0.6, feet }), H = L.hang('тяга', FROM_FLOOR, { from: FLOOR }), D = L.hang('опускание', TO_FLOOR, { to: H });
   const yUp = curve([[T.lift, H.y0, O], ...pull, [T.ext, H.y1, speed]]), yDown = curve([[T.thighs, D.y0, -0.3], ...back, [T.floor, D.y1, O]]), a = L.edge(H, yUp, T.ext, -1), z = L.edge(D, yDown, T.thighs, 1);
   const r = L.rack(), j = L.rack(JERK), aloft = { load: () => L.C().add(V(0, 0.55, 0)) }, low = L.height(...sink, hop), wide = L.height(8, 0, hop), top = L.height(8, 0), tall = L.height(11, 0, feet, aloft);
-  const fly = turnover(L, a, r), grip = regrip(L, r, j), up = overhead(L, j), way = lowering(L, z, j);
+  const fly = turnover(L, a, r, proudly(proud)), grip = regrip(L, r, j), up = overhead(L, j), way = lowering(L, z, j);
   const first1 = squatted({ T, a, low, top: wide, sink, drop, hop, feet, back: true });
   first1.rows.y.splice(-1, 1, [T.stand + 0.44, top, O], [K.s, top, O]);
   const rest = {
@@ -240,8 +244,8 @@ export const moves = {
   }),
   // Взятие в полный присед и толчок в ножницы
   'n1300': (fig, log) => combo(fig, log, {
-    ...DEEP, first: 6.4, levels: WHOLE, pull: [[0.95, 0.5, 0.8], [1.17, 0.7, 1.2]], back: [[9.1, 0.5, -0.68]],
-    T: { lift: 0.3, ext: 1.32, sit: 2.14, stand: 3.25, grip: [3.3, 3.7], go: 7.7, thighs: 8.6, floor: 9.6, end: 9.7 }, K: { s: 3.85, d: 4.27, off: 4.39, x: 4.45, plant: 4.76, lock: 4.82, sit: 4.9, up: 5.25, stand: 6.25, down: 6.6, rack: 7.55 },
+    ...DEEP, first: 6.5, levels: WHOLE, pull: [[0.95, 0.5, 0.8], [1.17, 0.7, 1.2]], back: [[9.2, 0.5, -0.68]],
+    T: { lift: 0.3, ext: 1.32, sit: 2.185, stand: 3.35, grip: [3.4, 3.8], go: 7.8, thighs: 8.7, floor: 9.7, end: 9.8 }, K: { s: 3.95, d: 4.37, off: 4.49, x: 4.55, plant: 4.86, lock: 4.92, sit: 5, up: 5.35, stand: 6.35, down: 6.7, rack: 7.65 },
     land: lunge, catches: { y: 0.735, lean: 1, front: foot(0.1, 0.33, 6, 8), rear: foot(0.12, -0.56, 5, 4), heel: 46 },
   }),
   // Силовое взятие: с пола, гриф принимается в четверти приседа
@@ -260,12 +264,12 @@ export const moves = {
   'n316': (fig, log) => clean(fig, log, {
     ...DEEP, from: 0.43, up: [{ s: 0, knee: 58, lean: 57, neck: -14, shrug: -6, fwd: 8, over: -0.014, line: 0.05 }, { s: 0.22, knee: 45, lean: 53, neck: -13, over: -0.006 }, { s: 0.5, knee: 42, lean: 30, neck: -8, over: 0.012 }, { s: 0.75, knee: 34, lean: 9, neck: -4, over: 0.02, heel: 3, shrug: -4 }, { s: 0.89, knee: 15, lean: -3, neck: -2, over: 0.05, heel: 16, shrug: 3 }, TOP[3]],
     down: [{ s: 0, knee: 30, lean: 13, neck: -4, over: 0.005, line: 0.05 }, { s: 0.6, knee: 42, lean: 47, neck: -11 }],
-    first: 0, T: { lift: 0.45, ext: 1.09, sit: 1.9, stand: 3, go: 3.35, thighs: 4.25, floor: 4.9, end: 5.1 }, pull: [[0.87, 0.61, 1.05]],
+    first: 0, T: { lift: 0.45, ext: 1.0833, sit: 1.955, stand: 3.1, go: 3.45, thighs: 4.35, floor: 5, end: 5.2 }, pull: [[0.87, 0.61, 1.05]],
   }),
   // С плинтов в полный присед, штанга возвращается на плинты
   'n169': (fig, log) => clean(fig, log, {
-    ...DEEP, from: 0.5, up: FROM_BLOCKS, down: TO_BLOCKS, first: 1.85, gear: (H) => [BAR, blocks(0.5, H.rows[0].z)],
-    T: { lift: 0.4, ext: 0.98, sit: 1.8, stand: 2.9, go: 3.25, thighs: 4.15, floor: 4.75, end: 4.95 }, pull: [[0.82, 0.69, 1.1]],
+    ...DEEP, from: 0.5, up: FROM_BLOCKS, down: TO_BLOCKS, first: 1.8633, gear: (H) => [BAR, blocks(0.5, H.rows[0].z)],
+    T: { lift: 0.4, ext: 0.98, sit: 1.845, stand: 3, go: 3.35, thighs: 4.25, floor: 4.85, end: 5.1 }, pull: [[0.82, 0.69, 1.1]],
   }),
   // С плинтов, гриф принимается в четверти приседа
   'n553': (fig, log) => clean(fig, log, {
@@ -284,8 +288,8 @@ export const moves = {
   }),
   // Толчок в полный присед: гриф над серединой стоп, руки прямые
   'n741': (fig, log) => jerk(fig, log, {
-    half: 0.32, land: under, catches: { knee: 116, lean: 22, wide: foot(0.2, 0, 26), mid: [[1.24, 0.83, -1.15], [1.5, 0.56, -0.8]] }, path: { tilt: 0.0015, deep: 1 }, first: 1.95, levels: { ...PRESS, gluteus_maximus: 0.8 },
-    T: { s: 0.45, d: 0.87, off: 0.99, x: 1.05, plant: 1.3, lock: 1.5, sit: 1.86, up: 2.1, stand: 3.35, down: 3.8, rack: 4.75, end: 5.2 },
+    half: 0.32, land: under, catches: { knee: 131, lean: 25, wide: foot(0.2, 0, 26), mid: [[1.25, 0.8, -1.25], [1.5, 0.5, -1]] }, path: { tilt: 0.0015, deep: 1 }, high: [[0.23, 1.57, O]], pm: 0.9, tail: 1.9, first: 2, levels: { ...PRESS, gluteus_maximus: 0.8 },
+    T: { s: 0.45, d: 0.87, off: 0.99, x: 1.05, plant: 1.3, lock: 1.62, sit: 1.93, up: 2.15, stand: 3.45, down: 3.9, rack: 4.85, end: 5.3 },
   }),
   // Подсед для толчка: штанга с плеч не сходит
   'n370': (fig, log) => dips(fig, log, { T: { s: 0.5, d: 1.15, up: 1.4, x: 1.78, end: 2.5 }, first: 1.25, levels: { quadriceps: 1, gluteus_maximus: 0.5, calves: 0.3 } }),
