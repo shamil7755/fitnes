@@ -1,5 +1,5 @@
 // Пресс на коврике: «дворники», опускание ног, «лодочка» (холлоу) и её варианты, перекаты, подтягивание коленей сидя.
-import { V, lerp, rad, round, tempo } from './lib/kit.mjs';
+import { V, lerp, round, tempo } from './lib/kit.mjs';
 import { Body, SIDES, Y, cm, taking } from './lib/body.mjs';
 import { cycle } from './lib/cycle.mjs';
 import { air, alongside, backOf, lieDown, liftsText, matGear } from './lib/supine.mjs';
@@ -17,7 +17,7 @@ import { cushion, pace, rolling } from './lib/pilates2-mat.mjs';
 import { BREATHING, breathe, lungs, tide } from './lib/breath-air.mjs';
 import { lean } from './lib/crunches.mjs';
 import { logRoll } from './lib/matlegs-roll.mjs';
-import { F, HOLD, HOLLOW, blend, boat, breathing, kneeBall, hipRoll, places, shape, sign, straight, straightArms, wiper } from './lib/matlegs.mjs';
+import { F, HOLD, HOLLOW, blend, boat, breathing, kneeBall, hipRoll, places, seated, shape, sign, straight, straightArms, wiper } from './lib/matlegs.mjs';
 
 /** Главный — живот, помогают косые и сгибатели бедра. */
 const CORE = { rectus_abdominis: 1, transversus_abdominis: 1, external_oblique: 0.5, iliacus: 0.5, psoas_major: 0.5, rectus_femoris: 0.45 };
@@ -192,5 +192,24 @@ export const moves = {
     const res = report(b, cycle(b, log, { rhythm, warm: false, pose, levels: { rectus_abdominis: 1, transversus_abdominis: 0.8, lower_back: 0.9, gluteal: 0.6, external_oblique: 0.6 }, gear: () => [matGear(-0.12, { length: 2.4, width: 1.4 })] }), log);
     res.extra.hull = hull(fig, res.frames, 3);
     return res;
+  },
+
+  // ---------- сидя с опорой на руки ----------
+  // Колени подтягиваются к груди и снова уходят вперёд: стопы всё время на весу, корпус и руки стоят
+  'n100388': (fig, log) => {
+    const LONG_LEGS = { thigh: 12, shin: 2, x: 0.066, point: 44, out: 0.1 }, TUCK = { thigh: 65.5, shin: -20, x: 0.072, point: 36, out: 0.06 }, legs = (b, u) => SIDES.map((s) => air(b, s, blend(LONG_LEGS, TUCK, u)));
+    const S = seated(fig, { lean: 30, rise: 0.003, spine: [1, 1, 0, 0, 0], neck: [6, 6, 6], legs, hands: { x: 0.04, back: 0.14 } }, log), rhythm = fromTop(0.5, 2, 0.3, 1.5), T = rhythm.total;
+    const wind = tide([[0, -0.15, 0], [0.5, -0.15, 0], [2.7, 0.35, 0.5], [T, -0.15, 0]]);
+    for (const u of [0, 0.25, 0.5, 0.75, 1]) { S.pose(u); S.report(u); }
+    return report(S.b, cycle(S.b, log, { rhythm, pose: (u, t) => { S.pose(u); return { tracks: { air: S.air(wind(t)) } }; }, levels: CORE, gear: () => [matGear(0.2, { length: 1.7, width: 0.72 }), BREATHING] }), log);
+  },
+
+  // Ноги согнуты, стопы на коврике: колени по очереди поднимаются к груди, стопа каждый раз возвращается на место; корпус и руки стоят
+  'n100376': (fig, log) => {
+    const foot = { x: 0.1, z: 0.6 }, HIGH = { thigh: 66.5, shin: -40, x: 0.092, point: 22, out: 0.08 }, S = seated(fig, { lean: 27, spine: [0, 0, 0, 0, 0], neck: [5, 5, 5], legs: (b, r, l = 0) => [fold(b, 'r', r, foot, HIGH), fold(b, 'l', l, foot, HIGH)], hands: { x: 0.045, back: 0.075 } }, log);
+    const rhythm = taking([{ id: 'up', dur: 1.2 }, { id: 'top', dur: 0.4 }, { id: 'down', dur: 1.5 }, { id: 'touch', dur: 0.3 }], { first: 1 }), half = rhythm.total / 2, wave = [[0, -0.15, 0], [0.4, -0.15, 0], [2, 0.35, 0.45]];
+    const wind = tide([...wave, ...wave.map(([t, ...a]) => [t + half, ...a]), [rhythm.total, -0.15, 0]]);
+    for (const k of [0, 0.5, 1]) { S.pose(k, 0); S.report(k, 0); }
+    return report(S.b, cycle(S.b, log, { rhythm, pose: (_, t) => { S.pose(rhythm.u(t, 'r'), rhythm.u(t, 'l')); return { tracks: { air: S.air(wind(t)) } }; }, levels: CORE, gear: () => [matGear(0.14, { length: 1.6, width: 0.72 }), BREATHING] }), log);
   },
 };

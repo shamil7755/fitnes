@@ -4,7 +4,8 @@ import * as THREE from 'three';
 import { V, lerp, rad, tempo } from './kit.mjs';
 import { Body, SIDES, X, Y, Z, cm, sign, spin } from './body.mjs';
 import { breathe, lungs } from './breath-air.mjs';
-import { legBy } from './crunches.mjs';
+import { deep, lean, legBy } from './crunches.mjs';
+import { propped } from './breath-floor.mjs';
 import { dress, openHand, planted } from './hands.mjs';
 import { cushion } from './pilates2-mat.mjs';
 import { F, mix } from './situps-floor.mjs';
@@ -122,6 +123,22 @@ export function kneeBall(b, { r, press = 0.005, foot, up, knots = 16 }, log) {
   const put = (k) => { wide ??= table(knots, (n) => [root((x) => { legs(n, x); return gap() * 1000; }, lerp(0.11, 0.16, n), lerp(0.11, 0.16, n) + 0.005, 1e-3, 30)]); legs(k, wide(k)[0]); };
   log?.(`мяч: стопы от середины ${[0, 0.5, 1].map((k) => { put(k); return `${cm(wide(k)[0])} (колено ${b.leg.r.shin.flexion.toFixed(0)}°, до мяча ${(gap() * 1000).toFixed(1)} мм)`; }).join(', ')} см`);
   return { put, ball };
+}
+
+/**
+ * Сидя на коврике с опорой на прямые руки сзади: корпус и ладони стоят, двигаются только ноги. legs(b, u, …ещё) ставит ноги, rise — на сколько таз выше, чем его посадит propped, м; остальное — как у propped из breath-floor.
+ * Возвращает { b, pose(u, …ещё), report(u, …ещё), air([живот, рёбра]) }.
+ */
+export function seated(fig, { legs, rise = 0, ...rest }, log) {
+  const P = propped(fig, { ...rest, legs: (b) => legs(b, 1) }, log), { b } = P;
+  b.shift.y += rise;
+  const mm = (re, keep) => (b.gap(b.patch('низ ' + re + (keep ? ' сверху' : ''), re, keep), Y, F) * 1000).toFixed(0);
+  const pose = (u, ...more) => { legs(b, u, ...more); return P.arms(); };
+  const report = (u, ...more) => {
+    const r = pose(u, ...more), w = b.world(), trunk = /^(pelvis|spine_0\d|scapula|clavicle)/;
+    log(`${[u, ...more].join(', ')}: корпус под ${lean(b, w).toFixed(0)}°, ${places(b, w)}; локоть ${(b.arm.r.elbow ?? 0).toFixed(0)}°, ошибка кисти ${r.error.toFixed(1)}; над ковриком, мм: таз ${mm(/^pelvis/)}, бёдра ${mm(/^thigh.*_r$/)} | ${mm(/^thigh.*_l$/)}, стопы ${mm(/^(foot|toes)_r$/)} | ${mm(/^(foot|toes)_l$/)}; бёдра в корпусе ${SIDES.map((s) => deep(b, new RegExp(`^thigh(_ease\\d)?_${s}$`), /^spine_0[1-5]/, w).toFixed(0)).join(' | ')} мм, голени в бёдрах ${SIDES.map((s) => deep(b, new RegExp(`^shin(_ease\\d)?_${s}$`), new RegExp(`^thigh_${s}$`), w).toFixed(0)).join(' | ')} мм`);
+  };
+  return { b, pose, report, air: P.air };
 }
 
 /** Что получилось: где стопы, колени, кисти и голова, см. */
