@@ -1,16 +1,20 @@
 // Бой с тенью: удары, защита, шаги, уклоны и нырки, спарринг. Стойка и удары — lib/boxing.mjs, шаги и удар ногой — lib/boxshadow.mjs.
-import { Body, CROSS, JAB, PUNCH, SIDES, V, arm, back, ball, beats, between, bout, cm, curve, ease, fighter, floorFoot, home, hump, lerp, march, mirrored, mix, omit, pick, pose, round, skin, stance, strike, toSegment, xyz } from './lib/boxshadow.mjs';
-import { ARM_L, ARM_R, armShape, curling, lean, liftsText, matGear, onMat, report, swingArm } from './lib/boxshadow-floor.mjs';
+import * as THREE from 'three';
+import { Body, CROSS, JAB, PUNCH, SIDES, V, alive, arm, back, ball, beats, between, bout, cm, curve, ease, fighter, floorFoot, home, hump, lerp, march, mirrored, mix, omit, pick, place, pose, round, skin, stance, strike, toSegment, xyz } from './lib/boxshadow.mjs';
+import { armBetween, armShape, curling, lean, liftsText, matGear, onMat, report, swingArm } from './lib/boxshadow-floor.mjs';
 import { tempo } from './lib/kit.mjs';
 import { openHand } from './lib/hands.mjs';
 import { FPS, leap, loop } from './lib/jumps-air.mjs';
 import { gripFor } from './lib/grip.mjs';
+import { apart, clock, gloveAt, gloves, headShape, rival, toWorld } from './lib/boxshadow-rival.mjs';
 
 /** Рукоять килограммовой гантели, радиус. */
 const HANDLE = 0.0135;
 /** Боец с лёгкими гантелями в кулаках. */
 const armed = (fig, log) => new Body(fig, { ...gripFor(fig, HANDLE, 8, log), slant: 8 });
 const bells = (b, frames) => SIDES.map((hand) => ({ kind: 'lightbell', kg: 1, r: HANDLE, spin: b.upright(hand, frames[0].world), hand }));
+/** Место и поворот сустава из его матрицы: точка — в p, поворот — четыре числа. */
+const gripQ = (m, p) => { const q = new THREE.Quaternion(); m.decompose(p, q, V(1, 1, 1)); return q.toArray().map((v) => round(v, 1e5)); };
 /** Прямые без жёсткого разгибания: локоть в конце удара чуть согнут. */
 const LEFT = pose(JAB, { arms: { l: { at: [0.02, -0.1, 0.61] } } }), RIGHT = pose(CROSS, { arms: { r: { at: [-0.03, -0.1, 0.565] } } });
 /** Стойка, в которой левая рука ещё прикрывает лицо так, как во время удара правой: из неё сразу бьёт левая. */
@@ -134,14 +138,14 @@ export const moves = {
     for (let i = 0; i < 3; i++) list.push({ t: 0.05 + i * 0.6, d: 0.6, to: [(i - 0.5) * D, 0, 0], first: 'l' }, { t: 2.15 + i * 0.6, d: 0.6, to: [(0.5 - i) * D, 0, 0], first: 'r' });
     list.sort((p, q) => p.t - q.t);
     const go = march(S, T, list, { start: [-1.5 * D, 0, 0], lift: 0.035 });
-    return bout(b, log, { T, base: S, every: 9, levels: { abductors: 1, calves: 0.8, soleus: 0.8, quadriceps: 0.35, gluteus_medius: 0.35 }, phases: beats([['up', 1.95], ['touch', 0.15], ['down', 1.95], ['touch', 0.15]]), walk: (t) => go(t + 0.2) });
+    return bout(b, log, { T, base: S, every: 9, levels: { abductors: 1, calves: 0.8, soleus: 0.8, quadriceps: 0.35, gluteus_medius: 0.35 }, phases: beats([['up', 1.95], ['touch', 0.15], ['down', 1.95], ['touch', 0.15]]), walk: (t) => go(t + 0.2), edit: (p, t) => alive(p, t, T, 6, go(t + 0.2).mid) });
   },
 
   // Два коротких шага вперёд и два назад: вперёд первой идёт передняя стопа, назад — задняя
   'n100736': (fig, log) => {
     const b = fighter(fig), S = stance(b), T = 3.2, D = 0.26, list = [0, 1].flatMap((i) => [{ t: 0.05 + i * 0.72, d: 0.68, to: [0, (i + 1) * D, 0], first: 'l', toe: 16 }, { t: 1.65 + i * 0.72, d: 0.68, to: [0, (1 - i) * D, 0], first: 'r', push: -2 }]).sort((p, q) => p.t - q.t);
     const go = march(S, T, list, { lift: 0.035, push: 16 });
-    return bout(b, log, { T, base: S, every: 6, levels: { calves: 1, soleus: 0.9, quadriceps: 0.8, gluteal: 0.35, tibialis_anterior: 0.3 }, phases: beats([['up', 1.45], ['touch', 0.15], ['down', 1.45], ['touch', 0.15]]), walk: (t) => go(t + 0.2) });
+    return bout(b, log, { T, base: S, every: 6, levels: { calves: 1, soleus: 0.9, quadriceps: 0.8, gluteal: 0.35, tibialis_anterior: 0.3 }, phases: beats([['up', 1.45], ['touch', 0.15], ['down', 1.45], ['touch', 0.15]]), walk: (t) => go(t + 0.2), edit: (p, t) => alive(p, t, T, 4, go(t + 0.2).mid) });
   },
 
   // Мелкие подскоки на носках, смена ног в прыжке и обратно, короткий выпад вперёд; цикл начинается в воздухе
@@ -158,7 +162,7 @@ export const moves = {
         const turnOver = (pad) => ease(t, CH[0][0] - pad, CH[0][0] + CH[0][1] + pad) - ease(t, CH[1][0] - pad, CH[1][0] + CH[1][1] + pad), body = turnOver(0.08), step = turnOver(-0.01), go = ease(t, ...OUT) - ease(t, ...BACK), push = ease(t, 3.3, 3.62) - ease(t, 3.78, 4.12);
         mix(p, between(S, M, body));
         for (const s of SIDES) p.feet[s] = between(S.feet[s], M.feet[s], step);
-        const h = y(t), up = Math.max(0, h - TOP), fly = up > 0 ? up + 0.35 * up : 0, press = Math.min(1, Math.max(0, (TOP - h) / DIP)), side = CH.some(([a, d]) => t > a && t < a + d) ? 0.02 : 0;
+        const h = y(t), off = (x) => 1.35 * Math.max(0, y(x) - TOP), fly = (off(t - 1 / FPS) + 2 * off(t) + off(t + 1 / FPS)) / 4, press = Math.min(1, Math.max(0, (TOP - h) / DIP)), side = CH.some(([a, d]) => t > a && t < a + d) ? 0.02 : 0;
         p.hip = h;
         for (const s of SIDES) { p.feet[s].heel = lerp(30, 9, Math.min(1, press)) + (s === 'r' ? 8 : 0) * (1 - body) + (s === 'l' ? 8 : 0) * body; p.feet[s].up = fly; p.feet[s].x += side * hump((t - (t < 2 ? CH[0][0] : CH[1][0])) / 0.2); }
         // выпад: передняя стопа уходит вперёд, задняя толкает носком
@@ -229,6 +233,7 @@ export const moves = {
     const b = fighter(fig), legs = onMat(b, { x: 0.13, z: 0.42 }), HALF = 2.9, fist = b.fingers.r, H = openHand(fig);
     const shape = (o) => Object.fromEntries(SIDES.map((s) => [s, armShape(b, s, { H, fingers: fist, ...o })]));
     const guard = shape({ u: V(-0.24, -0.92, 0.3), f: V(0.4, 0.86, 0.34), palm: V(0.9, 0, -0.5), girdle: { protraction: 4, elevation: 2 } });
+    const tight = shape({ u: V(-0.22, -0.8, 0.55), f: V(0.43, 0.89, 0.16), palm: V(0.9, 0, -0.5), girdle: { protraction: 6, elevation: 2 } }); // наверху корпус повёрнут: локоть у лица впереди, а не под спиной
     const way = shape({ u: V(0.02, -0.62, 0.78), f: V(0.3, 0.45, 0.84), palm: V(0.75, -0.55, -0.2), girdle: { protraction: 10, elevation: 3 } }), hit = shape({ u: V(0.3, -0.3, 0.9), f: V(0.44, -0.1, 0.89), palm: V(0.25, -0.95, 0), girdle: { protraction: 16, elevation: 4 } });
     const c = curling(b, { legs, top: { spine: [9, 11, 13, 14, 12], neck: [3, 3, 3] }, turn: [2, 4, 7, 8, 8], bend: [0, 1, 1, 1, 0], reach: 6 }, log);
     // u — насколько поднялись лопатки, k — насколько вытянулась рука: она вылетает во второй половине подъёма
@@ -236,7 +241,7 @@ export const moves = {
     const at = (t) => {
       const n = Math.floor(t / HALF + 1e-6) % 2, x = t - Math.floor(t / HALF + 1e-6) * HALF, now = x < 1.7 ? n : 1 - n, k = out(x), side = now ? -1 : 1; // side 1 — бьёт правая
       const r = c.put(lift(x), side * lift(x) * (0.25 + 0.75 * k));
-      for (const s of SIDES) swingArm(b, s, guard[s], way[s], hit[s], s === (now ? 'l' : 'r') ? k : 0);
+      for (const s of SIDES) swingArm(b, s, armBetween(b, s, guard[s], tight[s], lift(x)), way[s], hit[s], s === (now ? 'l' : 'r') ? k : 0);
       return r;
     };
     for (const t of [0, 0.6, 1.2, 1.8, 2.4, 2.7]) { at(t); log(`${t} с: корпус под ${lean(b).toFixed(0)}°, кулаки ${xyz(b.joint('hand_r'))} | ${xyz(b.joint('hand_l'))}, левое колено ${xyz(b.joint('shin_l'))}, ${liftsText(b)}`); }
@@ -268,5 +273,63 @@ export const moves = {
     });
     return res;
   },
+
+  // Зеркало: человек ведёт — вперёд, два шага влево, назад, два вправо; партнёр напротив повторяет чуть позже
+  'n100797': (fig, log) => {
+    const b = fighter(fig), m = fighter(fig), S = stance(b), D = 1.1, STEP = 0.25, T = 4.8, LATE = 0.13, HALF = [STEP, STEP / 2];
+    const way = [[0, 0], [0, 1], [1, 1], [2, 1], [2, 0], [1, 0], [0, 0]], feet = ['l', 'l', 'l', 'r', 'r', 'r'], other = { l: 'r', r: 'l' }, spot = ([x, z], k, dz) => [k * (x * STEP - HALF[0]), k * (z * STEP - HALF[1]) + dz, 0];
+    const steps = (k, dz, foot) => march(S, T, way.slice(1).map((p, i) => ({ t: 0.06 + i * 0.8, d: 0.68, to: spot(p, k, dz), first: foot(feet[i]), toe: feet[i] === 'l' && i === 0 ? 10 : 0 })), { start: spot(way[0], k, dz), lift: 0.036, push: 11 });
+    const lead = steps(1, -D / 2, (f) => f), back2 = steps(-1, 0, (f) => other[f]), phases = beats([['up', 0.55], ['touch', 1.6], ['down', 0.8], ['touch', 1.6], ['up', 0.25]]);
+    const you = bout(m, () => {}, { T, base: S, phases, levels: {}, walk: (t) => back2(t - LATE + 0.25), edit: (p, t) => alive(p, t + 0.5, T, 6, back2(t - LATE + 0.25).mid) });
+    const at = [0, D / 2, 180], man = rival(fig, m, you, { at }, log), safe = apart(b, m, toWorld(at), { far: 0.2 });
+    const res = bout(b, log, {
+      T, base: S, every: 12, fit: [0.6, 2.05, 2.9], levels: { calves: 1, soleus: 0.9, quadriceps: 0.8, gluteal: 0.35, abductors: 0.35 }, phases, walk: (t) => lead(t + 0.25), edit: (p, t) => alive(p, t, T, 6, lead(t + 0.25).mid), gear: () => [man],
+      more: (t) => { safe.add(t, b.world(), you.frames[Math.round(t * FPS)].world); return { tracks: { rival: clock(t, T) } }; },
+    });
+    log(`ближе всего к партнёру, см: ${safe.text()}`);
+    return res;
+  },
+
+  // Лёгкий спарринг: кросс в поднятую перчатку партнёра, шаг в сторону, джеб — партнёр встречает его ладонью, шаг обратно, уклон от его джеба и снова кросс
+  'n100802': (fig, log) => {
+    const b = fighter(fig), m = fighter(fig), ahead = (o) => { const c = structuredClone(o); for (const s of SIDES) if (c.arms?.[s]?.at) c.arms[s].at[2] += 0.03; return c; }; // в перчатках кулаки держатся дальше от лица
+    const S = ahead(stance(b)), D = 1.15, T = 5.8, SIDE = 0.18, IN = 0.38, at = [0, D, 180], M = toWorld(at), I = new THREE.Matrix4(), TOUCH = 0.003;
+    // партнёр закрывается от правой: перчатка у виска; джеб встречает правой перчаткой перед подбородком
+    const COVER = { yaw: -30, pitch: 11, roll: 2, flex: 4, hip: 0.785, cz: -0.02, look: [0, -0.08, 1], arms: { l: { at: [0.095, 0.0, 0.225], pole: [0.15, -1, 0.3], twist: 60, dev: 0, pro: 8, up: 10 }, r: { at: [-0.09, -0.08, 0.2], up: 8 } }, feet: { r: { heel: 24 } } };
+    const CATCH = { yaw: -24, pitch: 6, hip: 0.81, cz: -0.005, arms: { r: { at: [-0.075, -0.075, 0.245], pole: [-0.5, -1, 0.1], twist: 60, pro: 8, up: 6 } } };
+    // удар находит перчатку партнёра: кулак наводится на её середину, а дальше тянется, пока перчатки не коснутся
+    const heart = (o, s, n) => V(0, 0, 0.012).applyMatrix4(gloveAt(o, s, n));
+    const find = (hit, s, pos, t) => {
+      place(m, pose(S, pos), { rounds: 12 });
+      const goal = heart(m, t, M), h = structuredClone(hit), to = h.arms[s].at, put = (z) => { to[2] = z; place(b, pose(S, h), { rounds: 8 }); return gloves(b, s, I, m, t, M); };
+      for (let i = 0; i < 6; i++) { put(0.52); const c = heart(b, s, I); to[0] += goal.x - c.x; to[1] += goal.y - c.y; }
+      let lo = 0.4, hi = 0.66;
+      for (let i = 0; i < 14; i++) { const z = (lo + hi) / 2; if (put(z) > TOUCH) hi = z; else lo = z; }
+      const deep = put(lo);
+      log(`${s}: запястье от головы ${to.map((v) => v.toFixed(3)).join(' ')}, локоть ${b.arm[s].elbow.toFixed(0)}°, перчатки вжаты на ${(deep * 1000).toFixed(1)} мм`);
+      return h;
+    };
+    const cross = find(RIGHT, 'r', COVER, 'l'), jab = find(LEFT, 'l', CATCH, 'r'), slip = ahead(SLIP), his = pose(LEFT, { arms: { l: { at: [-0.02, -0.1, 0.61] } } });
+    const give = (h, s, d) => ({ arms: { [s]: { at: [h.arms[s].at[0], h.arms[s].at[1], h.arms[s].at[2] - d] } } }); // от касания перчатка чуть подаётся назад
+    const phases = beats([['top', 0.1], ['down', 0.6], ['touch', 1.05], ['up', 0.6], ['down', 0.6], ['touch', 1.15], ['up', T - 4.1]]);
+    const go = march(S, T, [{ t: 0.75, d: 0.62, to: [SIDE, 0, 0], first: 'l' }, { t: 2.95, d: 0.62, to: [0, 0, 0], first: 'r' }], { lift: 0.034 });
+    const walk = march(S, T, [{ t: 0.85, d: 0.62, to: [-SIDE, 0, 0], first: 'r' }, { t: 3.06, d: 0.62, to: [0, 0, 0], first: 'l' }, { t: 4.12, d: 0.62, to: [0, IN, 0], first: 'l', push: 16 }, { t: 4.92, d: 0.6, to: [0, 0, 0], first: 'r', push: 4 }], { lift: 0.034 });
+    const you = bout(m, () => {}, {
+      T, base: S, phases, levels: {}, walk, edit: (p, t) => alive(p, t + 0.4, T, 6, walk(t).mid, { sway: 0.7 }),
+      keys: [[0, COVER], [0.09, give(COVER, 'l', 0.01)], [0.6, back(S, COVER)], [1.8, back(S, CATCH)], [2.2, CATCH], [2.31, CATCH], [2.42, give(CATCH, 'r', 0.012)], [2.82, back(S, CATCH)], ...strike(S, his, 'l', 4.1, 4.82, 0.04), ...home(S, his, 5.2, 0.04), [5.25, back(S, COVER)], [5.62, COVER]],
+    });
+    const shape = headShape(fig), man = rival(fig, m, you, { at, gloves: true, guard: shape }, log), safe = apart(b, m, M, { gloved: true });
+    const res = bout(b, log, {
+      T, base: S, levels: { deltoid_anterior: 1, deltoid_lateral: 0.8, triceps: 0.35, quadriceps: 0.8, calves: 0.35, obliques: 0.35, abs: 0.3 }, phases, walk: go, edit: (p, t) => alive(p, t, T, 6, go(t).mid, { sway: 0.7 }), grips: 'rl',
+      gear: () => [{ kind: 'fistgloves' }, { kind: 'headguard', track: 'head', ...shape }, man],
+      keys: [[0, cross], [0.05, cross], ...home(S, cross, 0.55), ...strike(S, jab, 'l', 1.72, 2.3, 0.05), ...home(S, jab, 2.82), [4.2, back(S, slip)], [4.76, slip], [4.92, slip], ...strike(S, cross, 'r', 4.95, T, 0, true).slice(0, -2), [5.6, pick(S, 'roll', 'side', 'flex')]],
+      more: (t) => {
+        const w = b.world(), p = V(0, 0, 0), q = gripQ(w[b.id('head')], p);
+        safe.add(t, w, you.frames[Math.round(t * FPS)].world);
+        return { tracks: { rival: clock(t, T), head: [...p.toArray().map((v) => round(v, 1e4)), ...q] } };
+      },
+    });
+    log(`ближе всего к партнёру, см: ${safe.text()}`);
+    return res;
+  },
 };
-void [ARM_L, ARM_R];

@@ -25,7 +25,7 @@ function floorFoot(b, s, { x, z, yaw, heel = 0, up = 0, pole }) {
   onBall(b, { x: 0, z: 0 });
   const t = b.fig._toe.clone().applyQuaternion(spin(Y, b.fig._sole.yaw - yaw)), f = onBall(b, { x: x + t.x, z: z - t.z, yaw, heel }), side = (v) => (s === 'r' ? v.clone() : flip(v)), sq = (q) => (s === 'r' ? q.clone() : flipQ(q));
   f.p.y += up;
-  const loose = Math.min(Math.max(0, heel) * 0.4, deg(Math.asin(Math.min(1, up / 0.075))));
+  const loose = Math.min(Math.max(0, heel) * 0.4, deg(Math.asin(Math.min(1, up / 0.15))));
   return { p: side(f.p), q: sq(f.q), pole: side(pole ? V(...pole) : f.dir), toes: sq(f.tip(heel < 0 ? heel : loose)) };
 }
 const basis = (d, a) => { const x = d.clone().normalize(), y = a.clone().addScaledVector(x, -a.dot(x)).normalize(); return new THREE.Matrix4().makeBasis(x, y, x.clone().cross(y)); };
@@ -64,7 +64,12 @@ export function place(b, p, { rounds = 5 } = {}) {
       const a = p.arms[s];
       Object.assign(b.arm[s], { protraction: a.pro, elevation: a.up, hand: 0, deviation: a.dev, fixed: undefined });
       const to = b.joint(a.from ?? 'head').add(V(...a.at)), q = to.clone();
-      for (let i = 0; i < 6; i++) { b.aimAt(s, q, V(...a.pole), a.twist); Object.assign(b.arm[s], { hand: a.hand ?? 0, deviation: a.dev }); q.add(to).sub(b.joint('hand_' + s)); }
+      for (let i = 0; i < 10; i++) { // почти прямая рука проскакивает цель туда-обратно, поэтому дальше первого раза поправка неполная
+        b.aimAt(s, q, V(...a.pole), a.twist); Object.assign(b.arm[s], { hand: a.hand ?? 0, deviation: a.dev });
+        const d = to.clone().sub(b.joint('hand_' + s));
+        if (d.length() < 3e-4) break;
+        q.addScaledVector(d, i ? 0.6 : 1);
+      }
       const miss = b.joint('hand_' + s).distanceTo(to) * 1000;
       off = Math.max(off, miss);
       info.push(`${s} локоть ${b.arm[s].elbow.toFixed(0)}${miss > 2 ? ` мимо ${miss.toFixed(0)}` : ''}`);
@@ -83,18 +88,19 @@ export function place(b, p, { rounds = 5 } = {}) {
 /**
  * Шаги в стойке. list — [{ t, d, to: [x, z, поворот], first, lift, push }]: за d секунд вся стойка переезжает в место to (м и ° от начала); первой переставляется стопа first
  * (ближняя к направлению), вторая догоняет; стоящая стопа не скользит. push — на сколько ° толкающая стопа приподнимает пятку, toe — на сколько ° шагающая первой тянет носок вверх. Повторяется через T.
- * Возвращает (t) → { F: место тела [x, z, °], feet: стопы от этого места }.
+ * Возвращает (t) → { F: место тела [x, z, °], feet: стопы от этого места, mid: 0…1 — середина шага }.
  */
 export function march(S, T, list, { start = [0, 0, 0], lift = 0.035, push = 10, toe = 0 } = {}) {
   const spots = [start, ...list.map((s) => s.to)], end = spots.at(-1), lap = end.map((v, i) => v - start[i]); // полный круг: в конце тело повёрнуто на 360°
   const world = (s, [x, z, yaw]) => { const f = S.feet[s], k = s === 'l' ? 1 : -1, p = V(k * f.x, 0, f.z).applyAxisAngle(Y, rad(yaw)); return [x + p.x, z + p.z, yaw]; };
   const blend = (a, b, k) => a.map((v, i) => lerp(v, b[i], k));
   const at = (t) => {
-    let F = start, foot = { l: world('l', start), r: world('r', start) }, up = { l: 0, r: 0 }, heel = { l: 0, r: 0 };
+    let F = start, foot = { l: world('l', start), r: world('r', start) }, up = { l: 0, r: 0 }, heel = { l: 0, r: 0 }, mid = 0;
     list.forEach((s, i) => {
       const a = spots[i], c = spots[i + 1], first = s.first, then = first === 'l' ? 'r' : 'l', w = s.shares ?? [0, 0.5, 0.42, 0.92], x = (t - s.t) / s.d;
       const body = ease(x, s.body?.[0] ?? -0.04, s.body?.[1] ?? 0.96);
       if (body > 0) F = blend(a, c, body);
+      mid += hump(clamp(x));
       for (const [side, from, to] of [[first, w[0], w[1]], [then, w[2], w[3]]]) {
         const k = clamp((x - from) / (to - from));
         if (k <= 0) continue;
@@ -106,15 +112,15 @@ export function march(S, T, list, { start = [0, 0, 0], lift = 0.035, push = 10, 
       const p = s.push ?? push;
       heel[then] += p * hump(clamp((x + 0.12) / (w[2] + 0.2)));
     });
-    return { F, foot, up, heel };
+    return { F, foot, up, heel, mid };
   };
   return (time) => {
-    const t = ((time % T) + T) % T, { F, foot, up, heel } = at(t), out = {};
+    const t = ((time % T) + T) % T, { F, foot, up, heel, mid } = at(t), out = {};
     for (const s of SIDES) {
       const k = s === 'l' ? 1 : -1, [x, z, yaw] = foot[s], p = V(x - F[0], 0, z - F[1]).applyAxisAngle(Y, rad(-F[2]));
       out[s] = { x: k * p.x, z: p.z, yaw: S.feet[s].yaw + k * (yaw - F[2]), up: up[s], heel: heel[s] };
     }
-    return { F, feet: out, lap };
+    return { F, feet: out, lap, mid };
   };
 }
 
@@ -158,6 +164,13 @@ export function between(a, b, k) {
   if (typeof a === 'number') return typeof b === 'number' ? a + (b - a) * k : a;
   if (Array.isArray(a)) return a.map((v, i) => between(v, b[i], k));
   return a && typeof a === 'object' ? Object.fromEntries(Object.entries(a).map(([n, v]) => [n, b && n in b ? between(v, b[n], k) : v])) : a;
+}
+/** Живая стойка на шагах: на середине шага таз чуть опускается, кулаки и плечи едва заметно качаются — n раз за T секунд. */
+export function alive(p, t, T, n, mid = 0, { dip = 0.014, sway = 1 } = {}) {
+  const a = (2 * Math.PI * n * t) / T;
+  p.hip -= dip * mid;
+  p.yaw += 1.6 * sway * Math.sin(a); p.turn += 0.4 * sway * Math.sin(a + 0.7); p.flex += 0.4 * sway * Math.sin(a - 0.6);
+  for (const [s, k] of [['l', 0], ['r', 1.1]]) { p.arms[s].at[1] += 0.007 * sway * Math.sin(a + k); p.arms[s].at[2] += 0.006 * sway * Math.cos(a + k); }
 }
 /** Вернуться из удара в стойку: руки к t, корпус и ноги чуть позже. */
 export const home = (S, hit, t, late = 0.07) => { const h = back(S, hit); return [[t, { arms: h.arms }], [t + late, omit(h, 'arms')]]; };

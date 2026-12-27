@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { gameball } from './balls';
+import { headguard, rival, type HeadGuard, type Rival } from './boxshadow-rival';
 import type { Kit, P3, Sample } from './kit';
 
 /** Разметка на полу для шагов по кругу: кольцо и точка посередине, где стоит воображаемый соперник. */
@@ -40,5 +41,5 @@ export function tossball(k: Kit, g: TossBall) {
   k.reach.push(() => far);
 }
 
-export type BoxshadowGear = BoutRing | DuckLine | TossBall;
-export const BOXSHADOW = { boutring, duckline, tossball };
+export type BoxshadowGear = BoutRing | DuckLine | TossBall | Rival | HeadGuard;
+export const BOXSHADOW = { boutring, duckline, tossball, rival, headguard };
