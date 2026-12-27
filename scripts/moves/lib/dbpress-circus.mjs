@@ -113,14 +113,14 @@ export function circus(fig, log, { keys, phases, release, grab, feet, share = 0.
 
   const rows = [], bar = (v) => { const { c, d } = held(v), e = X.clone().negate().applyQuaternion(spin(Y, v.psi)), zz = e.addScaledVector(d, -e.dot(d)).normalize(), q = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(d, zz.clone().cross(d), zz)); return [...c.toArray().map((x) => round(x)), ...q.toArray().map((x) => round(x, 1e5))]; };
   const rhythm = shifted({ total, phases, u: () => 0 }, first);
-  const low = { y: 1, s: 0 };
+  const low = { y: 1, s: 0 }, top = { y: -1, t: 0 };
   let was = null;
   const res = fast(b, log, {
     rhythm, levels, gear: () => [{ kind: 'circusbell', ...CIRCUS }],
     pose: (_, t) => {
       const s = (t + first) % total, r = place(s), h = b.hand('r'), bell = bar(r.v);
       if (was && was[3] * bell[3] + was[4] * bell[4] + was[5] * bell[5] + was[6] * bell[6] < 0) for (let k = 3; k < 7; k++) bell[k] = -bell[k];
-      was = bell;
+      was = bell; if (bell[1] > top.y) Object.assign(top, { y: bell[1], t });
       const off = r.l && r.g === 1 ? b.hand('l').hold.distanceTo(r.l.p) * 1000 : 0;
       rows.push(`${s.toFixed(2)} к ${r.legs.map((l) => l.knee.toFixed(0)).join('/')} гантель ${p3(V(...bell))} φ ${r.v.phi.toFixed(0)} п локоть ${b.arm.r.elbow.toFixed(0)} суп ${b.arm.r.supination.toFixed(0)} кисть ${b.arm.r.hand.toFixed(0)}/${b.arm.r.deviation.toFixed(0)} ош ${r.r.error.toFixed(1)}; л ${b.arm.l.elbow.toFixed(0)} ${b.arm.l.supination.toFixed(0)} ${b.arm.l.hand.toFixed(0)}/${b.arm.l.deviation.toFixed(0)} съехала ${off.toFixed(1)}`);
       for (const e of [1, -1]) { const d = held(r.v).d, y = bell[1] + d.y * e * (CIRCUS.half + CIRCUS.thick / 2) - CIRCUS.head * Math.hypot(d.x, d.z) - (Math.abs(d.y) * CIRCUS.thick) / 2; if (y < low.y) Object.assign(low, { y, s }); }
@@ -129,5 +129,6 @@ export function circus(fig, log, { keys, phases, release, grab, feet, share = 0.
   });
   log(`гантель ниже всего над полом: ${cm(low.y)} см на ${low.s.toFixed(2)} с`);
   log('ход: ' + rows.slice(-Math.round(total * 30)).filter((_, i) => i % 4 === 0).join('\n     '));
+  res.extra.fit = [Number(top.t.toFixed(2))]; // выше всего гантель бывает не в конце подъёма, а в этот миг: пусть и тогда не выходит из кадра
   return res;
 }

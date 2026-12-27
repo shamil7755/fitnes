@@ -36,6 +36,10 @@ const strong = all.filter(W.isStrength), soft = all.filter((e) => !W.isStrength(
 let l = strong.filter((e) => !Object.values(W.sharesOf(e)).includes(1)); must(!l.length, `без главной мышцы: ${few(l)}`);
 l = soft.filter((e) => Object.keys(W.sharesOf(e)).length); must(!l.length, `несиловые с подходами: ${few(l)}`);
 l = strong.filter((e) => W.LOAD_GROUPS.some((g) => !!W.sharesOf(e)[g] !== lit(e, g))); must(!l.length, `фигура и числа расходятся: ${few(l)}`);
+// Раздел каталога говорит то же, что фигура: первой стоит главная мышца, и ни одна главная не пропущена. «Внутренняя и внешняя поверхность бедра» — и для отведения, где главные ягодицы.
+const own = (e) => [...new Set(e.groups.map((g) => ({ obliques: 'abs', abductors: 'glutes' })[g] ?? g))].filter((g) => W.LOAD_GROUPS.includes(g)), mains = (e) => W.LOAD_GROUPS.filter((g) => W.sharesOf(e)[g] === 1);
+l = strong.filter((e) => own(e).length && !mains(e).includes(own(e)[0]) && !(own(e)[0] === 'adductors' && mains(e).includes('glutes'))); must(!l.length, `первый раздел — не главная мышца: ${few(l)}`);
+l = strong.filter((e) => own(e).length && mains(e).some((g) => !own(e).includes(g) && !(g === 'glutes' && own(e).includes('adductors')))); must(!l.length, `главной мышцы нет в разделах: ${few(l)}`);
 for (const name of ['Поза голубя', 'Ходьба']) { b = book([set(name, 0, 0, { sec: 600 })]); must(H.mainGroups(b, b.sets).length && Object.keys(ST.muscleLevels(b.sets, byId)).length, `${name}: день без названия или без подсветки`); }
 
 console.log(bad.length ? bad.join('\n') + `\nОшибок: ${bad.length}` : `Нагрузка считается верно: силовых ${strong.length}, несиловых ${soft.length}`);
