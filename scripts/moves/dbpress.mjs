@@ -205,12 +205,12 @@ export const moves = {
   // Бент-пресс: тело уходит вбок под гирю, рука выпрямляется, потом встать с гирей над головой
   'n86': (fig, log) => underWeight(fig, log, {
     hold: bellGrip(fig, log), feet: { r: { x: 0.2, z: 0, yaw: 0 }, l: { x: 0.18, z: 0, yaw: 40 } }, first: 3.1,
-    levels: { ...ONE, obliques: 1, abs: 0.8, 'deltoid_lateral@r': 0.9, hamstrings: 0.5, gluteus_maximus: 0.5 },
+    levels: { ...ONE, obliques: 1, abs: 0.8, 'deltoid_lateral@r': 0.9, hamstring: 0.5, gluteus_maximus: 0.5 },
   }),
   // Цирковая гантель: с пола на плечо двумя руками, подсед, толчок одной и тем же путём обратно
   'n162': (fig, log) => circus(fig, log, {
     feet: { x: 0.235, z: 0, yaw: 20 }, release: [1.8, 2.6], grab: [5.35, 6.12], first: 2.6,
-    levels: { ...FRONT_ONE, quadriceps: 0.9, gluteus_maximus: 0.9, hamstrings: 0.5, 'triceps@r': 0.6, trapezius_upper: 0.5, erector_spinae: 0.5 },
+    levels: { ...FRONT_ONE, quadriceps: 0.9, gluteus_maximus: 0.9, hamstring: 0.5, 'triceps@r': 0.6, trapezius_upper: 0.5, erector_spinae: 0.5 },
     phases: [['touch', 0, 0.45], ['up', 0.45, 2.5], ['hold', 2.5, 3.25], ['top', 3.25, 4.65], ['down', 4.65, 7.85]].map(([id, from, to]) => ({ id, from, to })),
     keys: [
       { t: 0, name: 'у пола', stop: true, floor: 0.09, knee: 95, lean: 56, flex: 20, nod: -26, phi: 0, psi: 0, slide: 0.047, pr: 8, up: -4, prL: 8, upL: -4, ax: -1, ay: 0.1, az: -0.6, bx: -1, by: 0.1, bz: -0.6, wrist: -4 },

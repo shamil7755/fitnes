@@ -4,13 +4,10 @@
 // Запускать после того, как добавили или пересчитали упражнение: node scripts/moves/levels.mjs; с --check — только сверить.
 import fs from 'node:fs';
 import path from 'node:path';
+import { MUSCLES, PARTS as byPart } from './lib/muscles.mjs';
 import { reader } from './lib/vite.mjs';
 
 const root = path.resolve(import.meta.dirname, '../..'), dir = path.join(root, 'src/body/moves');
-const text = fs.readFileSync(path.join(root, 'src/body/muscles3d.ts'), 'utf8');
-const from = text.indexOf('{', text.indexOf('MUSCLES_3D:')), MUSCLES = JSON.parse(text.slice(from, text.indexOf('\n};', from) + 2)); // мышца → [название, часть плоской фигуры]
-const byPart = {};
-for (const [m, [, part]] of Object.entries(MUSCLES)) (byPart[part] ??= []).push(m);
 
 const all = {}, unknown = new Set();
 for (const f of fs.readdirSync(dir).filter((x) => x.endsWith('.json'))) {
@@ -19,14 +16,14 @@ for (const f of fs.readdirSync(dir).filter((x) => x.endsWith('.json'))) {
     const k = key.split('@')[0]; // правая и левая сторона — одна мышца
     if (MUSCLES[k]) own[k] = Math.max(own[k] ?? 0, v);
     else if (byPart[k]) part[k] = Math.max(part[k] ?? 0, v);
-    else unknown.add(k);
+    else unknown.add(`${k} — ${f}`);
   }
   const out = {};
   for (const [p, v] of Object.entries(part)) for (const m of byPart[p]) out[m] = v;
   Object.assign(out, own); // названа сама мышца — это точнее, чем часть тела
   all[f.slice(0, -5)] = out;
 }
-if (unknown.size) throw new Error('Неизвестные мышцы: ' + [...unknown].join(', '));
+if (unknown.size) throw new Error('Неизвестные мышцы (имена — в lib/muscles.mjs): ' + [...unknown].join(', '));
 
 // Пара знаков на мышцу: которая по списку и уровень от 1 до 20 (шаг 0,05).
 const used = Object.keys(MUSCLES).filter((m) => Object.values(all).some((l) => l[m] > 0)), SIGN = (i) => String.fromCharCode(i + 35 + (i + 35 >= 92 ? 1 : 0));
