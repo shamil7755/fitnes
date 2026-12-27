@@ -217,6 +217,8 @@ import { YOGARM, type YogarmGear } from './yogarm';
 import { YOGSUP, type YogsupGear } from './yogsup';
 import { YOGCHAIR, type YogchairGear } from './yogchair';
 import { YOGFLOW, type YogflowGear } from './yogflow';
+import { CALVES3, type Calves3Gear } from './calves3';
+import { CALVES4, type Calves4Gear } from './calves4';
 
 export type { Sample } from './kit';
 
@@ -438,7 +440,9 @@ export type Gear =
   | YogarmGear
   | YogsupGear
   | YogchairGear
-  | YogflowGear;
+  | YogflowGear
+  | Calves3Gear
+  | Calves4Gear;
 
 const BUILD: { [K in Gear['kind']]: (k: Kit, g: Extract<Gear, { kind: K }>) => void } = {
   column,
@@ -658,6 +662,8 @@ const BUILD: { [K in Gear['kind']]: (k: Kit, g: Extract<Gear, { kind: K }>) => v
   ...YOGSUP,
   ...YOGCHAIR,
   ...YOGFLOW,
+  ...CALVES3,
+  ...CALVES4,
 };
 
 /** Снаряды, которые нужны только неподвижным картинкам: страница рисования добавляет их сюда (gear/stills.ts), в приложение они не входят. */
