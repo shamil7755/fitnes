@@ -1,11 +1,14 @@
 // Прыжки, приземления, равновесие, канаты и броски мяча.
-import { V, round } from './lib/kit.mjs';
+import { V, round, tempo } from './lib/kit.mjs';
 import { Body } from './lib/body.mjs';
 import { barOnBack } from './lib/squat-body.mjs';
-import { curve } from './lib/jumps-air.mjs';
-import { LOOSE, swingArm, tracks } from './lib/plyo-body.mjs';
+import { curve, loop } from './lib/jumps-air.mjs';
+import { LOOSE, hullOf, swingArm, tracks, trunk, under } from './lib/plyo-body.mjs';
+import { skater } from './lib/calves3-skater.mjs';
 import { CALVES, QUADS, heels, riding, vertical } from './lib/hops2-jump.mjs';
 import { runUp } from './lib/hops2-runup.mjs';
+import { stepDown } from './lib/hops2-land.mjs';
+import { kneesToSquat } from './lib/hops2-knees.mjs';
 
 export const moves = {
   // Прыжок с быстрым подседом и махом рук: руки назад — вперёд — вверх
@@ -73,4 +76,36 @@ export const moves = {
 
   // Прыжок с разбега: три шага, руки назад на длинном шаге, толчок двумя ногами, мягкое приземление, шаги назад
   'n1734': (fig, log) => runUp(fig, log, { ...QUADS, gluteal: 0.9, ...CALVES, hamstring: 0.5, front_deltoids: 0.35 }),
+
+  // Боковой прыжок: толчок одной ногой, короткий полёт вбок, приземление на другую — и полная остановка: руки по сторонам, свободная нога согнута рядом
+  'n1736': (fig, log) => {
+    const b = new Body(fig, { grip: LOOSE }), H = 3.2, A = 0.32, OFF = H - A, at = { low: 0.27, keep: 0.68, go: 2.25, dip: OFF - 0.23 }, FROM = 1.2;
+    const body = tracks({
+      pitch: [[0, 13, 60], [0.3, 30, 0], [0.75, 24, 0], [at.go, 24, 0], [at.dip, 33, 0], [OFF, 17], [OFF + A * 0.6, 10, 0]], spine: [[0.3, 6, 0], [0.75, 3, 0], [at.go, 3, 0], [at.dip, 8, 0], [OFF + A / 2, -2, 0]],
+      neck: [[0, -2], [0.3, -16, 0], [0.75, -15, 0], [at.go, -15, 0], [at.dip, -20, 0], [OFF + A / 2, -2, 0]], roll: [[0, 0], [0.7, -1.5, 0], [at.go, -1.5, 0], [OFF, 1.5], [OFF + A / 2, 1.5, 0]],
+    }, H);
+    const arm = tracks({
+      a: [[0, 52, -60], [0.34, 34, 0], [0.8, 36, 0], [at.go, 36, 0], [at.dip, -14, 0], [OFF + 0.02, 58], [OFF + 0.2, 72, 0]], out: [[0, 42], [0.4, 40, 0], [at.go, 40, 0], [at.dip, 18, 0], [OFF + 0.2, 42, 0]],
+      bend: [[0, 34], [0.4, 40, 0], [at.go, 40, 0], [at.dip, 26, 0], [OFF + 0.1, 40, 0]], inward: 0.25, twist: [[0.3, -24, 0], [at.go, -24, 0], [at.dip, 0, 0], [OFF + 0.2, -20, 0]],
+    }, H);
+    const M = skater(b, {
+      wide: 0.94, half: H, air: A, lead: 0.28, lag: 0.28, knee: { land: 24, low: 60, keep: 45, dip: 66, off: 24 }, at, arms: [[0, 0]],
+      posture: (t) => { trunk(b, body(t)); swingArm(b, 'r', arm(t)); b.mirror('r', ['arm']); },
+      free: [[-0.12, 0.1, -0.69, -0.12], [0.04, 0.05, -0.6, -0.23], [0.13, 0.03, -0.545, -0.27], [0.25, 0.02, -0.53, -0.29], [0.42, 0.012, -0.55, -0.295], [0.72, 0.012, -0.575, -0.295], [1.45, 0.012, -0.575, -0.295], [at.go, 0.012, -0.575, -0.295], [OFF - 0.36, 0.035, -0.55, -0.26], [OFF - 0.22, 0.07, -0.54, -0.2], [OFF - 0.12, 0.11, -0.575, -0.13], [OFF - 0.01, 0.17, -0.67, -0.05], [OFF + 0.16, 0.235, -0.735, 0.03]],
+      toe: [[-0.13, 60], [0.04, 60], [0.25, 56], [0.72, 62], [1.45, 62], [at.go, 62], [OFF - 0.36, 54], [OFF - 0.17, 40], [OFF - 0.01, 34], [OFF + 0.16, 26]], keep: 0.4,
+    }, log), one = [{ id: 'hold', dur: at.go - FROM }, { id: 'up', dur: H - at.go }, { id: 'down', dur: 0.66 }, { id: 'hold', dur: FROM - 0.66 }], rows = [];
+    const res = loop(b, log, {
+      rhythm: tempo([...one, ...one]), levels: { quadriceps: 1, gluteus_medius: 1, gluteus_maximus: 0.9, gastrocnemius_medial: 0.7, gastrocnemius_lateral: 0.7, soleus: 0.7, hamstring: 0.45 }, gear: () => [],
+      pose: (time) => { const r = M.solve(time + FROM); rows.push(`${time.toFixed(2)} ${M.text(r)} | пол ${under(b).toFixed(0)} мм`); return {}; },
+    });
+    rows.slice(-res.frames.length).forEach((r, i) => { if (i % 3 === 0 || /НЕ ДОСТ/.test(r)) log(r); });
+    res.extra.hull = hullOf(b, res.frames);
+    return res;
+  },
+
+  // Мягкое приземление на одну ногу: шаг с низкой опоры без подскока, касание носком, стойка две секунды, шаг назад на опору
+  'n1648': (fig, log) => stepDown(fig, log, { 'quadriceps@r': 1, 'gluteus_medius@r': 1, 'gluteus_maximus@r': 0.8, 'hamstring@r': 0.5, 'gastrocnemius_medial@r': 0.6, 'gastrocnemius_lateral@r': 0.6, 'soleus@r': 0.6 }),
+
+  // Из положения на коленях — рывком в присед: без штанги, руки помогают махом; потом встать и опуститься на колени по одной ноге
+  'n403': (fig, log) => kneesToSquat(fig, log, { levels: { ...QUADS, gluteal: 1, hamstring: 0.6, lower_back: 0.4, front_deltoids: 0.3 } }),
 };
