@@ -198,7 +198,7 @@ export const moves = {
       ], bend: 4, slant: 30, tilt: [-28, 34],
     }), time = timeline([['hold', 3], ['down', 1.5], ['tuck', 0.6], ['back', 1.5], ['touch', 0.5], ['up', 1.7], ['group', 0.9], ['out', 1.5]]);
     return play(S.b, log, {
-      time, levels: { deltoid_anterior: 1, chest: 0.6, serratus_anterior: 0.5, abs: 0.6, triceps: 0.35, biceps: 0.35, trapezius_lower: 0.3, gluteal: 0.3, lower_back: 0.3 }, gear: [rails(BARS)],
+      time, levels: { deltoid_anterior: 1, chest: 0.6, serratus_anterior: 0.35, abs: 0.6, triceps: 0.35, biceps: 0.35, trapezius_lower: 0.3, gluteal: 0.3, lower_back: 0.3 }, gear: [rails(BARS)],
       pose: (t) => { const { id, x } = time.at(t), k = s5(x); S.place({ hold: 1, down: 1 - 0.5 * k, tuck: 0.5, back: 0.5 - 0.5 * k, touch: 0, up: 0.5 * k, group: 0.5, out: 0.5 + 0.5 * k }[id], id === 'hold' ? 0.4 * breath(x, 1) : 0); return { at: { r: S.P } }; },
     });
   },
@@ -232,5 +232,5 @@ export const moves = {
   }),
 
   // Обратный путь выхода силой: пять секунд вниз через жердь до виса, потом толчок ног с пола возвращает в упор
-  'n100726': (fig, log) => overRail(fig, log, { levels: { chest: 0.9, latissimus_dorsi: 1, triceps: 1, teres_major: 0.5, deltoid_anterior: 0.5, biceps: 0.45, forearm: 0.35, rhomboids: 0.35, abs: 0.25 } }),
+  'n100726': (fig, log) => overRail(fig, log, { levels: { chest: 0.9, latissimus_dorsi: 1, triceps: 1, teres_major: 0.35, deltoid_anterior: 0.5, biceps: 0.45, forearm: 0.35, rhomboids: 0.35, abs: 0.25 } }),
 };
