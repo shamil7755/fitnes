@@ -1,7 +1,12 @@
 // Пресс на коврике: «лодочка» (холлоу) и её варианты, прямые ноги на весу, перекаты, подтягивание коленей сидя.
 // Голова — к −z, лицом вверх; верх коврика — F; правая сторона — x < 0.
+import * as THREE from 'three';
 import { V, lerp, rad, tempo } from './kit.mjs';
-import { SIDES, Y, cm, sign } from './body.mjs';
+import { Body, SIDES, X, Y, Z, cm, sign, spin } from './body.mjs';
+import { breathe, lungs } from './breath-air.mjs';
+import { legBy } from './crunches.mjs';
+import { dress, openHand, planted } from './hands.mjs';
+import { cushion } from './pilates2-mat.mjs';
 import { F, mix } from './situps-floor.mjs';
 import { armLine } from './pilates-roll.mjs';
 import { fold } from './pilmat1-lying.mjs';
@@ -19,16 +24,22 @@ export const breathing = (t, hold, times = 2) => (t <= 0 || t >= hold ? 0 : Math
 
 /** Форма «лодочки»: сгибы спины и шеи снизу вверх, °. Шея продолжает спину. */
 export const HOLLOW = { spine: [7, 9, 11, 12, 11], neck: [5, 5, 4] };
+/** Между двумя формами спины. */
+export const shape = (a, c, k) => ({ spine: mix(a.spine, c.spine, k), neck: mix(a.neck, c.neck, k) });
+/** Между двумя положениями ноги для air из supine. */
+export const blend = (a, c, k) => Object.fromEntries(Object.keys(a).map((n) => [n, lerp(a[n], c[n], k)]));
 /**
  * «Лодочка» лёжа на спине: ягодицы и поясница на коврике, голова и лопатки подняты одной пологой дугой.
- * legs(u, …ещё) ставит ноги: u = 0 — отдых, 1 — «лодочка»; want — как тело лежит внизу (см. lieDown). Возвращает { low, trunk(u, вдох, …ещё) }: на вдохе грудь чуть расправляется.
+ * legs(u, …ещё) ставит ноги: u = 0 — отдых, 1 — «лодочка»; top — форма наверху: { spine, neck } или функция от «ещё»; want — как тело лежит внизу (см. lieDown).
+ * Возвращает { low, trunk(u, вдох, …ещё) }: на вдохе грудь чуть расправляется.
  */
 export function boat(b, { legs, top = HOLLOW, want }, log) {
   const B = backOf(b), low = lieDown(b, F, () => legs(0), { want }, log), own = lifts(b, F);
   const sink = (u) => [[B.seat, lerp(-own.seat, 4, u) / 1000], [B.loin, lerp(-own.loin, 2, u) / 1000]];
   const trunk = (u, breath = 0, ...more) => {
-    b.spine = { flexion: low.spine.map((v, i) => lerp(v, top.spine[i], u) - [0, 0, 0.3, 0.5, 0.5][i] * breath) };
-    b.neck = { flexion: mix(low.neck, top.neck, u).map((v) => v + 0.4 * breath) };
+    const up = typeof top === 'function' ? top(...more) : top;
+    b.spine = { flexion: low.spine.map((v, i) => lerp(v, up.spine[i], u) - [0, 0, 0.3, 0.5, 0.5][i] * breath) };
+    b.neck = { flexion: mix(low.neck, up.neck, u).map((v) => v + 0.4 * breath) };
     legs(u, ...more);
     for (let i = 0; i < 2; i++) { settle(b, F, sink(u)); b.hipsAt(V(0, b.hips().y, 0)); legs(u, ...more); }
   };
@@ -54,6 +65,49 @@ export function straightArms(b, { bend = 4 } = {}) {
 
 /** Обе прямые ноги на весу под углами up (° от коврика): одинаково или { r, l }. x — голеностоп от середины, knee — сгиб колена (часть его уходит на то, что стопы стоят уже таза). */
 export const straight = (b, up, { x = 0.05, knee = 7, point = 48, out = 0.1 } = {}) => SIDES.map((s) => { const a = up[s] ?? up; return air(b, s, { thigh: a + knee / 2, shin: a - knee / 2, x, point, out }); });
+
+/**
+ * Прямые ноги вместе, отведённые в сторону, когда таз повёрнут туда же на turn °: lean — наклон ног от отвесного, ° (плюс — вправо от человека, минус — влево), up — ° от пола, если смотреть сбоку,
+ * knee — сгиб колена, half — сколько от середины до колена и до голеностопа, м. Верхняя нога лежит на нижней и чуть отстаёт — на столько, на сколько таз не довернулся.
+ */
+export function wiper(b, { lean, turn, up = 88, knee = 5, half = [0.053, 0.046], point = 44, toe = 7 }) {
+  const h = 0.087 * Math.cos(rad(lean - turn)), at = (v) => v.applyAxisAngle(Z, rad(lean)), long = [0.4223, 0.3995];
+  const bone = (k, a, from, to, l) => { const x = (to - from) / l, c = Math.sqrt(1 - x * x); return at(V(k * x, c * Math.sin(rad(a)), c * Math.cos(rad(a)))); };
+  return SIDES.map((s) => { const k = sign(s); return legBy(b, s, { T: bone(k, up + knee / 2, h, half[0], long[0]), S: bone(k, up - knee / 2, half[0], half[1], long[1]), front: at(V(k * Math.sin(rad(toe)), Math.cos(rad(up)), -Math.sin(rad(up)))), point }); });
+}
+
+const SHARE = [0.15, 0.19, 0.22, 0.23, 0.21], CHAIN = ['spine_01', 'spine_02', 'spine_03', 'spine_04', 'spine_05']; // сколько поворота таза приходится на каждый позвонок снизу вверх
+/**
+ * Лёжа на спине, руки раскинуты ладонями вниз: таз катится по коврику из стороны в сторону, грудь, плечи и руки лежат. s от −1 (до конца вправо) до 1 (влево), середина проходится без остановки.
+ * turn — поворот таза в конце, °, chest — сколько из него достаётся груди; legs(b, s) ставит ноги; want — как тело лежит посередине (см. lieDown). Вмятина под тазом везде одного объёма, поэтому он переходит с ягодицы на ягодицу мягко.
+ * Возвращает { b, pose(s), air([живот, рёбра]), report(s) }.
+ */
+export function rolling(fig, { turn, chest = 3, legs, want, knots = 16 }, log) {
+  const own = lungs(fig), b = new Body(own), B = backOf(b), flat = lieDown(b, F, () => legs(b, 0), { want }, log), lying = flat.pitch + flat.spine.reduce((v, x) => v + x, 0), P0 = b.joint('spine_05');
+  const hips = b.patch('таз кругом', /^(pelvis|thigh|spine_01)/, (p) => p[1] > 0.77 && p[1] < 1.02), bed = (volume) => cushion(b, { part: hips, top: F, volume }), volume = root((v) => bed(v * 1e-5).press().up * 1000, 3, 4, 0.01, 30) * 1e-5, mat = bed(volume);
+  let Q = spin(X, b.pitch);
+  b.turn = () => Q;
+  // грудь стоит на месте, а таз поворачивается под ней: его поворот складывается из поворотов позвонков
+  const shape = (s, more) => {
+    const t = -turn * s, c = -chest * s;
+    b.spine = { flexion: flat.spine.map((v) => v + more), rotation: SHARE.map((k) => k * (t - c)) }; b.neck = { flexion: [...flat.neck], rotation: c / 3 };
+    const chain = CHAIN.reduce((q, n, i) => q.multiply(b.rig.compose(b.id(n), { flexion: b.spine.flexion[i], rotation: b.spine.rotation[i] })), new THREE.Quaternion());
+    Q = spin(Z, c).multiply(spin(X, lying)).multiply(chain.invert());
+  };
+  const place = (y) => { const p = b.joint('spine_05'); b.shift.x += P0.x - p.x; b.shift.z += P0.z - p.z; if (y === undefined) b.rest(B.blades, Y, F, 0.004); else b.shift.y = y; };
+  const half = Array.from({ length: knots + 1 }, (_, i) => { const s = -i / knots, more = root((m) => { shape(s, m); place(); legs(b, s); return mat.press().up * 1000; }, 0, 1, 0.02, 24); return [more, b.shift.y]; }), lie = table(knots * 2, (x) => half[Math.round(Math.abs(x * 2 - 1) * knots)]);
+  const body = (s) => { const [more, y] = lie((s + 1) / 2); shape(s, more); place(y); legs(b, s); };
+  const H = openHand(fig, { spread: 3, curl: [2, 3, 2] });
+  dress(b, H);
+  body(0);
+  b.setArm('r', { flexion: 0, abduction: 80, elbow: 10, supination: -80 });
+  const sh = b.joint('upper_arm_r'), palm = { p: V(sh.x - 0.483, H.lift, sh.z + 0.06), q: H.turn(Y, V(-Math.sin(rad(70)), 0, Math.cos(rad(70)))), pole: V(-0.2, -0.3, -1) };
+  b.aimAt('r', palm.p, palm.pole, -80);
+  planted(b, 'r', palm, { iters: 200 }); b.mirror('r', ['arm']);
+  const pose = (s, iters) => { body(s); return SIDES.map((k) => planted(b, k, { p: side(k, palm.p), q: sideQ(k, palm.q), pole: side(k, palm.pole) }, { iters })); };
+  const report = (s) => { const r = pose(s, 60), w = b.world(), p = (n) => b.joint(n, w).toArray().map(cm).join(':'), low = (re) => (b.gap(b.patch('низ ' + re, re), Y, F, w) * 1000).toFixed(0); log(`${s}: добавлено сгиба ${lie((s + 1) / 2)[0].toFixed(1)}°, вмятина под тазом ${(mat.press().deep * 1000).toFixed(1)} мм; тазобедренные ${p('thigh_r')} | ${p('thigh_l')}, стопы ${p('foot_r')} | ${p('foot_l')}; над ковриком, мм: таз ${low(/^(pelvis|spine_01)/)}, бёдра ${low(/^thigh.*_r$/)} | ${low(/^thigh.*_l$/)}, голени ${low(/^shin.*_r$/)} | ${low(/^shin.*_l$/)}, стопы ${low(/^(foot|toes)_r$/)} | ${low(/^(foot|toes)_l$/)}, плечи ${low(/^upper_arm.*_r$/)} | ${low(/^upper_arm.*_l$/)}; руки: ошибка ${r.map((x) => x.error.toFixed(1))}`); };
+  return { b, pose, report, air: (a) => { breathe(own, a); return a; } };
+}
 
 /**
  * Мяч радиуса r зажат между коленями: k = 0 — стопы стоят на коврике (foot — как у Body.step), 1 — ноги на весу (up — как у air из supine).
