@@ -1,9 +1,13 @@
 // Лазание и кольца: фингерборд, канат, выходы силой на кольцах, щипок блинов.
 import { tempo } from './lib/kit.mjs';
-import { Body, SIDES, V, cm, lerp } from './lib/climb-board.mjs';
+import { Body, SIDES, V, Y, cm, lerp, part, rad, xyz } from './lib/climb-board.mjs';
 import * as B from './lib/climb-board.mjs';
 import * as G from './lib/climb-rings.mjs';
+import * as R from './lib/climb-rope.mjs';
+import { stand } from './lib/base.mjs';
+import { along, elbowTo } from './lib/body.mjs';
 import { cycle } from './lib/cycle.mjs';
+import { pinching } from './lib/grips-fingers.mjs';
 import { SOFT } from './lib/gait.mjs';
 import { byElbow } from './lib/hang.mjs';
 import { flowing, track } from './lib/muscleup.mjs';
@@ -188,6 +192,209 @@ const KIP = [
   { ...RINGUP[7], k: 1.95 },
 ];
 
+/** Щипок стоя: по два сложенных блина в каждой руке. Постоять с ними, поставить на опоры по бокам и снова поднять. x — блины от середины, м. */
+function pinchHold(fig, log, { x = 0.315, wide = 0.036, r = 0.1625, kg, hold = 4, levels }) {
+  const H = pinching(fig, { wide, r, fingers: [[27, 6, 3], [29, 8, 4], [28, 8, 4], [25, 6, 3]], thumb: [6, 30, 30, 2, 2], tilt: -32 }, log), b = new Body(fig, { grip: H.grip, offset: H.offset, slant: H.slant }), P = V(-x, 0.7, 0.03);
+  const pose = (u, t = 99, iters = 40) => {
+    const w = breath(t, hold);
+    stand(b, { feet: { x: 0.12, z: 0, yaw: 10 }, hip: lerp(0.745, 0.874, u), lean: lerp(24, 0, u), spine: [0, 0, -0.4 * w, -0.8 * w, -0.5 * w], neck: lerp(-5, 0, u) });
+    for (const s of SIDES) Object.assign(b.arm[s], { protraction: lerp(4, -3, u), elevation: lerp(-2, -4, u) + 0.8 * w });
+    b.reach('r', (h) => [(h.hold.x - P.x) * 1000, (h.hold.z - P.z) * 1000, along(h.dir, V(0, 0, -1)), along(H.down.clone().transformDirection(h.m), V(0, -1, 0)), elbowTo(h, V(-0.6, 0, -1), 160), (h.a.elbow - 6) * 3], { iters, lim: { hand: [-40, 40] } });
+    b.mirror('r', ['arm']);
+    P.y = b.hand('r').hold.y;
+    return { at: { r: P.clone() }, tracks: { pinch: P.toArray().map((v) => B.round(v)) } };
+  };
+  b.setArms({ flexion: 0, abduction: 14, elbow: 10, supination: -80 });
+  pose(1, 99, 150); P.z = b.joint('upper_arm_r').z + 0.03;
+  for (let k = 0; k <= 10; k++) pose(1 - k / 10, 99, 100);
+  const low = P.y - 2 * r;
+  log(`блины стоят на высоте ${cm(low)} см, ${b.text()}`);
+  for (let k = 0; k <= 10; k++) pose(k / 10);
+  const legs = b.surface(b.patch('leg', /^(thigh|shin|pelvis)_?r?/));
+  let out = Infinity;
+  for (let i = 0; i < legs.length; i += 3) if (legs[i + 1] > P.y - 2 * r && legs[i + 1] < P.y) out = Math.min(out, legs[i] - (P.x + wide / 2));
+  log(`стоя: низ блинов на высоте ${cm(P.y - 2 * r)} см, от ног ${cm(out)} см, ${b.text()}`);
+  return cycle(b, log, {
+    rhythm: tempo([{ id: 'hold', dur: hold }, { id: 'down', dur: 1.6 }, { id: 'touch', dur: 0.5 }, { id: 'up', dur: 1.6 }]), pose, levels,
+    gear: () => [{ kind: 'pinchpair', kg, r, wide }, ...[-1, 1].map((s) => ({ kind: 'stepbox', top: B.round(low), width: 0.24, depth: 0.42, at: [B.round(s * (x + 0.035)), B.round(P.z)] }))],
+  });
+}
+
+const down = V(0, -1, 0), LEG = /^(shin|foot|toes)_r/;
+const mix = (a, b, k) => a.map((v, i) => lerp(v, b[i], k));
+
+/** Стопа: yaw — носок наружу (минус — внутрь), pitch — носок ниже пятки, °; считается для правой, для левой отражается. */
+const footQ = (b, s, yaw, pitch, roll = 0) => {
+  const g = s === 'r' ? -1 : 1, d = V(g * Math.sin(rad(yaw)), 0, Math.cos(rad(yaw))), toe = d.clone().multiplyScalar(Math.cos(rad(pitch))).addScaledVector(Y, -Math.sin(rad(pitch))), up = d.multiplyScalar(Math.sin(rad(pitch))).addScaledVector(Y, Math.cos(rad(pitch)));
+  if (roll) up.applyAxisAngle(toe, rad(roll));
+  return R.footTurn(b, s, up, toe);
+};
+
+/**
+ * Лазание по канату: колени к груди, канат зажат стопами → ноги выпрямляются → руки по очереди выше → спуск на руках, стопы скользят по канату → колени снова вверх.
+ * stride — на сколько поднимается тело, high — правая кисть внизу, gap — левая ниже неё, bar — высота балки, end — на какой высоте кончается канат, м.
+ */
+function ropeClimb(fig, log, { stride = 0.43, high = 2.06, gap = 0.2, bar = 2.9, end = 0.085, levels }) {
+  const H = R.ropeHand(fig, log), b = new Body(fig, H()), S = stride, r = R.LINE.r;
+  // ход повтора, с: ноги выпрямляются, правая рука, левая рука, пауза, спуск — левая, правая, колени вверх
+  const T = { stand: [0.3, 1.5], right: [1.5, 2.35], left: [2.2, 3.05], leftDown: [3.35, 4.2], rightDown: [4.15, 5.1], sink: [4.1, 5.7], tuck: [5.7, 7.1] }, total = 7.4;
+  const p = (t, k) => part(t, ...T[k]);
+  const state = (t) => ({
+    tuck: 1 - p(t, 'stand') + p(t, 'tuck'), rise: p(t, 'stand') - p(t, 'sink'), feet: 1 - p(t, 'sink') + p(t, 'tuck'),
+    loose: part(t, 3.2, 3.7) * (1 - part(t, 6.8, 7.25)),
+  });
+  const hands = (t) => {
+    const up = R.shift(t, T.right), dn = R.shift(t, T.rightDown), lu = R.shift(t, T.left), ld = R.shift(t, T.leftDown);
+    return { r: { y: high + S * (up.go - dn.go), out: Math.max(up.out, dn.out), open: Math.max(up.open, dn.open) }, l: { y: high - gap + S * (lu.go - ld.go), out: Math.max(lu.out, ld.out), open: Math.max(lu.open, ld.open) } };
+  };
+  const POSE = { tuck: { pitch: -17, spine: [6, 6, 5, 3, 1], neck: [-3, -4, -4], pro: 4, up: 6 }, hang: { pitch: -5, spine: [0, 0, 0, 0, 0], neck: [-3, -3, -3], pro: 2, up: 6 } };
+  const posture = (k) => {
+    b.pitch = lerp(POSE.hang.pitch, POSE.tuck.pitch, k); b.spine = { flexion: mix(POSE.hang.spine, POSE.tuck.spine, k) }; b.neck = { flexion: mix(POSE.hang.neck, POSE.tuck.neck, k) };
+    for (const s of SIDES) Object.assign(b.arm[s], { protraction: lerp(POSE.hang.pro, POSE.tuck.pro, k), elevation: lerp(POSE.hang.up, POSE.tuck.up, k) });
+  };
+  const Ys0 = high - 0.5, F0 = 0.235;
+  const RIGHT = { x: -0.058, z: -0.03, yaw: -4, pitch: 32 }, LEFT = { x: -0.012, dy: 0.073, dz: 0.055, yaw: -30, pitch: 32, roll: -12 };
+  const legs = (k) => {
+    const y = F0 + S * k.feet, q = footQ(b, 'r', RIGHT.yaw, RIGHT.pitch), lq = footQ(b, 'l', LEFT.yaw, LEFT.pitch, LEFT.roll);
+    const a = b.legTo('r', { p: V(RIGHT.x, y, RIGHT.z), q, pole: V(-0.42, 0.2, 1) });
+    const c = b.legTo('l', { p: V(LEFT.x + 0.05 * k.loose, y + LEFT.dy + 0.045 * k.loose, RIGHT.z + LEFT.dz + 0.01 * k.loose), q: lq, pole: V(0.42, 0.2, 1) });
+    return [a, c];
+  };
+  const place = (t, times = 2, iters = 30) => {
+    const k = state(t), h = hands(t);
+    posture(k.tuck);
+    let L, e = {};
+    for (let i = 0; i <= times; i++) {
+      const sh = b.joint('upper_arm_r').add(b.joint('upper_arm_l')).multiplyScalar(0.5);
+      b.shift.y += Ys0 + S * k.rise - sh.y;
+      L = legs(k);
+      b.shift.z += -0.125 - b.com().z;
+      L = legs(k);
+    }
+    for (const s of SIDES) {
+      const g = s === 'r' ? -1 : 1, { y, out, open } = h[s];
+      b.grasp(H(1 - part(y - b.joint('upper_arm_' + s).y, -0.1, 0.32), open), [s]);
+      e[s] = iters ? R.hold(b, s, { p: V(g * 0.075 * out, y, -0.03 * out), d: down, pole: V(g * 0.6, -0.7, 0.8), free: out }, iters).error : 0;
+    }
+    return { k, h, L, e, p: { r: V(-0.075 * h.r.out, h.r.y, -0.03 * h.r.out), l: V(0.075 * h.l.out, h.l.y, -0.03 * h.l.out) } };
+  };
+  const wrap = R.legWrap(fig);
+  const line = (t, { k, h }) => {
+    const w = b.world(), skin = b.fig.surface(w, b.patch('wrapped', LEG)), f = (x, y) => lerp(x, y, 1 - k.tuck); // первое — подтянутые колени, второе — прямые ноги
+    const guess = wrap(b, w, { from: [f(0.62, 0.08), f(215, 272)] }), low = Math.min(h.r.y, h.l.y) - 0.07, top = V(0, bar - R.LINE.eye, 0), exit = guess.at(-1), tail = exit.clone().add(V(0.002, -0.07, 0));
+    return [top, V(0, low + 0.3, 0), V(0, low + 0.1, 0), V(0, low, 0), ...R.wound([...guess, tail], skin, r, { iters: 5, pull: 0.12 })];
+  };
+  for (const s of SIDES) { b.aimAt(s, V(s === 'r' ? -0.06 : 0.06, 1.95, 0), V(s === 'r' ? -0.6 : 0.6, -0.7, 0.8), 0); b.arm[s].supination = -40; }
+  for (let i = 0; i < 4; i++) place(T.tuck[0], 4, 80);
+  const parts = [['прав. голень и стопа', /^(shin|foot|toes)_r/], ['левая стопа', /^(foot|toes)_l/], ['левая голень', /^shin_l/], ['бёдра', /^thigh/], ['корпус', /^(pelvis|spine|scapula|clavicle)/], ['голова', /^(head|neck)/], ['руки', /^(upper_arm|forearm|radius)/]];
+  for (let i = 0; i <= Math.round(total / 0.05); i++) {
+    const t = (T.tuck[0] + i * 0.05) % total, s = place(t, 3, 60);
+    if (i % 7) continue;
+    const pts = line(t, s), h = b.hand('r');
+    log(`${t.toFixed(2)}: ошибка рук ${s.e.r.toFixed(1)} ${s.e.l.toFixed(1)}; колени ${s.L.map((v) => `${v.knee.toFixed(0)}${v.miss > 0.5 ? ' не достаёт ' + v.miss.toFixed(0) : ''}`)}; плечо ${xyz(h.shoulder)}, таз ${xyz(b.hips())}, голеностоп ${xyz(b.joint('foot_r'))}\n   правая ${b.text('r')}; левая ${b.text('l')}\n   канат до конца ${cm(R.long(pts))}, ниже оси ${cm(pts.at(-1).y)}; зазоры, мм: ${R.nearText(R.near(b, pts, parts))}`);
+  }
+  // запас каната: сколько его уходит на виток вокруг ноги
+  const s0 = place(T.tuck[0], 3, 60), p0 = line(T.tuck[0], s0), rope = R.long(p0) + p0.at(-1).y - end;
+  const arms = R.calmArms(b, total, (t) => place(t, 2, 30), { from: T.tuck[0] });
+  const phases = [['up', 0, T.stand[1]], ['top', T.stand[1], T.leftDown[0]], ['down', T.leftDown[0], T.tuck[0]], ['touch', T.tuck[0], total]].map(([id, from, to]) => ({ id, side: 'r', from: B.round(from), to: B.round(to) }));
+  return cycle(b, log, {
+    rhythm: { total, phases, u: () => 0 }, levels, gear: () => [{ kind: 'climbline', bar, barR: R.LINE.barR, z: 0, r, long: B.round(rope) }],
+    pose: (_, t) => { arms(t, place(t, 2, 0).p); const s = place(t, 2, 0); arms(t, s.p); return { at: s.p, tracks: R.flat(line(t, s)) }; },
+  });
+}
+
+/**
+ * Канат на балке, пятки на краю тумбы: прямое тело откидывается назад, кисти по очереди спускаются по канату; потом так же вверх.
+ * lean — наклон тела наверху и внизу от отвеса, °; top — высота тумбы; z — где над ней висит канат; count — сколько перехватов в одну сторону, slot — сколько длится один, с;
+ * near — на каком расстоянии от плеч по канату берётся кисть: стоя и когда тело откинулось, м; first и final — где правая и левая кисть наверху и внизу; stay — паузы внизу и наверху, с.
+ */
+function ropeLean(fig, log, { lean = [12, 81], top = 0.45, z = 0.12, count = 8, slot = 0.52, near = [-0.05, 0.17], first = [0.3, 0.12], final = [0.37, 0.25], stay = [0.6, 0.5], spare = 0.08, levels }) {
+  const H = R.ropeHand(fig, log), b = new Body(fig, H()), r = R.LINE.r, A = V(0, R.LINE.bar - R.LINE.eye, z), heel = b.patch('heel', /^foot_r/, (q) => q[2] < 0.05), CONTACT = 0.035, go = count * slot, total = Math.round((stay[0] + stay[1] + 2 * go) * 15) / 15;
+  const down1 = (t) => (t < stay[0] ? 1 : t < stay[0] + go ? 1 - (t - stay[0]) / go : t < total - go ? 0 : (t - total + go) / go); // доля пути вниз: 0 — стоя, 1 — внизу
+  const ease = (x) => { const e = 0.16, v = 1 / (1 - e), y = Math.min(x, 1 - x), q = y < e ? (v * y * y) / (2 * e) : v * (y - e / 2); return x < 0.5 ? q : 1 - q; };
+  const axes = (a) => ({ up: V(0, Math.cos(rad(a)), -Math.sin(rad(a))), n: V(0, Math.sin(rad(a)), Math.cos(rad(a))) }); // к макушке и вперёд от груди
+  const rest = fig.pose({}).world[b.id('foot_r')].clone().invert(), under = V(0, -0.035, -0.022);
+  const body = (a, far = { r: 0.2, l: 0.2 }) => {
+    const k = part(a, 60, 12), flat = part(a, 28, lean[0]);
+    b.pitch = -a; b.spine = { flexion: [-1, -1, -1, -1, -1] }; b.neck = { flexion: lerp(5, 2, k) };
+    for (const s of SIDES) {
+      Object.assign(b.arm[s], { protraction: lerp(-5, 9, part(far[s], 0.12, 0.46)), elevation: 1 });
+      b.leg[s] = { thigh: { flexion: -1, abduction: 3 }, shin: { flexion: 2 }, foot: { dorsiflexion: lerp(4, 4.5 - a, flat) }, toes: {} };
+    }
+    // пятка на краю тумбы: нижняя точка — на её верху, а сама пятка стоит на месте
+    for (let i = 0; i < 2; i++) { b.shift.y += top - 0.004 - b.gap(heel, Y, 0); const w = b.world(), m = w[b.id('foot_r')]; b.shift.z += CONTACT - (b.joint('foot_r', w).z + under.clone().transformDirection(m.clone().multiply(rest)).z * under.length()); }
+  };
+  // куда тянет канат: стоя он висит перед грудью, у откинувшегося тела идёт к верху груди
+  const aimed = (a) => { const { up, n } = axes(a), S = b.joint('upper_arm_r').add(b.joint('upper_arm_l')).multiplyScalar(0.5), Q = S.addScaledVector(n, lerp(0, 0.26, part(a, 50, lean[0]))).addScaledVector(up, -0.08 * part(a, 20, 60)), d = Q.sub(A), D = d.length(); return { up, n, D, d: d.divideScalar(D) }; };
+  const angle = (x) => lerp(lean[0], lean[1], ease(x)), D = Array.from({ length: 81 }, (_, i) => { body(angle(i / 80)); return aimed(angle(i / 80)).D; }), deep = (x) => { const i = Math.min(79, Math.max(0, Math.floor(x * 80))); return lerp(D[i], D[i + 1], x * 80 - i); };
+  // перехваты по пути вниз: правая первой
+  const marks = { r: [D[0] - first[0]], l: [D[0] - first[1]] }, moves = [], W = 1.3 / (count + 0.3), next = (1 - W) / (count - 1); // W — доля пути на один перехват: следующая кисть начинает раскрываться, когда эта уже берётся
+  for (let i = 0; i < count; i++) {
+    const s = i % 2 ? 'l' : 'r', o = i % 2 ? 'r' : 'l', x = i * next + W, to = i < count - 2 ? Math.max(deep(x) - lerp(near[0], near[1], part(angle(x), 16, 46)), marks[o].at(-1) + 0.12) : D[80] - final[i - count + 2];
+    moves.push({ s, from: marks[s].at(-1), to, was: marks[o].at(-1), at: i * next, w: W });
+    marks[s].push(to);
+  }
+  const last = Math.max(marks.r.at(-1), marks.l.at(-1)), rope = B.round(last + 0.05 + spare);
+  const cosine = (x) => 0.5 - 0.5 * Math.cos(Math.PI * Math.min(1, Math.max(0, x)));
+  const hands = (x) => {
+    const out = { r: { s: marks.r[0], out: 0, open: 0 }, l: { s: marks.l[0], out: 0, open: 0 }, hold: marks.l[0] };
+    for (const m of moves) {
+      const u = (x - m.at) / m.w;
+      if (u <= 0) break;
+      out[m.s] = { s: lerp(m.from, m.to, cosine((u - 0.09) / 0.84)), out: part(u, 0.05, 0.46) * (1 - part(u, 0.54, 0.96)), open: part(u, 0, 0.45) * (1 - part(u, 0.55, 1)) };
+      out.hold = lerp(m.was, m.to, part(u, 0.45, 1));
+    }
+    return out;
+  };
+  const place = (t, iters = 30) => {
+    const x = down1(t), a = angle(x), g = hands(x), e = {};
+    body(a, { r: deep(x) - g.r.s, l: deep(x) - g.l.s });
+    const { up, n, D: long, d } = aimed(a), feet = V(0, d.z, -d.y); // поперёк каната, к ногам
+    for (const s of SIDES) {
+      const q = g[s], m = s === 'r' ? -1 : 1, far = long - q.s, p = A.clone().addScaledVector(d, q.s).add(V(m * 0.085 * q.out, 0, 0)).addScaledVector(feet, 0.03 * q.out);
+      b.grasp(H(1 - part(far, -0.25, 0.2), q.open), [s]);
+      e[s] = { error: iters ? R.hold(b, s, { p, d, pole: V(m * 0.4, 0, 0).addScaledVector(d, 0.7).addScaledVector(feet, 0.9), free: q.out, lim: { supination: [-150, 10] } }, iters).error : 0, p, far };
+    }
+    return { x, a, g, d, e, up, n, p: { r: e.r.p, l: e.l.p } };
+  };
+  // передняя сторона тела под канатом: насколько она выступает от прямой пятка — макушка на каждой высоте; между голенями её нет, туда канат проваливается
+  body(lean[0]);
+  const front = (() => {
+    const { up, n } = axes(lean[0]), P = b.surface(b.patch('front', /^(pelvis|spine|scapula|clavicle|thigh|shin|neck|head)/)), C = V(0, top, CONTACT), count = 64, row = new Array(count).fill(-1), v = V(0, 0, 0);
+    for (let i = 0; i < P.length; i += 3) { if (Math.abs(P[i]) > 0.034) continue; v.set(0, P[i + 1], P[i + 2]).sub(C); const j = Math.round(v.dot(up) / 0.03); if (j >= 0 && j < count) row[j] = Math.max(row[j], v.dot(n)); }
+    row.splice(0, count, ...row.map((v, j) => Math.max(v, row[j - 1] ?? -1, row[j + 1] ?? -1))); // канат толстый: ложится на выступы, а не между ними
+    return (q) => { const j = Math.min(count - 2, Math.max(0, q / 0.03)), i = Math.floor(j); return Math.min(row[i], row[i + 1]) < 0 ? Math.max(row[i], row[i + 1]) : lerp(row[i], row[i + 1], j - i); };
+  })();
+  const tail = R.slack({ length: rope }), box = [CONTACT - 0.03, CONTACT + 0.29], samples = [0, 0.4, 0.75, ...Array.from({ length: 19 }, (_, i) => lerp(0.9, rope, i / 18))];
+  const line = (s) => {
+    const C = V(0, top, CONTACT), v = V(0, 0, 0);
+    const push = (p) => {
+      p.x = 0; v.copy(p).sub(C);
+      const q = v.dot(s.up), f = front(q), o = v.dot(s.n);
+      if (f > 0 && q > 0.08 && o < f + r + 0.006 && o > f - 0.12) p.addScaledVector(s.n, f + r + 0.006 - o);
+      if (p.z > box[0] && p.z < box[1] && p.y < top + r && p.y > top - 0.12) p.y = top + r;
+    };
+    tail.step((q) => A.clone().addScaledVector(s.d, q), s.g.hold + 0.05, push, 1 / 15);
+    return tail.read(samples);
+  };
+  const start = stay[0] + go + stay[1] / 2;
+  body(lean[0]);
+  for (const s of SIDES) { const m = s === 'r' ? -1 : 1; b.aimAt(s, V(m * 0.05, A.y - marks[s][0] - 0.02, z - 0.06), V(m * 0.4, -0.7, 0.9), 0); b.arm[s].supination = -40; }
+  for (let i = 0; i < 5; i++) place(start, 90);
+  log(`канат ${rope} м; перехваты: ${moves.map((m) => `${m.s === 'r' ? 'П' : 'Л'} ${m.from.toFixed(2)}→${m.to.toFixed(2)}`).join(', ')}`);
+  for (let i = 0; i <= Math.round(total * 15); i++) {
+    const t = (start + i / 15) % total, s = place(t, 40), pts = line(s);
+    if (i % 4 === 0) log(`${t.toFixed(2)}: наклон ${s.a.toFixed(0)}, ошибка рук ${s.e.r.error.toFixed(1)} ${s.e.l.error.toFixed(1)}, до плеч по канату ${cm(s.e.r.far)} ${cm(s.e.l.far)}, держат до ${cm(s.g.hold)}, плечо ${xyz(b.joint('upper_arm_r'))}\n   правая ${b.text('r')}, локоть ${xyz(b.joint('forearm_r'))}; левая ${b.text('l')}, локоть ${xyz(b.joint('forearm_l'))}\n   канат ${pts.slice(6).filter((_, j) => j % 3 === 0).map((p) => `${cm(p.y)} ${cm(p.z)}`).join(' | ')}`);
+  }
+  const arms = R.calmArms(b, total, (t) => place(t, 30), { from: start });
+  const phases = [['hold', 0, stay[0]], ['up', stay[0], stay[0] + go], ['top', stay[0] + go, total - go], ['down', total - go, total]].map(([id, from, to]) => ({ id, side: 'r', from: B.round(from), to: B.round(to) }));
+  return cycle(b, log, {
+    rhythm: { total, phases, u: () => 0 }, levels,
+    gear: () => [{ kind: 'climbline', bar: R.LINE.bar, barR: R.LINE.barR, z, r, long: rope }, { kind: 'squatbox', top, width: 0.62, depth: 0.32, z: B.round(box[1]) }],
+    pose: (_, t) => { const s = place(t, 0); arms(t, s.p); return { at: s.p, tracks: R.flat(line(s)) }; },
+  });
+}
+
 const GRIPFORCE = { forearm: 1, latissimus_dorsi: 0.35, teres_major: 0.3, trapezius_lower: 0.3 };
 
 export const moves = {
@@ -213,4 +420,13 @@ export const moves = {
 
   // То же с махом: прогиб — ноги вперёд и вверх — быстрый выход в упор; вниз медленно
   'n392': (fig, log) => kipRings(fig, log, { kip: KIP, levels: { ...PULLPRESS, abs: 0.4 } }),
+
+  // В каждой руке — два сложенных гладких блина: четыре пальца снаружи, большой изнутри; руки висят, плечи расслаблены
+  'n1288': (fig, log) => pinchHold(fig, log, { kg: 10, levels: { forearm: 1, trapezius_upper: 0.3 } }),
+
+  // Канат обёрнут вокруг правой голени и прижат левой стопой: ноги толкают тело вверх, руки перехватываются выше
+  'n611': (fig, log) => ropeClimb(fig, log, { levels: { latissimus_dorsi: 1, teres_major: 0.7, biceps: 0.55, brachialis: 0.5, forearm: 0.6, rhomboids: 0.4, trapezius_lower: 0.4, trapezius_middle: 0.4, deltoid_posterior: 0.4 } }),
+
+  // Пятки на краю тумбы, тело прямое: спуск и подъём на одних руках, кисти перехватываются по канату
+  'n431': (fig, log) => ropeLean(fig, log, { levels: { latissimus_dorsi: 1, teres_major: 0.7, biceps: 0.6, brachialis: 0.5, forearm: 0.55, rhomboids: 0.5, trapezius_middle: 0.5, trapezius_lower: 0.4, deltoid_posterior: 0.5, gluteus_maximus: 0.3 } }),
 };

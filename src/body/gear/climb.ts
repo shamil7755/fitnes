@@ -1,9 +1,9 @@
 import * as THREE from 'three';
+import { pinchplates } from './grips';
 import { creased, SIDES, type Kit, type Sample, type Side } from './kit';
 
 // Снаряды: выходы силой, канат, фингерборд.
 
-type P3 = [number, number, number];
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 
 /**
@@ -98,6 +98,74 @@ export function swingrings(k: Kit, g: SwingRings) {
   k.reach.push((s) => SIDES.flatMap((side) => { const { up, p, d } = spot(side, s), c = p.clone().addScaledVector(up, g.R); return [[1, 0], [-1, 0], [0, 1], [0, -1]].map(([a, b]) => c.clone().addScaledVector(d, a * (g.R + g.r)).addScaledVector(up, b * (g.R + g.r))); }));
 }
 
+/**
+ * Канат из трёх прядей на балке высокой рамы: bar — ось балки, barR — её радиус, z — где стоит рама, r — радиус каната, long — длина каната, half и deep — ширина и вылет рамы.
+ * tracks.rope0, rope1, … — точки осевой линии сверху вниз, по две в каждой (x, y, z подряд), первая — под балкой. Пряди идут по длине от крепления, поэтому висящий канат не скользит;
+ * если точек не хватило на всю длину, конец продолжается прямо.
+ */
+export interface ClimbLine { kind: 'climbline'; bar: number; barR: number; z: number; r: number; long: number; half?: number; deep?: number }
+
+export function climbline(k: Kit, g: ClimbLine) {
+  const still = new THREE.Group(), S = k.mat('steel'), Y = V(0, 1, 0);
+  still.position.z = g.z;
+  k.group.add(still);
+  portal({ ...k, group: still }, g.bar, g.barR, g.half, g.deep);
+  // хомут на балке и кольцо под ним: на нём висит канат
+  k.bar(still, S, [-0.035, g.bar, 0], [0.035, g.bar, 0], g.barR + 0.009, 32);
+  k.box(still, S, 0.03, 0.03, 0.02, 0, g.bar - g.barR - 0.018, 0, 0.005);
+  k.add(still, new THREE.TorusGeometry(0.02, 0.0055, 12, 32), S, 0, g.bar - g.barR - 0.042, 0);
+  // сечение — три круглые пряди; у каждой свои вершины, поэтому ложбинки между ними чёткие
+  const A = 7, M = Math.round(g.long / 0.01), R = g.r * 0.54, q = g.r * 0.5, lead = g.r * 7, W = 3 * A, ring: number[][] = [];
+  for (let s = 0; s < 3; s++) for (let j = 0; j < A; j++) { const a = ((j / (A - 1)) * 2 - 1) * (Math.PI / 3), d = R * Math.cos(a) + Math.sqrt(q * q - (R * Math.sin(a)) ** 2), t = (s * 2 * Math.PI) / 3; ring.push([d, a + t, Math.atan2(d * Math.sin(a), d * Math.cos(a) - R) + t]); }
+  const geo = new THREE.BufferGeometry(), idx: number[] = [], pos = new THREE.BufferAttribute(new Float32Array((M + 1) * W * 3), 3).setUsage(THREE.DynamicDrawUsage), nor = pos.clone().setUsage(THREE.DynamicDrawUsage);
+  for (let i = 0; i < M; i++) for (let s = 0; s < 3; s++) for (let j = 0; j < A - 1; j++) { const a = i * W + s * A + j, b = a + W; idx.push(a, a + 1, b, a + 1, b + 1, b); }
+  geo.setIndex(idx).setAttribute('position', pos).setAttribute('normal', nor);
+  const mesh = k.add(k.group, geo, k.mat('cord'));
+  mesh.userData.live = mesh.userData.moving = true;
+  mesh.frustumCulled = false;
+  const ends = [0, 1].map(() => { const o = new THREE.Group(); o.userData.moving = true; k.group.add(o); k.bar(o, k.mat('rubber'), [0, -0.038, 0], [0, 0.038, 0], g.r * 1.14, 28); return o; });
+  const P: THREE.Vector3[] = [], line = Array.from({ length: M + 1 }, () => V()), t = V(), was = V(), u = V(), w = V(), turn = new THREE.Quaternion();
+  const read = ({ at }: Sample) => { const v: number[] = []; for (let i = 0; at[`rope${i}`]; i++) v.push(...at[`rope${i}`]); const n = v.length / 3; while (P.length < n) P.push(V()); P.length = n; P.forEach((p, i) => p.set(v[i * 3], v[i * 3 + 1], v[i * 3 + 2])); return P; };
+  k.poses.push((s) => {
+    const fine = new THREE.CatmullRomCurve3(read(s), false, 'centripetal').getPoints((P.length - 1) * 9);
+    // точки через сантиметр каната
+    let i = 0, from = 0, len = fine[1].distanceTo(fine[0]);
+    line.forEach((p, m) => {
+      const d = (m * g.long) / M;
+      while (i < fine.length - 2 && from + len < d) { from += len; i++; len = fine[i + 1].distanceTo(fine[i]); }
+      p.copy(fine[i]).lerp(fine[i + 1], (d - from) / len);
+    });
+    line.forEach((p, m) => {
+      t.copy(line[Math.min(M, m + 1)]).sub(line[Math.max(0, m - 1)]).normalize();
+      if (m) u.applyQuaternion(turn.setFromUnitVectors(was, t)); else u.set(0, 0, 1);
+      u.addScaledVector(t, -u.dot(t)).normalize();
+      w.copy(t).cross(u);
+      was.copy(t);
+      const f = (((m * g.long) / M) * 2 * Math.PI) / lead;
+      ring.forEach(([d, a, n], j) => {
+        const c = Math.cos(a + f) * d, e = Math.sin(a + f) * d, x = Math.cos(n + f), y = Math.sin(n + f), o = m * W + j;
+        pos.setXYZ(o, p.x + u.x * c + w.x * e, p.y + u.y * c + w.y * e, p.z + u.z * c + w.z * e);
+        nor.setXYZ(o, u.x * x + w.x * y, u.y * x + w.y * y, u.z * x + w.z * y);
+      });
+    });
+    pos.needsUpdate = nor.needsUpdate = true;
+    ends.forEach((o, e) => { const m = e ? M - 3 : 3; o.position.copy(line[m]); o.quaternion.setFromUnitVectors(Y, t.copy(line[m - 3]).sub(line[m + 3]).normalize()); });
+  });
+  k.reach.push((s) => { const p = read(s); return [p[0].clone(), p[p.length - 1].clone()]; });
+}
+
+/** По два сложенных гладких блина в каждой руке: те же, что в щипке одной рукой. tracks.pinch — верх блинов под правой ладонью, слева — отражение. */
+export interface PinchPair { kind: 'pinchpair'; kg: number; r: number; wide: number }
+
+export function pinchpair(k: Kit, g: PinchPair) {
+  for (const side of SIDES) {
+    const own: Kit = { ...k, poses: [], reach: [] }, mine = (s: Sample): Sample => ({ ...s, at: { ...s.at, pinch: [-side * s.at.pinch[0], s.at.pinch[1], s.at.pinch[2]] } });
+    pinchplates(own, { ...g, kind: 'pinchplates' });
+    k.poses.push((s) => own.poses.forEach((f) => f(mine(s))));
+    k.reach.push((s) => own.reach.flatMap((f) => f(mine(s))));
+  }
+}
+
 /** Надпись на торце полки: глубина зацепки. */
 function ink(text: string) {
   const cv = document.createElement('canvas');
@@ -152,5 +220,5 @@ export function fingerboard(k: Kit, g: Fingerboard) {
 }
 
 /** Всё, что собирает этот файл: вид снаряда → сборка. */
-export type ClimbGear = Fingerboard | SwingRings;
-export const CLIMB = { fingerboard, swingrings };
+export type ClimbGear = Fingerboard | SwingRings | PinchPair | ClimbLine;
+export const CLIMB = { fingerboard, swingrings, pinchpair, climbline };
