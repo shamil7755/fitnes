@@ -2,7 +2,8 @@
 import { V, lerp, tempo } from './lib/kit.mjs';
 import { gripFor } from './lib/grip.mjs';
 import { OVER, UNDER, legs } from './lib/hang.mjs';
-import { HOLD, holdUp, offFeet, throughKeys } from './lib/barholds.mjs';
+import { HOLD, OneArm, holdUp, near, offFeet, softFist, throughKeys, toChest } from './lib/barholds.mjs';
+import { course, mix, reps } from './lib/pullups2.mjs';
 
 /** Перекладина на стойке: высота оси, радиус. */
 const BAR = { height: 2.32, r: 0.0155 };
@@ -160,4 +161,29 @@ export const moves = {
     ],
     levels: { latissimus_dorsi: 1, teres_major: 0.85, rhomboids: 0.55, trapezius_middle: 0.55, trapezius_lower: 0.45, deltoid_posterior: 0.6, biceps: 0.5, brachialis: 0.45, rectus_abdominis: 0.3, forearm: 0.35 }, gear: rig(1.35),
   }),
+
+  // Правая рука держит перекладину снизу, левая — полотенце ниже и помогает; корпус отклонён назад, перекладина касается верха груди
+  'n512': (fig, log) => {
+    const H = BAR.height, G = { kind: 'bartowel', x: 0.22, height: H, bar: BAR.r, r: 0.018, wide: 0.08, tail: 0.15 }, pr = [V(-0.2, 0, 1), V(-0.1, -1, -0.15)], pl = [V(0.8, -1, 0), V(0.3, -0.6, -0.9)], fist = softFist(fig, G.r, [-46, -34, -22, -10, 4]);
+    const lean = { pitch: [-16, -20], spine: [[0, -1], [-1, -2], [-2, -4], [-2, -4], [-1, -3]], neck: [-1, -3] };
+    const C = new OneArm(fig, {
+      hold: { r: held(fig, 16, log), l: fist(-44) }, loose: (b, sd, _, { k }) => { if (sd === 'l') b.grasp(fist(lerp(-44, 4, k)), ['l']); },
+      hands: {
+        r: { p: V(-0.16, H, 0), axis: UNDER, tight: 8, pole: ({ k }) => pr[0].clone().lerp(pr[1], k) },
+        l: { p: V(0.22, H - 0.36, -0.015), axis: ({ k }) => V(lerp(-0.05, 0.08, k), -1, lerp(-0.08, -0.16, k)).normalize(), tight: 2.5, pole: ({ k }) => pl[0].clone().lerp(pl[1], k) },
+      },
+      posture: (b, { k }) => {
+        b.pitch = lerp(...lean.pitch, k); b.roll = lerp(3, 0, k); b.spine = { flexion: lean.spine.map((v) => mix(v, k)), side_bend: lerp(-0.6, 0, k) }; b.neck = { flexion: lerp(...lean.neck, k) };
+        Object.assign(b.arm.r, { protraction: lerp(3, -15, k), elevation: lerp(8, -8, k) }); Object.assign(b.arm.l, { protraction: lerp(0, -14, k), elevation: lerp(-2, -8, k) });
+        legs(b, { thigh: lerp(2, 6, k), spread: 1, knee: lerp(12, 24, k), foot: -34 });
+      },
+      keep: (b, { k }) => lerp(b.com().z, toChest(b, H), k),
+    });
+    const res = reps(C, log, {
+      state: ({ k }) => ({ k, over: -0.03 }), top: 0.085, straight: 4, grips: 'rl', rhythm: course({ k: 1 }, [{ id: 'top', dur: 1 }, { id: 'down', dur: 2.4, to: { k: 0 } }, { id: 'touch', dur: 0.4 }, { id: 'up', dur: 1.7, to: { k: 1 } }]),
+      levels: { ...LATS, ...BICEPS, rhomboids: 0.6, trapezius_middle: 0.6, forearm: 0.5 }, gear: () => [{ kind: 'highbar', ...BAR }, G],
+      ready: (b) => { const c = near(b, H); log(`наверху от тела до перекладины ${(c.gap * 100).toFixed(1)} см, место ${c.where.toArray().map((v) => v.toFixed(2)).join(' ')}`); },
+    });
+    return res;
+  },
 };

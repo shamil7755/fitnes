@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { V, lerp, tempo } from './kit.mjs';
 import { Body, SIDES, X, along, at, cm, elbowTo, toLine } from './body.mjs';
 import { cycle } from './cycle.mjs';
+import { gripFor } from './grip.mjs';
 import { OVER, pullUp } from './hang.mjs';
 import { breath } from './handwork.mjs';
 import { onBall } from './jumps-air.mjs';
@@ -161,4 +162,42 @@ export function offFeet(fig, log, { hold, hand, posture: shape, y = null, rise =
   log(`ниже всего стопа относительно опоры: ${(least * 1000).toFixed(1)} мм`);
   if (bar) { C.put(S(1), 3, 40); const c = chin(b, bar); log(`держим: подбородок выше перекладины на ${cm(c.up)} см, вдоль z ${cm(c.z)}, от тела до перекладины ${cm(c.gap)}`); }
   return res;
+}
+
+/** Подтягивание на одной руке: высоту виса задаёт правая рука, левая уже согнута — она держится ниже. */
+export class OneArm extends Climber {
+  begin(s, height) {
+    super.begin(s, height);
+    this.b.aim('l', { u: V(0.35, -0.5, 0.75).normalize(), m: V(0, 0, -1), bend: 110, twist: 0 });
+  }
+  hang(s, straight, times) {
+    this.sides = ['r'];
+    super.hang(s, straight, times);
+    this.sides = SIDES;
+    // левая кисть сначала только поворачивается ладонью куда нужно, потом берётся за рукоять по направлению: иначе предплечье выкручивается
+    const l = this.hands.l;
+    for (const q of [0, 0.02, 0.1, 0.3, 1]) { this.hands.l = { ...l, tight: (l.tight ?? 57) * q, look: lerp(40, l.look ?? 6, q) }; this.arms(s, 200); }
+    this.hands.l = l;
+    return this.mid().y;
+  }
+  /** Левая кисть внизу у предела поворота: подбору нужно больше шагов. */
+  put(s, times = 3, iters = 90) { return super.put(s, times, iters); }
+}
+/** Куда поставить тело вдоль z: центр тяжести под перекладиной, а если верх груди упёрся в неё — ровно до касания. room — на каком расстоянии касание начинает сказываться, м. */
+export function toChest(b, y, { r = 0.0155, room = 0.012 } = {}) {
+  const P = b.surface(b.patch('chest', /^(spine|clavicle)/, (p, n) => n[2] > 0 && Math.abs(p[0]) < 0.14)), R = r + 0.001, c = b.com().z;
+  let z = -Infinity;
+  for (let i = 0; i < P.length; i += 3) { const d = P[i + 1] - y; if (Math.abs(d) < R) z = Math.max(z, P[i + 2] + Math.sqrt(R * R - d * d)); }
+  const d = Math.max(-1, Math.min(1, (z - c) / room));
+  return z === -Infinity ? c : z > c + room ? z : c + (room * (d + 1) ** 2) / 4;
+}
+
+/** Кулак на мягком: полотенце ложится в нём то вдоль предплечья, то поперёк. Возвращает хват для любого наклона рукояти в ладони между крайними из slants, °. */
+export function softFist(fig, r, slants) {
+  const list = slants.map((slant) => ({ ...gripFor(fig, r, slant), slant }));
+  return (a) => {
+    const i = Math.max(0, Math.min(list.length - 2, list.findIndex((g, n) => n && a <= g.slant) - 1)), p = list[i], q = list[i + 1], k = Math.min(1, Math.max(0, (a - p.slant) / (q.slant - p.slant)));
+    const grip = Object.fromEntries(Object.keys(p.grip).map((n) => [n, Object.fromEntries([...new Set([...Object.keys(p.grip[n]), ...Object.keys(q.grip[n] ?? {})])].map((d) => [d, lerp(p.grip[n][d] ?? 0, q.grip[n]?.[d] ?? 0, k)]))]));
+    return { slant: lerp(p.slant, q.slant, k), offset: p.offset.map((v, j) => lerp(v, q.offset[j], k)), grip };
+  };
 }
