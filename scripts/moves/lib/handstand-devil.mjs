@@ -136,7 +136,7 @@ export function devilPress(fig, log) {
   const plan = [['touch', 0, AT.press], ['up', AT.press, AT.plank], ['forth', AT.plank, AT.lift], ['swing', AT.lift, AT.deep], ['drive', AT.deep, AT.over], ['top', AT.over, AT.go], ['lower', AT.go, AT.side], ['down', AT.side, AT.put], ['back', AT.put, AT.settle], ['down', AT.settle, T]];
   const res = film(b, log, {
     dur: T, fps: FPS, pose, phases: plan.map(([id, p, q]) => ({ id, dur: q - p })), gear: () => [],
-    levels: { front_deltoids: 1, hamstring: 0.9, gluteal: 0.9, chest: 0.5, triceps: 0.6, quadriceps: 0.6, lower_back: 0.5 },
+    levels: { deltoid_anterior: 1, deltoid_lateral: 0.7, hamstring: 0.9, gluteal: 0.9, chest: 0.5, triceps: 0.6, quadriceps: 0.6, lower_back: 0.5 },
   });
   rows.filter((_, i) => i % 5 === 0).forEach((r) => log(r));
   return withBells(b, res, { kg: KG });

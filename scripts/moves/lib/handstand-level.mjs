@@ -80,7 +80,7 @@ export function tuckPlanche(fig, log) {
   for (const u of [1, 0.75, 0.5, 0.25, 0]) { place(mix(u), w(u)); show(b, log, `u ${u}, руки наклонены на ${mix(u).a.toFixed(1)}°`); log(`   колено ${legs[0].knee.toFixed(0)}°, стопа над ковриком ${cm(b.gap(foot, Y, F))}, бедро в груди ${into(b, thigh, belly).mm.toFixed(0)} мм`); }
   const c = holding({ up: 1.9, down: 1.8 });
   return film(b, log, {
-    dur: c.total, phases: c.phases, levels: { deltoid_anterior: 1, deltoid_lateral: 0.6, pectoralis_major_clavicular: 0.6, pectoralis_major_sternocostal: 0.4, abs: 0.6, serratus_anterior: 0.4, forearm: 0.3 }, gear: () => [mat(-0.06, 1.5)],
+    dur: c.total, phases: c.phases, levels: { deltoid_anterior: 1, deltoid_lateral: 0.6, pectoralis_major_clavicular: 0.6, pectoralis_major_sternocostal: 0.4, abs: 0.6, serratus_anterior: 0.35, forearm: 0.3 }, gear: () => [mat(-0.06, 1.5)],
     pose: (t) => { const k = c.k(t), p = mix(k.u); p.a += k.sway * 0.45; p.pitch += k.sway * 0.9; place(p, w(k.u)); },
   });
 }
@@ -100,7 +100,7 @@ export function plancheLean(fig, log) {
   for (const u of [0, 0.25, 0.5, 0.75, 1]) { place(mix(u)); log(`u ${u}: ${b.text()}`); log(`   центр тяжести от запястий ${cm(b.com().z - T.hand)}, голеностоп ${xyz(b.joint('foot_r'))}`); }
   const c = holding({ up: 1.9, down: 1.7, touch: 0.4 });
   return film(b, log, {
-    dur: c.total, phases: c.phases, levels: { deltoid_anterior: 1, deltoid_lateral: 0.5, pectoralis_major_clavicular: 0.6, pectoralis_major_sternocostal: 0.45, abs: 0.6, serratus_anterior: 0.45, forearm: 0.3 }, gear: () => [mat(0.72, 1.95)],
+    dur: c.total, phases: c.phases, levels: { deltoid_anterior: 1, deltoid_lateral: 0.5, pectoralis_major_clavicular: 0.6, pectoralis_major_sternocostal: 0.45, abs: 0.6, serratus_anterior: 0.35, forearm: 0.3 }, gear: () => [mat(0.72, 1.95)],
     pose: (t) => { const k = c.k(t), p = mix(k.u); p.d += k.sway * 0.004; p.line += k.sway * 0.4; place(p); },
   });
 }

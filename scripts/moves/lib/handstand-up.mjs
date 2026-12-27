@@ -3,7 +3,7 @@ import { SIDES } from './body.mjs';
 import { OnHands, V, bones, clock, curve, ease, film, lerp, overHands, palm, placed, root, round, s5 } from './handstand.mjs';
 
 const OUT = V(-0.75, 0, -0.85); // куда смотрят локти правой руки вниз головой: назад, от пальцев, и немного в стороны
-const PRESS = { deltoid_anterior: 1, deltoid_lateral: 0.8, triceps: 0.9, trapezius_upper: 0.4, serratus_anterior: 0.35 };
+const PRESS = { deltoid_anterior: 1, deltoid_lateral: 0.8, triceps: 0.6, trapezius_upper: 0.35, serratus_anterior: 0.35 };
 const show = (b, log, name) => log(`${name}: ${b.say()}`);
 
 /** Отжимания в стойке спиной к стене: ладони стоят, пятки едут по стене, голова идёт к полу чуть впереди ладоней. */
@@ -68,7 +68,7 @@ export function pikeHold(fig, log) {
   for (const u of [0, 0.25, 0.5, 0.75, 1]) { put(mix(u)); show(b, log, `u ${u}`); }
   const c = clock([['hold', 3.6], ['down', 1.8], ['touch', 0.5], ['up', 1.7]]);
   return film(b, log, {
-    dur: c.total, phases: c.phases, levels: { deltoid_anterior: 1, deltoid_lateral: 0.8, triceps: 0.6, serratus_anterior: 0.4, trapezius_upper: 0.35 },
+    dur: c.total, phases: c.phases, levels: { deltoid_anterior: 1, deltoid_lateral: 0.8, triceps: 0.6, serratus_anterior: 0.35, trapezius_upper: 0.35 },
     gear: () => [{ kind: 'mat', width: 0.72, length: 1.5, thick: T.floor, z: -0.35 }],
     pose: (t) => { const k = c.k(t), breath = k.id === 'hold' ? Math.sin((Math.PI * 2 * k.x * 3.6) / 1.8) * ease(k.x, 0, 0.12) * (1 - ease(k.x, 0.88, 1)) : 0; put(mix(k.id === 'hold' ? 1 : k.id === 'touch' ? 0 : k.id === 'up' ? s5(k.x) : 1 - s5(k.x)), breath); },
   });
