@@ -15,7 +15,7 @@ Read `GUIDE.md` first; everything there holds except what is said here. The owne
 1. Read the task, group the exercises into 3–5 families, read only the solvers you will reuse. Most exercises are variants of finished ones: import the finished solver, change grip, angle, stance, load, tempo. If a solver has no parameter you need, wrap it in your own lib file; do not edit shared files.
 2. Write the solvers of the whole pack as small parametric functions, then bake **all ids in one command**. Read the numbers.
 3. `node scripts/moves/review.mjs .shots/r <ids or pack>` → sheets with four exercises each: three views, both extreme poses. Look at them critically, fix, bake and render again **only the ids you changed**.
-4. Close-ups (`shoot.mjs`) for every contact that is not inherited unchanged from a finished exercise: hands, feet, knees, pads, straps, chains.
+4. Close-ups for every contact that is not inherited unchanged from a finished exercise: hands, feet, knees, pads, straps, chains. Collect them for the whole family in **one** `close.mjs` command (many ids, times and views → one captioned sheet, see its header); `shoot.mjs` is only for a single extra look.
 5. Texts for the whole pack; `pictures.mjs`, `clash.mjs`, `ready.mjs` with all ids in one command each. Commit after each family, not only at the end.
 
 One heavy command at a time. A pack normally takes 40–70 of your steps.

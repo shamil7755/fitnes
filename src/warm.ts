@@ -4,7 +4,7 @@ import { db } from './data/db';
 import { GROUPS } from './data/catalog';
 import { getSettings } from './data/settings';
 import { groupLink } from './body/MusclePicture';
-import { loadMove, moveOf, movePicture } from './body/moves';
+import { loadMove, moveOf, movePicture } from './body/shows';
 import { stillOf, stillPicture } from './body/stills';
 
 const MANY = 80;
