@@ -12,7 +12,7 @@ const LATS = { latissimus_dorsi: 1, teres_major: 0.85, rhomboids: 0.45, trapeziu
 const BICEPS = { biceps_brachii_long: 0.85, biceps_brachii_short: 0.85, brachialis: 0.7 };
 const held = (fig, slant, log, r = BAR.r) => ({ ...gripFor(fig, r, slant, log), slant });
 /** Верх подтягивания: корпус чуть отклонён назад, грудь поднята, лопатки вниз и вместе, лицо смотрит вперёд; ноги вместе и чуть впереди — так центр тяжести под перекладиной. */
-const PULL = { lean: [1, -7], spine: [[0, 0], [0, -1], [-1, -2], [-1, -3], [0, -2]], neck: [[-1, 3], [-1, 3], [-1, 3]], protraction: [4, -13], elevation: [6, -9], pole: [V(-1, 0, 0.25), V(-0.55, -1, 0.1)] };
+const PULL = { lean: [1, -9.5], spine: [[0, 0], [0, -1], [-1, -2], [-1, -3], [0, -2]], neck: [[-1, 3], [-1, 3], [-1, 3]], protraction: [4, -13], elevation: [6, -9], pole: [V(-1, 0, 0.25), V(-0.55, -1, 0.1)] };
 const calm = (thigh, knee = 6) => (b, k) => legs(b, { thigh: lerp(2, thigh, k), spread: 0.6, knee: lerp(8, knee, k), foot: lerp(-30, -36, k) });
 const RIG = [{ kind: 'highbar', ...BAR }];
 
@@ -65,12 +65,12 @@ export const moves = {
   // ---------- удержания в подтягивании ----------
   // Подбородок над перекладиной, хват сверху
   'n1154': (fig, log) => holdUp(fig, log, {
-    ...PULL, hold: held(fig, 15, log), bar: BAR.height, half: 0.28, axis: OVER, top: 0.08, leg: calm(10), rhythm: HOLD(), levels: LATS, gear: () => RIG,
+    ...PULL, hold: held(fig, 15, log), bar: BAR.height, half: 0.28, axis: OVER, top: 0.08, dodge: 5, leg: calm(10), rhythm: HOLD(), levels: LATS, gear: () => RIG,
   }),
 
   // То же хватом снизу: ладони к себе, локти перед корпусом
   'n1227': (fig, log) => holdUp(fig, log, {
-    ...PULL, hold: held(fig, 16, log), bar: BAR.height, half: 0.19, axis: UNDER, protraction: [6, -8], pole: [V(-0.1, 0, 1), V(-0.1, -1, 0.35)], top: 0.085, leg: calm(10), rhythm: HOLD(), levels: { ...LATS, ...BICEPS }, gear: () => RIG,
+    ...PULL, hold: held(fig, 16, log), bar: BAR.height, half: 0.19, axis: UNDER, protraction: [6, -8], pole: [V(-0.1, 0, 1), V(-0.1, -1, 0.35)], top: 0.085, dodge: 5, leg: calm(10), rhythm: HOLD(), levels: { ...LATS, ...BICEPS }, gear: () => RIG,
   }),
 
   // Остановка на полпути: локти согнуты под прямым углом
@@ -84,10 +84,10 @@ export const moves = {
     return offFeet(fig, log, {
       hold: held(fig, 15, log), hand: { p: V(-0.28, H, 0), axis: OVER, pole: () => pole }, y: (u) => H - lerp(0.075, 0.08, u), bar: H,
       posture: (b, { u, a = 0 }) => {
-        b.pitch = lerp(-6, -8, u); b.spine = { flexion: [0, -1, -2 - a, -3 - a, -2 - a] }; b.neck = { flexion: 3 + a };
+        b.pitch = lerp(-10, -9.5, u); b.spine = { flexion: [0, -1, -2 - a, -3 - a, -2 - a] }; b.neck = { flexion: 3 + a };
         for (const s of ['r', 'l']) Object.assign(b.arm[s], { protraction: lerp(-9, -13, u), elevation: lerp(-2, -9, u) + 1.5 * a });
       },
-      stand: { x: 0.1, z: -0.04, yaw: 6, floor: TOP }, free: { thigh: 33, knee: 100, spread: 1.5 },
+      back: 0.02, stand: { x: 0.1, z: -0.04, yaw: 6, floor: TOP }, free: { thigh: 33, knee: 100, spread: 1.5 },
       rhythm: HOLD({ hold: 4.6, down: 1.5, touch: 0.8, up: 1.5 }), levels: LATS, gear: [{ kind: 'highbar', height: H, r: BAR.r }, { kind: 'stepbox', top: TOP, width: 0.62, depth: 0.42, at: [0, 0] }],
     });
   },

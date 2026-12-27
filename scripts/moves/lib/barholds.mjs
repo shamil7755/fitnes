@@ -26,21 +26,33 @@ export function chin(b, y, r = 0.0155) {
   return { up: c.y - y, z: c.z, gap: near.gap - r };
 }
 
-/** Подтягивание, в котором верхнее (или любое другое) положение держат: то же, что pullUp, но всё это время тело дышит. depth — глубина вдоха, °. */
-export function holdUp(fig, log, { rhythm, leg, after, depth = 1, times = 2, ...o }) {
+/** Самое тесное место за весь повтор: add(b, t) — в каждом кадре, text() — строка для журнала. */
+export function closest(y, r) {
+  let best = { gap: Infinity };
+  return { add: (b, t) => { const c = near(b, y, r); if (c.gap < best.gap) best = { ...c, t }; }, text: () => `ближе всего к перекладине: ${cm(best.gap)} см на ${best.t.toFixed(2)} с, место ${best.where.toArray().map((v) => v.toFixed(2)).join(' ')}` };
+}
+
+/**
+ * Подтягивание, в котором верхнее (или любое другое) положение держат: то же, что pullUp, но всё это время тело дышит. depth — глубина вдоха, °.
+ * dodge — на сколько ° грудь отклоняется назад, пока лицо проходит мимо перекладины (поровну таз и спина, ноги почти стоят); наверху подбородок снова идёт над неё.
+ */
+export function holdUp(fig, log, { rhythm, leg, after, depth = 1, times = 2, dodge = 0, ...o }) {
   let now = 0, seen = null;
+  const tight = closest(o.bar);
   const dur = holdTime(rhythm), clock = { ...rhythm, u: (t, s) => { now = t; return rhythm.u(t, s); } };
   const res = pullUp(fig, log, {
     ...o, rhythm: clock,
     leg: (b, k) => {
       leg(b, k);
-      const a = k > 0.999 ? depth * breath(now, dur, times) : 0;
-      b.spine.flexion = b.spine.flexion.map((v, i) => v - (i > 1 ? a : 0)); b.neck.flexion = b.neck.flexion.map((v) => v + a);
+      const a = k > 0.999 ? depth * breath(now, dur, times) : 0, w = dodge * soft(k, 0, 0.6) * (1 - soft(k, 0.72, 1));
+      b.pitch -= w / 2;
+      for (const s of SIDES) b.leg[s].thigh.flexion -= w / 4;
+      b.spine.flexion = b.spine.flexion.map((v, i) => v - w / 8 - (i > 1 ? a : 0)); b.neck.flexion = b.neck.flexion.map((v) => v + a);
       for (const s of SIDES) b.arm[s].elevation += 1.5 * a;
     },
-    after: (b, k) => { if (k > 0.999 && !seen) seen = chin(b, o.bar); return after?.(b, k) ?? {}; },
+    after: (b, k) => { if (k > 0.999 && !seen) seen = chin(b, o.bar); tight.add(b, now); return after?.(b, k) ?? {}; },
   });
-  log(`держим: подбородок выше перекладины на ${cm(seen.up)} см, вдоль z ${cm(seen.z)}, от тела до перекладины ${cm(seen.gap)}`);
+  log(`держим: подбородок выше перекладины на ${cm(seen.up)} см, вдоль z ${cm(seen.z)}, от тела до перекладины ${cm(seen.gap)}; ${tight.text()}`);
   return res;
 }
 
@@ -138,11 +150,11 @@ export function legOff(b, { stand, free, heel = 50, leave = [0.08, 1] }) {
 
 /**
  * Удержание с опорой под ногами: u = 1 — человек висит на руках, ноги согнуты, 0 — стоит на опоре и отдыхает. hand — рукоять правой руки (см. Climber),
- * posture(b, s) — корпус, y(u) — высота плеч или null: тогда в висе руки прямые, а стоя тело выше на rise.
+ * posture(b, s) — корпус, y(u) — высота плеч или null: тогда в висе руки прямые, а стоя тело выше на rise; back — на сколько центр тяжести стоящего позади перекладины, м.
  */
-export function offFeet(fig, log, { hold, hand, posture: shape, y = null, rise = 0.02, bar, stand, free, rhythm, depth = 1, times = 2, levels, gear, grips = '' }) {
+export function offFeet(fig, log, { hold, hand, posture: shape, y = null, rise = 0.02, back = 0, bar, stand, free, rhythm, depth = 1, times = 2, levels, gear, grips = '' }) {
   let legs;
-  const C = new Climber(fig, { hold, hands: { r: hand }, posture: shape, feet: (b, { u }) => legs(u) }), { b } = C, dur = holdTime(rhythm);
+  const C = new Climber(fig, { hold, hands: { r: hand }, posture: shape, feet: (b, { u }) => legs(u), keep: (b, { u }) => b.com().z + back * (1 - u) }), { b } = C, dur = holdTime(rhythm);
   legs = legOff(b, { stand, free });
   const rest = { u: 1, a: 0 };
   C.begin(rest, hand.p.y);
@@ -150,6 +162,7 @@ export function offFeet(fig, log, { hold, hand, posture: shape, y = null, rise =
   if (!y) low = C.hang(rest, 4);
   const S = (u, a = 0) => ({ u, a, y: y ? y(u) : lerp(low + rise, low, u) });
   let least = Infinity;
+  const tight = bar ? closest(bar) : null;
   for (let i = 0; i <= 10; i++) {
     const u = 1 - i / 10, e = C.put(S(u), i ? 4 : 8, 60);
     if (i % 2 === 0) log(`${u.toFixed(1)}: ошибка ${e.toFixed(1)}, ${C.text()}, колено ${legs.knee.toFixed(0)}°${legs.miss > 0.5 ? `, НОГА НЕ ДОСТАЁТ ${legs.miss.toFixed(0)} мм` : ''}, стопа над опорой ${(legs.low() * 1000).toFixed(1)} мм`);
@@ -157,10 +170,10 @@ export function offFeet(fig, log, { hold, hand, posture: shape, y = null, rise =
   for (let i = 0; i <= 10; i++) C.put(S(i / 10), 3, 60);
   const res = cycle(b, log, {
     rhythm, levels, gear: () => gear, grips,
-    pose: (u, t) => { C.put(S(u, u > 0.999 ? depth * breath(t, dur, times) : 0)); least = Math.min(least, legs.low()); return { at: C.at() }; },
+    pose: (u, t) => { C.put(S(u, u > 0.999 ? depth * breath(t, dur, times) : 0)); least = Math.min(least, legs.low()); tight?.add(b, t); return { at: C.at() }; },
   });
   log(`ниже всего стопа относительно опоры: ${(least * 1000).toFixed(1)} мм`);
-  if (bar) { C.put(S(1), 3, 40); const c = chin(b, bar); log(`держим: подбородок выше перекладины на ${cm(c.up)} см, вдоль z ${cm(c.z)}, от тела до перекладины ${cm(c.gap)}`); }
+  if (bar) { C.put(S(1), 3, 40); const c = chin(b, bar); log(`держим: подбородок выше перекладины на ${cm(c.up)} см, вдоль z ${cm(c.z)}, от тела до перекладины ${cm(c.gap)}; ${tight.text()}`); }
   return res;
 }
 
