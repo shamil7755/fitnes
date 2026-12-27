@@ -48,7 +48,7 @@ export const moves = {
   // Прямая нога вытянута в сторону и поднимается от пола до уровня таза; корпус неподвижен
   'n100434': (fig, log) => {
     const { b, pose } = sideRaise(fig, log, {});
-    return cycle(b, log, { rhythm: fromTop(0.9, 1.8, 0.3, 1.4), pose: (u) => { pose(u); }, levels: { 'gluteus_medius@r': 1, 'gluteus_minimus@r': 1, 'gluteus_maximus@r': 0.5, 'tensor_fasciae_latae@r': 0.5, 'gluteus_medius@l': 0.35, abs: 0.25 }, gear: () => [mat(-0.12, 1.73, 0.64)] });
+    return cycle(b, log, { rhythm: fromTop(0.9, 1.8, 0.3, 1.4), pose: (u) => { pose(u); }, levels: { 'gluteus_medius@r': 1, 'gluteus_minimus@r': 1, 'gluteus_maximus@r': 0.5, 'tensor_fasciae_latae@r': 0.35, 'gluteus_medius@l': 0.35, abs: 0.25 }, gear: () => [mat(-0.12, 1.73, 0.64)] });
   },
 
   // Нога выпрямляется назад и наружу по диагонали и поднимается до уровня таза
@@ -87,7 +87,7 @@ export const moves = {
     return cycle(b, log, { rhythm: fromTop(0.9, 2.3, 0.5, 2.3), pose: (u) => { pose(u); return { tracks: tracks(u) }; }, levels: { rectus_abdominis: 1, external_oblique: 0.7, internal_oblique: 0.7, transversus_abdominis: 0.8, 'deltoid_anterior@l': 0.5, serratus_anterior: 0.35, 'gluteus_maximus@r': 0.5, lower_back: 0.35 }, gear: () => [{ kind: 'slidetowels', items: cloths }] });
   },
 
-  // Петля от правой стопы к левому кулаку: чем дальше вытянуты рука и нога, тем сильнее она натянута
+  // Петля от правой стопы к левой руке: на полу лежит под ладонью, в воздухе зажата в кулаке; чем дальше вытянуты рука и нога, тем сильнее она натянута
   'n100354': (fig, log) => {
     const { b, pose, tracks, gear } = bandDog(fig, log, { free: { arm: { upper: V(0.13, -0.26, 1), fore: V(0.13, -0.24, 1), back: V(0, 1, 0.2), dir: V(0.12, -0.2, 1), pole: V(-1, -0.25, 0), lift: 0.075 }, leg: { thigh: V(-0.1, -0.15, -1), shin: V(-0.1, -0.14, -1), point: 2 } } });
     const rhythm = holding(2, 1.8, 0.8), off = offFloor(rhythm);
@@ -102,7 +102,7 @@ export const moves = {
     const T = bear(fig, log), { b } = T;
     const pose = (u, air = 0) => { T.set({ hover: 0.045 * u - 0.004 * (1 - u), line: { spine: [1, 1, 1 - 0.4 * air, -0.9 * air, -0.9 * air], neck: [-2, -3 + 0.4 * air, -3 + 0.4 * air], protraction: 7, elevation: -3 } }); };
     for (const u of [0, 0.5, 1]) { pose(u); log(T.tell(`колени ${u}`)); }
-    return cycle(b, log, { rhythm: holding(5, 1.2, 0.8), pose: (u, t) => { pose(u, breath(t, 5, 2)); }, levels: { rectus_abdominis: 1, external_oblique: 0.6, internal_oblique: 0.6, transversus_abdominis: 0.8, quadriceps: 0.9, deltoid_anterior: 0.5, serratus_anterior: 0.4, triceps: 0.3 }, gear: () => [mat(-0.2, 1.7, 0.7)] });
+    return cycle(b, log, { rhythm: holding(5, 1.2, 0.8), pose: (u, t) => { pose(u, breath(t, 5, 2)); }, levels: { rectus_abdominis: 1, external_oblique: 0.6, internal_oblique: 0.6, transversus_abdominis: 0.8, quadriceps: 0.9, deltoid_anterior: 0.5, serratus_anterior: 0.35, triceps: 0.3 }, gear: () => [mat(-0.2, 1.7, 0.7)] });
   },
 
   // Колени на весу; ладони по очереди касаются противоположного плеча, таз не качается
@@ -111,7 +111,7 @@ export const moves = {
     const rhythm = taking([{ id: 'up', dur: 1.1 }, { id: 'hold', dur: 0.5 }, { id: 'down', dur: 1.1 }, { id: 'touch', dur: 0.5 }], { sides: ['r', 'l'], first: 1 }), side = weight(rhythm, 0.16);
     const pose = (kr, kl, w) => { T.set({ x: 0.024 * w, hover: 0.04, lead: -0.015, arms: { r: (1 - w) / 2, l: (1 + w) / 2 } }); return { r: tap('r', kr), l: tap('l', kl) }; };
     for (const k of [0, 0.25, 0.5, 0.75, 1]) { const r = pose(k, 0, 1); log(T.tell(`касание ${k}`)); log(`   рука: локоть ${r.r.bend.toFixed(0)}° ${b.joint('forearm_r').toArray().map((v) => (v * 100).toFixed(1)).join(' ')}, запястье ${b.joint('hand_r').toArray().map((v) => (v * 100).toFixed(1)).join(' ')}`); }
-    return cycle(b, log, { rhythm, pose: (_, t) => { pose(rhythm.u(t, 'r'), rhythm.u(t, 'l'), side(t)); }, levels: { rectus_abdominis: 1, external_oblique: 0.6, internal_oblique: 0.6, transversus_abdominis: 0.8, quadriceps: 0.9, deltoid_anterior: 0.6, serratus_anterior: 0.4, triceps: 0.35 }, gear: () => [mat(-0.2, 1.7, 0.7)] });
+    return cycle(b, log, { rhythm, pose: (_, t) => { pose(rhythm.u(t, 'r'), rhythm.u(t, 'l'), side(t)); }, levels: { rectus_abdominis: 1, external_oblique: 0.6, internal_oblique: 0.6, transversus_abdominis: 0.8, quadriceps: 0.9, deltoid_anterior: 0.6, serratus_anterior: 0.35, triceps: 0.35 }, gear: () => [mat(-0.2, 1.7, 0.7)] });
   },
 
   // Колени на весу; согнутая правая нога поднимается пяткой к потолку
