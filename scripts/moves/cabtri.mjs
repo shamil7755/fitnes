@@ -66,10 +66,10 @@ export const moves = {
   'n1239': (fig, log) => {
     const b = stand(new Body(fig, held(fig, log, HANDLE, 16)), { feet: { x: 0.13, z: 0, yaw: 10 }, hip: 0.862, lean: 5, spine: [0, 0, 0, 0, 0], neck: [-1, -1, -1] }, log);
     girdle(b, { protraction: 0, elevation: -6 });
-    const sh = b.joint('upper_arm_r'), pulley = [1.13, 1.96, round(sh.z + 0.45)], wheel = V(...pulley), u = V(-0.22, -1, 0.02).normalize();
-    // правая рука чуть выше левой: там, где тросы пересекаются, они не задевают друг друга
+    const sh = b.joint('upper_arm_r'), pulley = [1.13, 1.96, round(sh.z + 0.45)], wheel = V(...pulley);
+    // правый локоть чуть впереди левого: тросы проходят один перед другим и не задевают друг друга
     const arm = (k, _, s) => {
-      const up = s === 'r' ? 1 : -1, m = square(u, V(lerp(0.1, -0.5, k), 0, 1)), bend = lerp(114, STRAIGHT + 5, k) + up * lerp(5, 1.5, k), f = u.clone().multiplyScalar(Math.cos(rad(bend))).addScaledVector(m, Math.sin(rad(bend)));
+      const ahead = s === 'r' ? 1 : -1, u = V(-0.22, -1, 0.02 + 0.078 * ahead).normalize(), m = square(u, V(lerp(0.1, -0.5, k), 0, 1)), bend = lerp(114, STRAIGHT + 5, k) - ahead * lerp(6.5, 1.5, k), f = u.clone().multiplyScalar(Math.cos(rad(bend))).addScaledVector(m, Math.sin(rad(bend)));
       const c = wheel.clone().sub(sh.clone().addScaledVector(u, 0.271).addScaledVector(f, 0.325)).normalize(), axis = c.cross(f).normalize(), own = (v) => (s === 'r' ? v : flip(v)); // рукоять стоит поперёк и троса, и предплечья
       return { u: own(u), m: own(m), bend, twist: 0, axis: own(axis) };
     };
@@ -85,7 +85,7 @@ export const moves = {
     const b = new Body(fig, held(fig, log)), C = { kind: 'pushcable', x: -0.3, z: 1.12, pulley: 0.62, hold: 'single', r: HANDLE, picked: 3 }, spine = [1, 1, 0, 0, 0], hold = 3.8;
     stand(b, { feet: { r: { x: 0.12, z: -0.2, yaw: 14 }, l: { x: 0.11, z: 0.24, yaw: 6 } }, hip: 0.77, lean: 48, spine, neck: [-7, -7, -7] }, log);
     const hand = onLeg(b, 0.62, log, { n: V(0.2, 1, 0.35), dir: V(-0.5, -0.35, 0.8), pole: V(1, 0.1, -0.5), wrist: -35 });
-    const u = b.joint('thigh_r').sub(b.joint('upper_arm_r')).setX(0).normalize().add(V(-0.16, 0.06, -0.06)).normalize(), m = square(u, V(-0.13, -1, 0.4));
+    const u = b.joint('thigh_r').sub(b.joint('upper_arm_r')).setX(0).normalize().add(V(-0.16, 0.06, -0.06)).normalize(), m = square(u, V(-0.16, -1, 0.4));
     return extend(b, log, {
       only: true, rhythm: tempo([{ id: 'hold', dur: hold }, { id: 'down', dur: 1.6 }, { id: 'touch', dur: 0.4 }, { id: 'up', dur: 1.4 }]), levels: { ...RIGHT, 'deltoid_posterior@r': 0.3 },
       body: (_, t) => { const air = t < hold ? (1 - Math.cos((2 * Math.PI * t) / hold)) / 2 : 0; b.spine.flexion = spine.map((v, i) => v - (i > 1 ? 0.45 * air : 0)); hand(12); }, // вдох и выдох за одно удержание
@@ -117,7 +117,7 @@ export const moves = {
     const x = 1.2, z = sh.z + 0.42, turn = Math.round(Math.atan2(-x, 0.4 - 0.42) * 180 / Math.PI), S = facing({ at: [round(x - Math.sin(rad(turn)) * 0.107), round(z - Math.cos(rad(turn)) * 0.107)], turn, pulley: 1.5, r: HANDLE, side: 'r', picked: 3 });
     const u = V(-0.02, -0.3, 1).normalize(), m = square(u, V(1, 0.12, 0));
     return extend(b, log, {
-      only: true, rhythm: bent(), levels: { ...RIGHT, 'deltoid_anterior@r': 0.3 }, arm: (k) => ({ u, m, bend: lerp(115, STRAIGHT, k), twist: 90 }),
+      only: true, rhythm: bent(), levels: { ...RIGHT, 'deltoid_anterior@r': 0.3 }, arm: (k) => ({ u, m, bend: lerp(113, STRAIGHT, k), twist: 90 }),
       gear: (frames) => [S.gear(b, frames)],
       check: (frames) => clear(b, frames, log, oneLine(S.wheel)),
     });
