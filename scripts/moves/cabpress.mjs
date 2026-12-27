@@ -142,11 +142,11 @@ export const moves = {
   // Спиной к ролику вполоборота, левая рука держится за вторую башню: жим наискось через середину тела
   'n1308': (fig, log) => {
     const b = stand(new Body(fig, held(fig, log, 18)), { feet: STEP, hip: 0.846, lean: 5, spine: [0, 0, 0, 0, 0], neck: [-1, -1, -1] }, log), sh = b.joint('upper_arm_l'), z = sh.z;
-    const duo = { at: [-0.583, round(z - 0.168)], turn: -16 }, y = [1.16, 1.86], rail = { y: 1.17, half: 0.1, out: 0.065, r: HANDLE };
+    const duo = { at: [-0.583, round(z - 0.168)], turn: -16 }, y = [1.23, 1.86], rail = { y: 1.17, half: 0.1, out: 0.065, r: HANDLE };
     Object.assign(b.arm.l, { protraction: 2, elevation: -4 });
     grab(b, 'l', { p: onDuo(duo, V(1.205, rail.y, 0.035 + rail.out)), axis: V(0, -1, 0), pole: V(0.5, -1, -0.2) }, log);
     return tugs(b, log, {
-      sides: { r: { wheel: onDuo(duo, V(-1.13, y[0], 0)), shoulders: SHUT, way: (u, sh) => ({ p: V(lerp(-0.2, 0.09, u), sh.y + lerp(-0.17, -0.06, u), sh.z + lerp(0.16, 0.49, u)), pole: arc(V(-0.5, -1, -0.5), V(-0.35, -1, -0.2), u).add(V(-0.9, 0.45, 0).multiplyScalar(u * (1 - u))), axis: V(-0.05, -1, 0) }), fore: 14, firm: 26, stiff: 2 } },
+      sides: { r: { wheel: onDuo(duo, V(-1.13, y[0], 0)), shoulders: SHUT, way: (u, sh) => ({ p: V(lerp(-0.2, 0.09, u), sh.y + lerp(-0.17, -0.06, u), sh.z + lerp(0.16, 0.49, u)), pole: arc(V(-0.5, -1, -0.5), V(-0.35, -1, -0.2), u).add(V(-0.9, 0.45, 0).multiplyScalar(u * (1 - u))), axis: arc(V(-0.05, -1, 0), V(-0.12, -1, 0.22), u) }), fore: 14, firm: 26, stiff: 2 } },
       rhythm: shut(PRESS), levels: { 'chest@r': 1, 'triceps@r': 0.5, 'deltoid_anterior@r': 0.5 },
       gear: (rope) => [{ kind: 'cabduo', ...duo, side: 1.13, y, r: HANDLE, rope: [rope.r, null], picked: [5, 5], rail }],
     });
