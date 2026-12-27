@@ -103,6 +103,7 @@ export function balance(fig, log, { half = 0.3, front = [0.06, 0.36], back = -0.
   const res = fast(b, log, { rhythm, levels, gear, pose: (_, t) => { const s = (t + first) % total, { p } = place(s, vAt(s)); return { at: { r: p }, tracks: barTrack(0, p) }; } });
   clear(b, log)(res);
   const bar = res.extra.bar.map(([y, q], i) => [((i / 30 + first) % total).toFixed(2), y, q]).sort((p, q) => p[0] - q[0]);
+  res.extra.fit = [+(((T.home + T.stand) / 2 - first + total) % total).toFixed(1)]; // выше всего штанга не в ножницах, а когда спортсмен встал: кадр подбирать и по этому мигу
   log('гриф: ' + bar.filter((_, i) => i % 2 === 0 && i < 48).map(([t, y, q]) => `${t}: ${cm(y)} ${cm(q)}`).join(' | '));
   return res;
 }
