@@ -4,7 +4,7 @@ import { V, lerp, tempo } from './kit.mjs';
 import { Body, SIDES, X, along, at, cm, elbowTo, toLine } from './body.mjs';
 import { cycle } from './cycle.mjs';
 import { gripFor } from './grip.mjs';
-import { OVER, pullUp } from './hang.mjs';
+import { OVER, byElbow, pullUp } from './hang.mjs';
 import { breath } from './handwork.mjs';
 import { onBall } from './jumps-air.mjs';
 import { clear, flowing, posture, say, straightArms, track } from './muscleup.mjs';
@@ -201,3 +201,21 @@ export function softFist(fig, r, slants) {
     return { slant: lerp(p.slant, q.slant, k), offset: p.offset.map((v, j) => lerp(v, q.offset[j], k)), grip };
   };
 }
+
+/**
+ * Подтягивания, где кисти стоят несимметрично, а тело поднимается то справа, то слева от них: x от −1 до 1, k = |x| — доля пути вверх. От reps (lib/pullups2.mjs) отличается тем, что тело не отражается: руки остаются на своих местах.
+ * state(x) — состояние для Climber; top — на сколько середина плеч наверху ниже рукоятей; check(b) — что написать в журнал о крайних положениях. rhythm — course({ x: 1 }, …).
+ */
+export function eachSide(C, log, { state, top, rhythm, levels, gear, straight = 5, grips = '', check = () => '' }) {
+  const { b } = C, H = C.hands.r.p.y;
+  C.begin(state(0), H);
+  const low = C.hang(state(0), straight), S = (x) => ({ y: lerp(low, H - top, Math.abs(x)), ...state(x) });
+  log(`вис: ${C.text()}`);
+  const walk = (from, to, name, n = 14) => { for (let i = 1; i <= n; i++) C.put(S(lerp(from, to, i / n)), 3, 50); const e = C.put(S(to), 5, 80); if (name) log(`${name}: ошибка ${e.toFixed(1)}, ${C.text()}${check(b)}`); };
+  walk(0, 1, 'справа от перекладины');
+  const bent = (b.arm.r.elbow + b.arm.l.elbow) / 2, even = (x) => Math.sign(x) * byElbow(Math.abs(x), straight, bent);
+  walk(1, 0); walk(0, -1, 'слева от перекладины'); walk(-1, 0, 'снова вис'); walk(0, rhythm.at(0).x);
+  return cycle(b, log, { rhythm, levels, gear: () => gear, grips, pose: (_, t) => { C.put(S(even(rhythm.at(t).x))); return { at: C.at() }; } });
+}
+/** Сколько от головы, шеи и корпуса до перекладины, которая идёт вдоль человека, м. */
+export const beside = (b, y, r = 0.0155) => { const { gap, where } = toLine(b.surface(b.patch('beside', /^(pelvis|spine|scapula|clavicle|neck|head)/)), V(0, y, -0.6), V(0, y, 0.6)); return { gap: gap - r, where }; };

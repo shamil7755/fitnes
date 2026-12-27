@@ -1,9 +1,10 @@
 // Висы, удержания и леверы на турнике.
 import { V, lerp, tempo } from './lib/kit.mjs';
 import { gripFor } from './lib/grip.mjs';
-import { OVER, UNDER, legs } from './lib/hang.mjs';
-import { HOLD, OneArm, holdUp, near, offFeet, softFist, throughKeys, toChest } from './lib/barholds.mjs';
-import { course, mix, reps } from './lib/pullups2.mjs';
+import { flip } from './lib/body.mjs';
+import { NEUTRAL, OVER, UNDER, legs } from './lib/hang.mjs';
+import { HOLD, OneArm, beside, eachSide, holdUp, near, offFeet, softFist, throughKeys, toChest } from './lib/barholds.mjs';
+import { Climber, course, mix, reps, soft } from './lib/pullups2.mjs';
 
 /** Перекладина на стойке: высота оси, радиус. */
 const BAR = { height: 2.32, r: 0.0155 };
@@ -185,5 +186,24 @@ export const moves = {
       ready: (b) => { const c = near(b, H); log(`наверху от тела до перекладины ${(c.gap * 100).toFixed(1)} см, место ${c.where.toArray().map((v) => v.toFixed(2)).join(' ')}`); },
     });
     return res;
+  },
+
+  // Перекладина идёт вдоль человека, кулаки на ней друг за другом: голова проходит то справа от неё, то слева, корпус не скручивается
+  'n1103': (fig, log) => {
+    const H = BAR.height, D = 0.052, pole = [V(-1, 0, 0.35), V(-0.6, -1, 0.35)], to = ({ k }) => pole[0].clone().lerp(pole[1], k);
+    const C = new Climber(fig, {
+      hold: held(fig, 10, log), hands: { r: { p: V(0, H, D), axis: NEUTRAL, tight: 14, pole: to }, l: { p: V(0, H, -D), axis: NEUTRAL, tight: 14, pole: (s) => flip(to(s)) } },
+      posture: (b, { k, side }) => {
+        const w = soft(k, 0, 0.8) * Math.sign(side);
+        b.pitch = lerp(0, -19, k); b.roll = -8 * w; b.spine = { flexion: PULL.spine.map((v) => mix(v, k)), side_bend: -1 * w }; b.neck = { flexion: lerp(-1, -3, k), side_bend: -5 * w };
+        for (const s of ['r', 'l']) Object.assign(b.arm[s], { protraction: lerp(5, -10, k), elevation: lerp(7, -6, k) });
+        legs(b, { thigh: lerp(2, 0, k), spread: 1, knee: lerp(8, 20, k), foot: -34 });
+      },
+    });
+    return eachSide(C, log, {
+      state: (x) => ({ k: Math.abs(x), side: x, over: 0 }), top: 0.115, levels: { ...LATS, biceps_brachii_long: 0.6, biceps_brachii_short: 0.6, brachialis: 0.55, forearm: 0.35 }, gear: [{ kind: 'highbar', ...BAR, along: true }],
+      rhythm: course({ x: 1 }, [1, -1].flatMap((s) => [{ id: 'top', dur: 0.5 }, { id: 'down', dur: 2.1, to: { x: 0 } }, { id: 'touch', dur: 0.4 }, { id: 'up', dur: 1.7, to: { x: -s } }])),
+      check: (b) => { const c = beside(b, H); return `, до перекладины ${(c.gap * 100).toFixed(1)} см у ${c.where.toArray().map((v) => (v * 100).toFixed(0)).join(' ')}`; },
+    });
   },
 };
