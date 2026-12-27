@@ -97,7 +97,7 @@ const OWN: Record<number, string[][]> = {
   357: [['bar', 'table', 'trx']], 100728: [['bar', 'table']], 100693: [['bar', 'table']], 1078: [['sofa', 'bench']], 276: [['sofa', 'bench']], 1279: [['bench']], 1416: [['hammer']], 1084: [['smith'], ['bench']],
   1412: [['dumbbells', 'backpack'], ['bench', 'sofa']], 1565: [['bench', 'sofa']], 1345: [['dumbbells', 'backpack']], 1510: [], 817: [['barbell']], 1019: [], 1427: [], 974: [['legcurl']], 333: [['hyper', 'bench']],
   1677: [['legpress']], 1176: [['other']], 1335: [['hyper']], 332: [['hyper']], 976: [['legpress']], 890: [['legext']], 1263: [['hammer']], 948: [['grip']], 1362: [['glute']], 1284: [['other']], 1459: [['hammer']], 910: [['hack']], 1068: [['dumbbells']], 1155: [['bar']], 995: [], 1061: [], 1250: [], 100415: [], 917: [], 547: [], 1277: [],
-  177: [['dumbbells']], 1211: [['bar']], 1474: [['bar']], 920: [['bar']], 100694: [RAISED], 1640: [['chair', 'table', 'bench', 'sofa']], 1028: [['dumbbells', 'bottles']], 1100: [['gym']], 1024: [], 983: [['dips']], 1687: [], 926: [SEAT],
+  177: [['dumbbells']], 1211: [['bar']], 1474: [['bar']], 920: [['bar']], 100694: [RAISED], 1640: [['chair', 'table', 'bench', 'sofa']], 1028: [['dumbbells', 'bottles']], 1100: [['gym']], 1024: [], 983: [], 1687: [], 926: [SEAT],
 };
 // Сверено с описаниями и рисунками: подпись «свой вес» или «гантели» в каталоге бывает неполной.
 const DB = ['dumbbells', 'bottles'], ANCHOR = ['door', 'table', 'sofa', 'bar'], HOLD_ON = ['chair', 'table', 'sofa', 'bench', 'door'];
@@ -106,10 +106,10 @@ Object.assign(OWN, {
   1251: [DB, ['bench']], 447: [DB, ['bench']], 819: [DB, ['bench']], 1240: [DB, ['bench']], 338: [DB, ['bench']], 73: [['band', 'tube'], ['bench']],
   365: [['barbell'], ['bench']], 1369: [['barbell'], ['bench']], 23: [['barbell'], ['bench']], 105: [['barbell'], SEAT], 733: [['barbell'], ['bench']], 448: [['barbell'], ['bench']], 449: [['barbell'], ['bench']],
   25: [DB, SEAT], 181: [DB, SEAT], 1248: [DB, SEAT], 488: [[...DB, 'backpack'], [...SEAT, 'table']], 1443: [[...DB, 'backpack'], [...SEAT, 'table']], 650: [SEAT],
-  1675: [['dips']], 100725: [['bench']], 100724: [['bench']], 1673: [['barbell', 'dumbbells'], ['bench']], 1619: [['band', 'tube'], ANCHOR], 1694: [HOLD_ON], 40: [['band', 'tube'], ['bench']], 561: [['barbell'], ['bench']], 234: [DB, ['bench', 'sofa']], 684: [['gym']],
+  1675: [['dips']], 395: [['dips']], 100725: [['bench']], 100724: [['bench']], 1673: [['barbell', 'dumbbells'], ['bench']], 1619: [['band', 'tube'], ANCHOR], 1694: [HOLD_ON], 40: [['band', 'tube'], ['bench']], 561: [['barbell'], ['bench']], 234: [DB, ['bench', 'sofa']], 684: [['gym']],
   1258: [['step', 'bench']], 483: [RAISED], 203: [RAISED], 854: [SEAT, ['barbell', 'dumbbells', 'backpack']], 100492: [['mini', 'band'], HOLD_ON], 37: [['band', 'tube'], ANCHOR], 30: [['band', 'tube'], ANCHOR],
-  118: [['cable'], ['bench']], 705: [['smith'], ['bench']], 708: [['smith'], ['bench']], 1159: [['cable'], SEAT], 133: [['cable'], SEAT], 659: [['cable'], SEAT],
-  784: [DB, HOLD_ON], 858: [[...DB, 'barbell', 'backpack'], HOLD_ON], 1052: [['cable'], SEAT], 632: [['cable'], SEAT], 480: [['cable'], RAISED], 1630: [SEAT], 624: [['band', 'tube'], SEAT, ANCHOR], 100695: [HOLD_ON], 416: [HOLD_ON], 326: [['band', 'tube'], ANCHOR], 38: [['band', 'tube'], ANCHOR], 1207: [['band', 'tube'], ANCHOR], 100493: [['mini', 'band'], ANCHOR], 1289: [['band', 'tube'], ANCHOR], 100494: [['cuffs'], SEAT], 100719: [['mini', 'band'], SEAT],
+  118: [['cable'], ['bench']], 705: [['smith'], ['bench']], 711: [['smith'], ['bench']], 708: [['smith'], ['bench']], 1159: [['cable'], SEAT], 133: [['cable'], SEAT], 659: [['cable'], SEAT],
+  784: [DB, HOLD_ON], 509: [DB, HOLD_ON], 1644: [RAISED], 130: [['cable'], SEAT], 1705: [['cable'], SEAT], 443: [['cable'], ['bench']], 110: [['cable'], ['bench']], 1573: [['cable'], SEAT], 858: [[...DB, 'barbell', 'backpack'], HOLD_ON], 1052: [['cable'], SEAT], 632: [['cable'], SEAT], 480: [['cable'], RAISED], 1630: [SEAT], 624: [['band', 'tube'], SEAT, ANCHOR], 100695: [HOLD_ON], 416: [HOLD_ON], 326: [['band', 'tube'], ANCHOR], 38: [['band', 'tube'], ANCHOR], 1207: [['band', 'tube'], ANCHOR], 100493: [['mini', 'band'], ANCHOR], 1289: [['band', 'tube'], ANCHOR], 100494: [['cuffs'], SEAT], 100719: [['mini', 'band'], SEAT],
   729: [['barbell'], RAISED, ['band']],
 } satisfies typeof OWN);
 const memo = new Map<string, string[][]>();
