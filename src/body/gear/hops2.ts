@@ -1,9 +1,9 @@
 // Снаряды: прыжки, равновесие, броски.
 import * as THREE from 'three';
-import type { Kit } from './kit';
+import { SIDES, type Kit, type P3 } from './kit';
 import { bell } from './deads2';
 
-const TURN = Math.PI * 2;
+const TURN = Math.PI * 2, V = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
 
 /**
  * Полусфера BOSU куполом вверх: at — середина на полу [x, z], r — радиус купола у основания, base — высота платформы, dome — высота купола над ней.
@@ -89,6 +89,96 @@ function weight(kg: number) {
   return t;
 }
 
+/**
+ * Боевые канаты с большим махом: руки ходят от бедра до уровня плеча, высокие волны бегут по каждому канату и гаснут, дальше канат лежит на полу до крепления.
+ * r — радиус; hand — середина хода правой кисти [от середины, высота, z], swing — на сколько она ходит вверх и вниз; anchor — крепление у пола [канат от середины, z]; waves — сколько волн по длине;
+ * calm — с какой доли длины канат уже лежит. Концы — tracks.ropeR и ropeL: [точка в кулаке, направление, куда канат из него выходит]; фаза правой руки — tracks.wave: [cos, sin], левая — на пол-оборота позже.
+ */
+export interface BigRopes { kind: 'bigropes'; r: number; hand: P3; swing: number; anchor: [number, number]; waves: number; calm: number }
+
+/** Витой канат по точкам, который перестраивается в каждом кадре. Пряди считаются от закреплённого конца, поэтому у крепления они не ползут. */
+function snake(m: THREE.Material, rings: number, r: number, twist: number) {
+  const seg = 14, n = rings * (seg + 1), pos = new Float32Array(n * 3), nor = new Float32Array(n * 3), idx: number[] = [], geo = new THREE.BufferGeometry(), mesh = new THREE.Mesh(geo, m);
+  for (let i = 1; i < rings; i++) for (let j = 0; j < seg; j++) { const a = (i - 1) * (seg + 1) + j, b = a + seg + 1; idx.push(a, a + 1, b, a + 1, b + 1, b); }
+  geo.setIndex(idx);
+  geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  geo.setAttribute('normal', new THREE.BufferAttribute(nor, 3));
+  mesh.castShadow = mesh.receiveShadow = true;
+  mesh.frustumCulled = false;
+  mesh.userData.live = true;
+  const t = V(0, 0, 0), u = V(0, 0, 0), w = V(0, 0, 0), e = V(0, 0, 0), f = V(0, 0, 0);
+  return {
+    mesh,
+    set(p: THREE.Vector3[]) {
+      let way = 0;
+      for (let i = 1; i < rings; i++) way += p[i].distanceTo(p[i - 1]);
+      for (let i = 0; i < rings; i++) {
+        t.copy(p[Math.min(rings - 1, i + 1)]).sub(p[Math.max(0, i - 1)]).normalize();
+        u.set(1, 0, 0).addScaledVector(t, -t.x).normalize();
+        w.copy(t).cross(u);
+        if (i) way -= p[i].distanceTo(p[i - 1]);
+        for (let j = 0; j <= seg; j++) {
+          const a = (j / seg) * TURN, c = 3 * a + way * twist, o = (i * (seg + 1) + j) * 3, bump = twist ? 0.055 : 0; // три пряди
+          e.copy(u).multiplyScalar(Math.cos(a)).addScaledVector(w, Math.sin(a));
+          f.copy(u).multiplyScalar(-Math.sin(a)).addScaledVector(w, Math.cos(a));
+          const R = r * (1 - bump + bump * Math.cos(c));
+          pos[o] = p[i].x + e.x * R; pos[o + 1] = p[i].y + e.y * R; pos[o + 2] = p[i].z + e.z * R;
+          e.addScaledVector(f, 5 * bump * Math.sin(c)).addScaledVector(t, -5 * bump * Math.sin(c) * 0.5).normalize();
+          nor[o] = e.x; nor[o + 1] = e.y; nor[o + 2] = e.z;
+        }
+      }
+      geo.attributes.position.needsUpdate = geo.attributes.normal.needsUpdate = true;
+      geo.computeBoundingBox();
+      geo.computeBoundingSphere();
+    },
+  };
+}
+
+export function bigropes(k: Kit, g: BigRopes) {
+  const { group, box, bar, tube, mat, add } = k, C = mat('cord'), R = mat('rubber'), F = mat('frame'), S = mat('steel'), { r } = g, [hx, hy, hz] = g.hand, [ax, az] = g.anchor, long = az - hz;
+  // крепление: плита на болтах и столбик со шляпкой, середина каната обходит его сзади
+  box(group, F, 0.36, 0.014, 0.36, 0, 0.007, az + 0.09, 0.004);
+  for (const s of SIDES) for (const e of SIDES) bar(group, S, [s * 0.142, 0.014, az + 0.09 + e * 0.142], [s * 0.142, 0.026, az + 0.09 + e * 0.142], 0.012, 6);
+  bar(group, F, [0, 0.012, az + 0.09], [0, 0.17, az + 0.09], ax - r - 0.001, 32);
+  bar(group, S, [0, 0.17, az + 0.09], [0, 0.186, az + 0.09], ax + 0.02, 40);
+  const lift = 0.014 + r;
+  tube(group, C, Array.from({ length: 13 }, (_, i): P3 => { const a = (i / 12) * Math.PI; return [ax * Math.cos(a), lift, az + 0.09 + ax * Math.sin(a)]; }), r * 0.97, 0.01, 14);
+  for (const s of SIDES) bar(group, C, [s * ax, lift, az - 0.002], [s * ax, lift, az + 0.092], r * 0.97, 14);
+
+  const ease = (v: number) => { const q = Math.min(1, Math.max(0, v)); return q * q * (3 - 2 * q); }, fall = (q: number, end: number, p: number) => Math.max(0, 1 - q / end) ** p;
+  /** Канат за рукой: d — сколько по полу от середины хода кисти, f — фаза кисти. Гребни высокие и ниже к концу, ложбины скоро ложатся на пол. */
+  const wave = (s: number, d: number, f: number, to: THREE.Vector3) => {
+    const q = d / long, top = (hy + g.swing - r) * fall(q, g.calm, 1.25), low = (hy - g.swing - r) * fall(q, 0.42, 1.5), up = (1 + Math.sin(f - g.waves * TURN * q)) / 2;
+    return to.set(s * (hx + (ax - hx) * q), r + low + (top - low) * up ** (1 + 1.1 * ease(q / 0.5)) + (lift - r) * ease((q - 0.9) / 0.09), hz + d);
+  };
+  const GRIP = 16, FREE = 200, from = 0.5;
+  const list = SIDES.map((s) => {
+    const sleeve = snake(R, GRIP, r, 0), body = snake(C, FREE, r * 0.97, 52), cap = add(group, new THREE.SphereGeometry(r * 1.02, 24, 16), R);
+    cap.userData.live = true;
+    group.add(sleeve.mesh, body.mesh);
+    return { s, sleeve, body, cap };
+  });
+  const P = V(0, 0, 0), D = V(0, 0, 0), J = V(0, 0, 0), T = V(0, 0, 0), a = V(0, 0, 0);
+  k.poses.push(({ at }) => {
+    const f0 = Math.atan2(at.wave[1], at.wave[0]);
+    for (const { s, sleeve, body, cap } of list) {
+      const v = s < 0 ? at.ropeR : at.ropeL, f = s < 0 ? f0 : f0 + Math.PI;
+      P.set(v[0], v[1], v[2]); D.set(v[3], v[4], v[5]).normalize();
+      // от кулака канат плавно переходит в волну
+      wave(s, from, f, J); wave(s, from + 0.01, f, T); T.sub(J).normalize();
+      const H = P.clone().addScaledVector(D, 0.05), gap = H.distanceTo(J), soft = (q: number, to: THREE.Vector3) => {
+        const q2 = q * q, q3 = q2 * q;
+        return to.copy(H).multiplyScalar(2 * q3 - 3 * q2 + 1).addScaledVector(D, (q3 - 2 * q2 + q) * gap * 1.1).addScaledVector(J, 3 * q2 - 2 * q3).addScaledVector(T, (q3 - q2) * gap * 1.1);
+      };
+      const near = 46, cut = 0.2;
+      sleeve.set(Array.from({ length: GRIP }, (_, i) => (i < 6 ? P.clone().addScaledVector(D, -0.075 + (0.125 * i) / 5) : soft((cut * (i - 5)) / (GRIP - 6), V(0, 0, 0)))));
+      body.set(Array.from({ length: FREE }, (_, i) => (i < near ? soft(cut - 0.02 + ((1.02 - cut) * i) / near, V(0, 0, 0)) : wave(s, from + ((long - from) * (i - near)) / (FREE - 1 - near), f, V(0, 0, 0)))));
+      cap.position.copy(a.copy(P).addScaledVector(D, -0.075));
+    }
+  });
+  k.reach.push(({ at }) => [at.ropeR, at.ropeL].flatMap((v) => (v ? [V(v[0], v[1] + 0.03, v[2])] : [])));
+}
+
 /** Всё, что собирает этот файл: вид снаряда → сборка. */
-export type Hops2Gear = Bosu | PassBell;
-export const HOPS2 = { bosu, passbell };
+export type Hops2Gear = Bosu | PassBell | BigRopes;
+export const HOPS2 = { bosu, passbell, bigropes };

@@ -12,6 +12,7 @@ import { kneesToSquat } from './lib/hops2-knees.mjs';
 import { bosuStand } from './lib/hops2-bosu.mjs';
 import { ballBalance } from './lib/hops2-ball.mjs';
 import { airplane, bellCircles } from './lib/hops2-bell.mjs';
+import { ropeWaves } from './lib/hops2-ropes.mjs';
 
 export const moves = {
   // Прыжок с быстрым подседом и махом рук: руки назад — вперёд — вверх
@@ -123,4 +124,7 @@ export const moves = {
 
   // Гиря по кругу вокруг корпуса, стоя на правой ноге: спереди и сзади её держат обе руки, на боках — одна
   'n1669': (fig, log) => bellCircles(fig, log, { 'gluteus_medius@r': 1, 'gluteus_minimus@r': 0.8, 'soleus@r': 0.8, 'gastrocnemius_medial@r': 0.8, 'gastrocnemius_lateral@r': 0.8, 'fibularis_longus@r': 0.8, 'tibialis_anterior@r': 0.8, abs: 0.45, forearm: 0.4 }),
+
+  // Боевые канаты: рука от бедра до уровня плеча, пока другая опускается; волны бегут к креплению и гаснут
+  'n67': (fig, log) => ropeWaves(fig, log, { front_deltoids: 1, deltoid_lateral: 0.9, forearm: 0.5, abs: 0.35 }),
 };
