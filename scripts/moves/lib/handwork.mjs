@@ -6,7 +6,10 @@ import { onThigh, stand } from './base.mjs';
 import { cycle } from './cycle.mjs';
 import { SOFT } from './gait.mjs';
 import { gripFor } from './grip.mjs';
+import { openHand, planted } from './hands.mjs';
+import { onKnees } from './prone.mjs';
 import { onLap, turnHand, wristOf } from './wrists-lap.mjs';
+import { handTurn } from './wrists2-hold.mjs';
 
 /** Только с правой стороны. */
 export const right = (levels) => Object.fromEntries(Object.entries(levels).map(([k, v]) => [k + '@r', v]));
@@ -16,6 +19,9 @@ export const LIFTS = [{ id: 'top', dur: 0.5 }, { id: 'down', dur: 2 }, { id: 'to
 export const HOLD = [{ id: 'hold', dur: 4 }, { id: 'down', dur: 1.7 }, { id: 'touch', dur: 0.4 }, { id: 'up', dur: 1.6 }];
 /** Дыхание во время удержания: 0…1…0, dur — сколько оно длится; два вдоха за удержание. */
 export const breath = (t, dur = 4, times = 2) => (t < dur ? (1 - Math.cos((2 * Math.PI * times * t) / dur)) / 2 : 0);
+
+/** Плавный ход отрезка: k от 0 до 1. */
+export const smooth = (k) => { const x = Math.min(1, Math.max(0, k)); return x * x * x * (10 - 15 * x + 6 * x * x); };
 
 /** Стойка: стопы на ширине таза, корпус прямой. */
 export const STANCE = { feet: { x: 0.125, z: 0, yaw: 10 }, hip: 0.872, lean: 1, spine: [0, 0, 0, 0, 0], neck: 0 };
@@ -101,6 +107,50 @@ export function oneArm(b, lap, log) {
   const L = onLap(b, { ...LAP, ...lap }, log);
   onThigh(b, 'l', { k: 0.72, up: V(0.15, 1, 0), pole: V(1, 0.1, -0.6), slant: 0 }, log);
   return L;
+}
+
+// ---------- на коленях, предплечье на скамье, большой палец вверх ----------
+/** Скамья поперёк и посадка на коленях за ней — как у сгибаний запястий на скамье. */
+export const KNEEL = { mat: 0.012, thigh: 38, lean: 34, half: 0.12, spine: [3, 4, 5, 5, 4], neck: [-8, -8, -8], bench: { top: 0.43, width: 0.28, length: 1.1, thick: 0.08 }, girdle: { protraction: 8, elevation: 2 } };
+
+/**
+ * Встать на колени за скамьёй и положить на неё правое предплечье ребром: ладонь смотрит внутрь, большой палец вверх, кисть за дальним краем. Левая ладонь лежит на скамье.
+ * wrist — [x сустава кисти, на сколько он дальше края]; elbow — x локтя; slope — наклон предплечья к полу, °; slant — насколько наискось рукоять в кулаке; press — насколько предплечье вдавлено, м; left — где левая ладонь [x, от дальнего края].
+ */
+export function onEdge(b, { mat, thigh, lean, spine, neck, half, bench, girdle, wrist, elbow, slope, slant, press = 0.006, left = [0.2, 0.17] }, log) {
+  const { fig } = b, L1 = b.rig.joints[b.id('forearm_r')].offset.length(), L2 = b.joint('forearm_r').distanceTo(b.joint('hand_r')), arm = b.patch('ребро предплечья', /^(forearm|radius)(_ease\d)?_r$/);
+  const side = (wrist[0] - elbow) / L2, down = Math.sin(rad(slope)), dir = V(-side, -down, Math.sqrt(1 - side * side - down * down)), palm = Y.clone().cross(dir).normalize(), up = dir.clone().cross(palm).normalize();
+  const q = handTurn(b, up.clone().multiplyScalar(-Math.cos(rad(slant))).addScaledVector(dir, -Math.sin(rad(slant))), palm), kneel = onKnees(b, { floor: mat, half });
+  b.pitch = lean; b.spine = { flexion: spine }; b.neck = { flexion: neck };
+  for (const s of SIDES) Object.assign(b.arm[s], girdle);
+  kneel.set(-thigh);
+  let y = bench.top + 0.05, far = 0.4, W, E, gaps, r;
+  for (let i = 0; i < 8; i++) {
+    const S = b.joint('upper_arm_r');
+    E = V(-elbow, y + L2 * down, 0);
+    E.z = S.z + Math.sqrt(Math.max(1e-4, L1 * L1 - (E.x - S.x) ** 2 - (E.y - S.y) ** 2)); // плечо ровно дотягивается до локтя
+    W = E.clone().addScaledVector(dir, L2);
+    far = W.z - wrist[1];
+    if (!i) b.aim('r', { u: E.clone().sub(S).normalize(), m: dir, bend: 80, twist: 0 });
+    r = b.reach('r', (h) => [at(h.wrist, W), at(h.elbow, E, 300), facing(h.m, q, 20)]);
+    const A = b.surface(arm), v = V(0, 0, 0);
+    gaps = Array(12).fill(Infinity);
+    for (let k = 0; k < A.length; k += 3) {
+      const t = Math.floor(v.set(A[k], A[k + 1], A[k + 2]).sub(E).dot(dir) / L2 * 10) + 1;
+      if (t >= 0 && t < 12 && A[k + 2] < far - 0.012 && A[k + 2] > far - bench.width + 0.012) gaps[t] = Math.min(gaps[t], A[k + 1] - bench.top);
+    }
+    y -= Math.min(...gaps) + press;
+  }
+  // левая рука опирается ладонью
+  const flat = openHand(fig, { spread: 4 }), p = V(left[0], bench.top + flat.lift - 0.004, far - left[1]), pole = V(0.8, 0.1, -1), qr = flat.turn(Y, V(0.75, 0, 1));
+  b.fingers.l = flat.fingers;
+  b.aimAt('l', p, pole, -90);
+  let l;
+  for (let i = 0; i < 4; i++) l = planted(b, 'l', { p, q: new THREE.Quaternion(qr.x, -qr.y, -qr.z, qr.w), pole, wrist: -70 });
+  const h = b.hand('r');
+  log?.(`на коленях: плечи ${h.shoulder.toArray().map(cm).join(' ')}, локоть ${h.elbow.toArray().map(cm).join(' ')}, запястье ${h.wrist.toArray().map(cm).join(' ')} (ошибка ${r.error.toFixed(2)}), рукоять ${h.hold.toArray().map(cm).join(' ')}, направление ${h.dir.toArray().map((v) => v.toFixed(2)).join(' ')}, скамья по z от ${cm(far - bench.width)} до ${cm(far)}, центр тяжести z ${cm(b.com().z)}, ${b.text()}`);
+  log?.(`предплечье над скамьёй, мм, от локтя к кисти: ${gaps.map((g) => (g * 1000).toFixed(0)).join(' ')}; левая рука: ошибка ${l.error.toFixed(1)}, доворот ${l.tilt.toFixed(0)}°, ${b.text('l')}`);
+  return { far, gear: [{ kind: 'bench', ...bench, from: -bench.length / 2, alone: true, at: [0, round(far - bench.width / 2), 90] }, { kind: 'mat', width: 0.6, length: round(far - bench.width / 2 + 0.52), thick: mat, z: round((far - bench.width / 2 - 0.6) / 2) }] };
 }
 
 // ---------- гибкий стержень ----------
