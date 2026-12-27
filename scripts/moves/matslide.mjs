@@ -1,6 +1,8 @@
 // Слайдеры и скалолазы: планки, в которых стопы едут по полу на дисках, выкат с колен, скалолазы и отжимания с движением ног. Помощники — lib/matslide*.mjs.
 import { between, ease, legsSlide, onDiscs, rollOut, saw, upDown } from './lib/matslide.mjs';
-import { V, climb } from './lib/matslide-air.mjs';
+import { V, X, climb, legPush, raised, spin, toElbow } from './lib/matslide-air.mjs';
+import { MAT, Prone, SPINE, elbow, palm, placed } from './lib/pushfloor.mjs';
+import { tune, wave } from './lib/pushfloor-flow.mjs';
 
 const CLIMB = [['up', 1.0], ['top', 0.35], ['down', 1.0], ['touch', 0.25]];
 const CORE = { rectus_abdominis: 1, external_oblique: 0.55, internal_oblique: 0.55, transversus_abdominis: 0.55 };
@@ -71,5 +73,39 @@ export const moves = {
     low: true, body: { pitch: 0.5, spine: [4, 4, 4, 2, 1], neck: 2, blades: 6 }, free: { thigh: V(-0.07, -0.56, 0.826), shin: V(0, -0.05, -1), point: 60 }, via: { thigh: V(-1, -0.1, 0), shin: V(0, 0.5, -1) }, late: 1.2, soon: 0.8, clear: 0.03,
     time: [['up', 1.1], ['top', 0.3], ['down', 1.1], ['touch', 0.2]], first: 1.25,
     levels: { ...CORE, deltoid_anterior: 0.5, quadriceps: 0.45, iliacus: 0.35, psoas_major: 0.35, serratus_anterior: 0.35 },
+  }),
+
+  // ---------- отжимания ----------
+  // Из «собаки» грудь ныряет вперёд у самого пола и вверх, в прогиб, и той же дугой возвращается; ладони и носки стоят
+  'n100424': (fig, log) => {
+    const H = palm(fig, log, 8), b = new Prone(fig, { hand: H, feet: { x: 0.15 } }), spot = placed(H, 0.25, 1.142), how = { straight: elbow(30), bent: elbow(28, 0.45) };
+    const dog = { line: 100, elbow: 6, phi: 44, spine: [1, 2, 2, 0, -2], neck: [6, 6, 4], blades: 4 }, dive = { line: 68, elbow: 84, phi: 50, spine: [0, 0, 0, -1, -2], neck: [-1, -1, -1], blades: -4 };
+    const arch = { line: -24, elbow: 8, phi: 74, spine: [-8, -8, -7, -6, -4], neck: [-8, -8, -7], blades: 0 };
+    // у пола грудь идёт низко и ровно: сначала за ладонями, потом между ними
+    const skim = (key, z, gap) => { Object.assign(b, { pitch: 78, phi: { r: 62, l: 62 }, spine: { flexion: SPINE } }); return tune(b, key, ['line', 'elbow'], (o) => [(o.gapOf() - gap) * 100, (o.chest().z - z) * 100], spot, how); };
+    const enter = skim({ id: 'у пола', line: 45, elbow: 119, phi: 55, spine: [-1, -2, -2, -3, -3], neck: [-9, -9, -8], blades: -9 }, 1.215, 0.056), low = skim({ id: 'между ладонями', line: 27, elbow: 110, phi: 62, spine: [-2, -3, -3, -3, -3], neck: [-9, -9, -8], blades: -10 }, 1.29, 0.046);
+    log(`грудь у пола: излом ${enter.line.toFixed(0)} и ${low.line.toFixed(0)}°, локти ${enter.elbow.toFixed(0)} и ${low.elbow.toFixed(0)}°`);
+    return wave(b, log, {
+      spot, how, watch: (o) => `грудь и живот над ковриком ${(o.gapOf() * 100).toFixed(1)}, бёдра ${(o.gap(o.patch('бёдра', /^thigh/), V(0, 1, 0), o.floor) * 100).toFixed(1)}`,
+      levels: { chest: 1, deltoid_anterior: 0.9, triceps: 0.5, serratus_anterior: 0.35, erector_spinae: 0.3, abs: 0.25 },
+      phases: [['cobra', 1.2], ['open', 0.4], ['back', 2.5], ['dog', 0.4], ['dive', 1.2]],
+      keys: [{ ...enter, t: 0 }, { ...low, t: 0.33 }, { id: 'прогиб', t: 1.2, ...arch }, { t: 1.6, ...arch }, { ...low, id: 'назад между ладонями', t: 2.5 }, { ...enter, id: 'назад у пола', t: 2.85 }, { id: 'назад', t: 3.4, ...dive }, { id: 'собака', t: 4.1, ...dog }, { t: 4.5, ...dog }, { id: 'нырок', t: 5.15, ...dive }],
+      gear: () => [{ kind: 'mat', width: 0.9, length: 1.95, thick: MAT, z: 0.78 }],
+    });
+  },
+  // Колено приходит к локтю ровно тогда, когда грудь внизу; стороны меняются
+  'n100423': (fig, log) => {
+    let thigh = null;
+    return legPush(fig, log, {
+      alternate: true, leg: (b, u) => { thigh ??= toElbow(b, [0.068, -0.05, -0.095]); return { free: { thigh, shin: V(0.2, -0.14, -0.97), point: 20 }, k: 1 - u, via: { thigh: V(-1, -0.2, -0.2), shin: V(0, 0.4, -1) }, late: 1.2, soon: 0.8, clear: 0.03 }; },
+      time: [['down', 1.8], ['touch', 0.3], ['up', 1.3], ['top', 0.4]], first: 1.95,
+      levels: { chest: 1, deltoid_anterior: 0.5, triceps: 0.5, abs: 0.5, obliques: 0.5, serratus_anterior: 0.35, quadriceps: 0.3 },
+    });
+  },
+  // Прямая нога всё время поднята выше линии тела, таз ровный
+  'n100425': (fig, log) => legPush(fig, log, {
+    leg: (b) => { const d = raised(b, 16); return { free: { thigh: d, shin: d.clone().applyQuaternion(spin(X, 2)), point: 30 }, k: 1 }; },
+    time: [['down', 2], ['touch', 0.3], ['up', 1.4], ['top', 0.5]], first: 2.15,
+    levels: { chest: 1, triceps: 0.5, deltoid_anterior: 0.5, 'gluteus_maximus@r': 0.35, abs: 0.25 },
   }),
 };
