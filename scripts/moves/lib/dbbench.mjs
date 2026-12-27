@@ -130,12 +130,16 @@ export function acrossBench(b, { top = 0.43, deep = 0.3, long = 1.16, thick = 0.
   return { kind: 'bench', top, width: deep, length: long, thick, from: -long / 2, alone: true, at: [0, -deep / 2, 90] };
 }
 
+/** Большой палец согнут и лежит вдоль рукояти сбоку. */
+const ALONG = { thumb_01: { flexion: -28, abduction: -8.5, rotation: 0 }, thumb_02: { flexion: 24 }, thumb_03: { flexion: 24 } };
 /**
- * Жим одной гантели двумя руками: ладони подпирают её верхнюю голову, рукоять отвесна и проходит между большими и указательными пальцами.
+ * Жим одной гантели двумя руками: ладони подпирают её верхнюю голову, рукоять отвесна и проходит между большими пальцами: они прижаты к ней с двух сторон.
+ * apart — на сколько ладони разведены шире, чем в cup, м: иначе большие пальцы прошли бы сквозь рукоять.
  * size — [половина рукояти, длина головы] гантели, low — внизу { z, gap }: насколько дальше плечевых суставов (к ногам) и сколько остаётся до груди; high — наверху { z }, straight — сгиб локтя наверху, pole(u) — куда смотрят локти.
  */
-export function onPalms(b, log, { size: [half, len], low, high, straight = 17, tip = 0, pole, retract = [-6, 4], rhythm, levels, gear }) {
-  const C = cup(b.fig, { spread: 0, curl: [0, 26, 18] }, log), a = rad(tip), w = V(0, Math.cos(a), -Math.sin(a)), { q, from } = C.place(w, V(0, -Math.sin(a), -Math.cos(a)));
+export function onPalms(b, log, { size: [half, len], low, high, straight = 17, tip = 0, apart = 0.016, pole, retract = [-6, 4], rhythm, levels, gear }) {
+  const C = cup(b.fig, { spread: 0, curl: [0, 26, 18], thumb: ALONG }, log), a = rad(tip), w = V(0, Math.cos(a), -Math.sin(a)), { q, from } = C.place(w, V(0, -Math.sin(a), -Math.cos(a)));
+  from.x -= apart;
   dress(b, C);
   const chest = b.surface(b.patch('под гантелью', /^(spine|scapula|clavicle|pelvis)/, (p, n) => n[2] > 0 && Math.abs(p[0]) < 0.07)), under = (z) => { let m = -Infinity; for (let i = 0; i < chest.length; i += 3) if (Math.abs(chest[i + 2] - z) < 0.06) m = Math.max(m, chest[i + 1]); return m; };
   const z0 = b.joint('upper_arm_r').z, y0 = under(z0 + low.z) + low.gap + half + len, long = Math.sqrt(0.267 ** 2 + 0.2475 ** 2 + 2 * 0.267 * 0.2475 * Math.cos(rad(straight)));
