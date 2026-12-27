@@ -1,10 +1,14 @@
 // Отжимания с пола: со сдвигом в стороны, на одной руке, на трёх точках, узко и широко, на пальцах, с отрывом рук, «часы», русские, индийские, с поворотом, одними лопатками.
-import { MAT, Prone, SPINE, V, ahead, clock, cm, ease, elbow, film, fingertips, inner, lerp, level, mirrored, palm, placed, press, stride } from './lib/pushfloor.mjs';
-import { round } from './lib/kit.mjs';
+import { MAT, Prone, SPINE, V, ahead, clock, cm, ease, elbow, film, fingertips, inner, lerp, level, mirrored, palm, placed, press, rad, spin, stride, underHand, xyz } from './lib/pushfloor.mjs';
+import { deg, round } from './lib/kit.mjs';
+import { armTo, bones } from './lib/flow-limbs.mjs';
 import { between, near, stand, tune, wave } from './lib/pushfloor-flow.mjs';
 import { hop } from './lib/pushfloor-hop.mjs';
 import { armPart, lowest } from './lib/prone.mjs';
 import { mat } from './lib/pushups.mjs';
+import { twoHands } from './lib/deadbug-prone.mjs';
+import { openSide } from './lib/deadbug-side.mjs';
+import { F } from './lib/yoga-floor.mjs';
 import { backHand } from './lib/still-chest.mjs';
 
 const WORK = { chest: 1, triceps: 0.5, deltoid_anterior: 0.5, abs: 0.25 }, BLADES = [-13, 8]; // лопатки сведены внизу и разведены вверху
@@ -12,6 +16,8 @@ const NARROW = [-12, 15]; // ладони ближе плеч: вверху ло
 const TOP = 1.273, LOW = 1.287; // насколько плечи впереди носков вверху и внизу
 /** Вторая половина повтора — то же самое в другую сторону. */
 const both = (fig) => (frames) => [...frames, ...frames.map((f) => mirrored(fig, f))];
+/** Повтор, в котором после отрезка в seconds всё продолжается уже в другую сторону (дальше записано в отражённом виде), а потом повторяется наоборот. */
+const swap = (fig, seconds, fps = 15) => (frames) => { const n = Math.round(seconds * fps), a = frames.slice(0, n), c = frames.slice(n), flip = (l) => l.map((f) => mirrored(fig, f)); return [...a, ...flip(c), ...flip(a), ...c]; };
 /** Печатает позу под именем. */
 const note = (log, b, name) => log(`${name}: ${b.text()}`);
 
@@ -79,7 +85,7 @@ export const moves = {
     return film(b, log, {
       dur: time.total, phases: time.phases, levels: { ...WORK, abs: 0.35, gluteus_maximus: 0.3 },
       pose: (t) => { const k = time.k(t); pose(k.id === 'touch' ? 0 : k.id === 'up' ? ease(k.x, 0, 1) : k.id === 'down' ? 1 - ease(k.x, 0, 1) : 1, k.id === 'lower' ? 1 - ease(k.x, 0, 1) : k.id === 'top' ? 0 : k.id === 'lift' ? ease(k.x, 0, 1) : 1); },
-      rest: (frames) => { const n = Math.round((0.2 + 1.25 + 0.6 + 0.2 / 2) * 15), first = frames.slice(0, n), second = frames.slice(n), flip = (l) => l.map((f) => mirrored(fig, f)); return [...first, ...flip(second), ...flip(first), ...second]; },
+      rest: swap(fig, 0.2 + 1.25 + 0.6 + 0.2 / 2),
       gear: () => { pose(1, 0); return [mat(b, { from: -0.12 })]; },
     });
   },
@@ -227,6 +233,39 @@ export const moves = {
       phases: [['low', 0.25], ['forward', 0.6], ['top', 0.3], ['down', 1.5], ['touch', 0.15], ['back', 1.2], ['low', 0.2]],
       keys: [{ ...back, t: 0 }, { ...back, t: 0.25 }, { ...plank, id: 'упор', t: 0.85 }, { ...plank, t: 1.15 }, { ...low, t: 2.65 }, { ...low, t: 2.8 }, { ...back, t: 4 }],
       gear: (o) => { stand(o, plank, spot); return [{ kind: 'wall', z: round(wall - 0.001), turn: 180, width: 1.05, height: 0.95 }, mat(o, { from: wall + 0.014 })]; },
+    });
+  },
+
+  // Отжимание → вес на одну ладонь, тело целиком поворачивается боком, другая рука — вверх → обратно в упор; потом в другую сторону
+  'n1107': (fig, log) => {
+    const H = palm(fig, log, 6), hands = twoHands(fig, null), bend = 4, b = new Prone(fig, { hand: H, feet: { x: 0.055, yaw: 0 }, floor: F, neck: -3 }), how = { straight: elbow(30), bent: elbow(28, 0.75) };
+    const body = (at, u) => { b.spine = { flexion: SPINE }; b.neck = { flexion: -3 }; b.blades(lerp(-13, 9, u), -4); b.fingers.r = b.fingers.l = H.fingers; b.lay({ at }); }, spot = placed(H, 0.22, 1.262, F), down = ahead(b, 0.23, 72);
+    // вверху плечи ровно над ладонями: из такого упора тело и поворачивается; вниз оно идёт вокруг носков
+    let top, z = 1.262;
+    for (let i = 0; i < 3; i++) { top = level(b, (at) => body(at, 1), { z, spot, bend }); z += spot.p.z - b.joint('upper_arm_r').z; }
+    const low = level(b, (at) => body(at, 0), { z: down, gap: 0.045 }), press = (u) => { delete b.turn; body(low.clone().lerp(top, u), u); b.props(spot, how); };
+    for (const u of [0, 0.5, 1]) { press(u); note(log, b, u); }
+    const place = openSide({ b, hands, palm: spot, pole: how.straight }, log, { spine: SPINE, bend }), rolled = b.turn, span = (e) => bones(fig, 'arm', 'r').span(e), above = hands.soft.turn(V(1, 0, 0.1).normalize(), V(0, 1, 0));
+    // свободная рука почти прямая: сначала её поднимает само тело, потом она идёт через сторону груди отвесно вверх, в одну линию с опорной; кисть распрямляется, когда она уже высоко
+    const side = (x) => {
+      const u = Math.min(1, Math.max(0, x));
+      b.turn = rolled; place(u, 0);
+      const from = (S) => { const d = spot.p.clone().sub(S); return { d, a: Math.atan2(-d.x, -d.y) }; }, lift = (a) => deg(Math.PI - a) * u ** 1.6, ground = from(b.joint('upper_arm_r')).a, R = spin(V(0, 0, -1), lift(ground)), end = spin(V(0, 0, -1), lift(ground) - deg(Math.PI - ground)).multiply(above);
+      armTo(b, 'r', {
+        p: (S) => { const { d, a } = from(S), n = d.length(), t = a + rad(lift(a)), flat = lerp(Math.hypot(d.x, d.y) / n, 1, u); return V(-Math.sin(t) * flat, -Math.cos(t) * flat, (d.z / n) * (1 - u)).multiplyScalar(Math.min(n, span(bend + 14 * (4 * u * (1 - u)) ** 0.6))).add(S); },
+        q: u > 0 ? R.multiply(spot.q.clone()).slerp(end, ease(u, 0.06, 0.6)) : spot.q, pole: how.straight.clone().lerp(V(0.35, -0.2, -0.9), u),
+      }, { straight: -8 });
+    };
+    { press(1); const a = b.world().map((m) => m.clone()); side(0); const c = b.world(); log(`стык поворота с упором — ${(Math.max(...a.map((m, i) => Math.hypot(...[12, 13, 14].map((k) => m.elements[k] - c[i].elements[k])))) * 1000).toFixed(1)} мм`); }
+    for (const u of [0.1, 0.2, 0.35, 0.6, 1]) { side(u); log(`поворот ${u}: свободная кисть ${xyz(b.joint('hand_r'))}, над ковриком ${cm(underHand(b, 'r'))} см, ${b.text().split('\n')[1].trim()}`); }
+    const time = clock([['hold', 0.8], ['back', 1.6], ['top', 0.2], ['down', 1.6], ['touch', 0.2], ['up', 1.2], ['top', 0.2], ['turn', 1.6]], { first: 0.4, half: true });
+    return film(b, log, {
+      dur: time.total, phases: time.phases, rest: swap(fig, 0.4 + 1.6 + 0.2 + 1.6 + 0.2 + 1.2), levels: { ...WORK, abs: 0.45, obliques: 0.45 },
+      pose: (t) => {
+        const k = time.k(t), e = ease(k.x, 0, 1);
+        if (['hold', 'back', 'turn'].includes(k.id)) side(k.id === 'hold' ? 1 : k.id === 'back' ? 1 - e : e); else press(k.id === 'touch' ? 0 : k.id === 'top' ? 1 : k.id === 'up' ? e : 1 - e);
+      },
+      gear: () => { press(1); return [{ ...mat(b, { from: -0.14, width: 0.9 }), thick: F }]; },
     });
   },
 };
