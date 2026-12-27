@@ -199,40 +199,40 @@ export function diamond(b, { z = 0.36, open = V(-1, 0.3, 0), sink = 0.002 } = {}
 
 // ---------- лёжа на боку ----------
 /**
- * Лечь на левый бок (голова к +z, лицом к −x): таз, рёбра и плечо на коврике, голова на весу у верхней ладони, нижняя рука лежит впереди ладонью вниз и держит равновесие.
+ * Лечь на левый бок (голова к +z, лицом к −x): таз, рёбра и плечо на коврике, голова на весу у верхней ладони, нижняя рука расслабленно лежит впереди на ребре ладони.
  * legs(u) ставит ноги. top — { roll, side, neck, twist } наверху: крен таза, боковые сгибы снизу вверх (плюс — вверх, к верхнему боку), шея, разворот груди к потолку по суставам, °;
  * open — тот же разворот внизу: грудь чуть повёрнута к потолку, и тело лежит на лопатке, а не на самом плече.
- * hand — ладонь на коврике от плеча: вперёд, к голове, м; side — куда от прямой «плечо — ладонь» отведён нижний локоть; elbow — куда смотрит верхний локоть внизу и наверху, в осях груди. Возвращает { put(u), rest }.
+ * hand — нижнее запястье от плеча: вперёд, к голове, м; elbow — куда смотрит верхний локоть внизу и наверху, в осях груди. Возвращает { put(u), rest }.
  */
-export function onSide(b, { legs, top, x = 0.15, spine = 3, neck = 3, drop = 8, open = [1, 3, 5, 6, 5], hand = [0.31, 0.29], dir = V(-0.35, 0, 1), side = V(-0.6, 0, -0.8), elbow = [V(-1, 0.15, 0.1), V(-1, 0.05, 0.25)] }, log) {
-  const { fig } = b, H = openHand(fig, { spread: 3, curl: [3, 4, 3] });
+export function onSide(b, { legs, top, x = 0.15, spine = 3, neck = 3, drop = 8, open = [1, 3, 5, 6, 5], hand = [0.33, 0.22], elbow = [V(-1, 0.15, 0.1), V(-1, 0.05, 0.25)] }, log) {
+  const { fig } = b, H = openHand(fig, { spread: 0, curl: [20, 26, 16], thumb: { thumb_01: { flexion: 4, abduction: 6, rotation: 0 }, thumb_02: { flexion: 14 }, thumb_03: { flexion: 14 } } });
   dress(b, H, ['l']);
   Object.assign(b, { yaw: -90, roll: 90, pitch: 0 });
-  Object.assign(b.arm.l, { protraction: 30, elevation: 8 }); Object.assign(b.arm.r, { protraction: 4, elevation: 4 });
-  const hip = b.patch('side hip', /^(pelvis|thigh)(_ease\d)?(_l)?$/, (p) => p[0] > 0.08 && p[1] > 0.5), ribs = b.patch('side chest', /^(spine_0\d|scapula_l|clavicle_l)$/, (p) => p[0] > 0.06 && p[1] > 1.1), cap = b.patch('side arm', /^upper_arm(_ease\d)?_l$/);
-  const fore = b.patch('side fore', /^(forearm|radius)(_ease\d)?_l$/), low = (part, w) => b.gap(part, Y, F, w);
-  b.setArm('l', { flexion: 85, abduction: 0, rotation: 0, elbow: 60, supination: -90 }); b.setArm('r', { flexion: 0, abduction: 100, elbow: 120 });
+  Object.assign(b.arm.l, { protraction: 28, elevation: 8 }); Object.assign(b.arm.r, { protraction: 4, elevation: 4 });
+  const hip = b.patch('side hip', /^(pelvis|thigh)(_ease\d)?(_l)?$/, (p) => p[0] > 0.08 && p[1] > 0.5), ribs = b.patch('side chest', /^(spine_0\d|scapula_l|clavicle_l)$/, (p) => p[0] > 0.06 && p[1] > 1.1), arm = b.patch('side arm', /^upper_arm(_ease\d)?_l$/);
+  const fore = b.patch('side fore', /^(forearm|radius)(_ease\d)?_l$/), fist = b.patch('side hand', /^(hand|index_0\d|middle_0\d|ring_0\d|little_0\d|thumb_0\d)_l$/), low = (part, w) => b.gap(part, Y, F, w);
+  b.setArm('l', { flexion: 85, abduction: 0, rotation: 0, elbow: 60, supination: -80 }); b.setArm('r', { flexion: 0, abduction: 100, elbow: 120 });
   const rest = { roll: 90, y: F + 0.15, side: 0 };
   const pelvis = (roll) => { b.roll = roll; for (let i = 0; i < 2; i++) b.hipsAt(V(x, b.hips().y, 0)); };
   const shape = (u) => { const k = (v, w) => lerp(v, w, u); b.spine = { flexion: spine, side_bend: top.side.map((v) => k(rest.side, -v)), rotation: top.twist.map((v, i) => -k(open[i], v)) }; b.neck = { flexion: neck, side_bend: k(drop, -top.neck) }; };
-  // нижняя рука: ладонь на своём месте, локоть у коврика — его высоту держит наклон pole
-  let palm = null, tilt = 0;
-  const under = () => {
-    let r, a = -1.6, z = 1.2;
-    for (let i = 0; i < 9; i++) { tilt = (a + z) / 2; r = reachTo(b, 'l', palm, flip(side).setY(tilt)); if (low(fore) < -0.003) a = tilt; else z = tilt; }
-    return r;
+  // нижняя рука: кисть лежит на ребре ладони и смотрит вдоль предплечья, локоть отведён к ногам и лежит на коврике (его высоту держит tilt)
+  const spot = { y: F + 0.035, tilt: 0, d: V(-0.5, 0, 0.85) }, BETA = rad(48);
+  let palm = null;
+  const lay = () => {
+    const sh = b.joint('upper_arm_l'), n = V(spot.d.z, 0, -spot.d.x).multiplyScalar(Math.cos(BETA)).addScaledVector(Y, -Math.sin(BETA));
+    return (palm = { p: V(sh.x - hand[0], spot.y, sh.z + hand[1]), q: flipQ(H.turn(flip(n), flip(spot.d))), fingers: H.fingers });
   };
+  const reach = () => reachTo(b, 'l', palm, flip(V(-0.6, spot.tilt, -0.8)));
+  const under = () => { let r, a = -1.8, z = 1; for (let i = 0; i < 9; i++) { spot.tilt = (a + z) / 2; r = reach(); if (low(fore) < -0.004) a = spot.tilt; else z = spot.tilt; } return r; };
   b.hipsAt(V(x, rest.y, 0));
   for (let i = 0; i < 6; i++) {
     legs(0);
-    const sh = b.joint('upper_arm_l');
-    palm = { p: V(sh.x - hand[0], F + H.lift + 0.004, sh.z + hand[1]), q: H.turn(Y, dir), fingers: H.fingers };
-    under();
+    for (let k = 0; k < 2; k++) { lay(); under(); spot.y -= low(fist) + 0.004; spot.d = b.joint('hand_l').sub(b.joint('forearm_l')).setY(0).normalize(); }
     const r = minimize([rest.roll, rest.y * 100, rest.side], ([roll, y, side]) => {
-      Object.assign(rest, { roll, y: y / 100, side }); b.roll = roll; b.shift.y += y / 100 - b.hips().y; shape(0);
+      Object.assign(rest, { roll, y: y / 100, side }); b.roll = roll; b.shift.y += y / 100 - b.hips().y; shape(0); lay(); reach();
       const w = b.world();
-      return [(low(hip, w) + 0.018) * 1000, Math.min(low(ribs, w) + 0.01, low(cap, w) + 0.014) * 1000, (roll - 90) * 1.5, side * 1.2];
-    }, [[75, 105], [5, 40], [-8, 8]], { h: 1e-2, iters: 25 });
+      return [(low(hip, w) + 0.018) * 1000, Math.min(low(ribs, w) + 0.01, low(arm, w) + 0.004) * 1000, (roll - 90) * 1.5, side * 1.2];
+    }, [[75, 105], [5, 40], [-8, 8]], { h: 1e-2, iters: 20 });
     Object.assign(rest, { roll: r.x[0], y: r.x[1] / 100, side: r.x[2] }); pelvis(rest.roll);
   }
   const near = behindEars(b, { elbow: elbow[0] }, log), was = b.fingers.r; near.put(['r'], { iters: 80 });
@@ -244,8 +244,9 @@ export function onSide(b, { legs, top, x = 0.15, spine = 3, neck = 3, drop = 8, 
     legs(u);
     return [reachTo(b, 'r', head(), elbow[0].clone().lerp(elbow[1], u), 'spine_05'), under()];
   };
+  for (let i = 0; i < 3; i++) { put(0); lay(); }
   put(0);
-  log?.(`на боку: таз ${say(b.hips())}, крен ${rest.roll.toFixed(1)}°, бок ${rest.side.toFixed(1)}° на сустав, плечи ${say(b.joint('upper_arm_l'))} | ${say(b.joint('upper_arm_r'))}, голова ${say(b.joint('head'))}, до коврика: рёбра ${(low(ribs) * 1000).toFixed(0)}, плечо ${(low(cap) * 1000).toFixed(0)}, предплечье ${(low(fore) * 1000).toFixed(0)}, голова ${(low(b.patch('side head', /^head/)) * 1000).toFixed(0)} мм`);
+  log?.(`на боку: таз ${say(b.hips())}, крен ${rest.roll.toFixed(1)}°, бок ${rest.side.toFixed(1)}° на сустав, плечи ${say(b.joint('upper_arm_l'))} | ${say(b.joint('upper_arm_r'))}, голова ${say(b.joint('head'))}, до коврика: рёбра ${(low(ribs) * 1000).toFixed(0)}, плечо ${(low(arm) * 1000).toFixed(0)}, предплечье ${(low(fore) * 1000).toFixed(0)}, кисть ${(low(fist) * 1000).toFixed(0)}, голова ${(low(b.patch('side head', /^head/)) * 1000).toFixed(0)} мм`);
   return { put, rest };
 }
 /** То же движение другой стороной: тело отражено слева направо, правые мышцы становятся левыми. Снаряды — только стоящие посередине (коврик). */

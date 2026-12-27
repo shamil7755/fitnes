@@ -228,7 +228,8 @@ export const moves = {
     const b = fighter(fig), stand = () => feet(b, { x: 0.14, z: 0.52 }), H = openHand(fig), fist = b.fingers.r;
     const shape = (o) => Object.fromEntries(SIDES.map((s) => [s, armShape(b, s, { H, fingers: fist, ...o })]));
     const guard = shape({ u: V(-0.22, -0.9, 0.38), f: V(0.42, 0.86, 0.32), palm: V(0.9, 0, -0.5), girdle: { protraction: 4, elevation: 2 } });
-    const hit = shape({ u: V(0.42, -0.12, 0.9), f: V(-0.78, 0.3, -0.5), palm: V(0, -1, 0), girdle: { protraction: 16, elevation: 4 } }), side = shape({ u: V(-0.75, -0.1, 0.66), f: V(0.1, 0.75, -0.1), palm: V(0.4, -0.8, 0), girdle: { protraction: 8, elevation: 6 } });
+    // кулак всё время у лица, вперёд и поперёк груди идёт локоть
+    const hit = shape({ u: V(0.42, -0.2, 0.88), f: V(-0.3, 0.72, -0.62), palm: V(0.3, -0.15, -0.8), girdle: { protraction: 16, elevation: 4 } }), side = shape({ u: V(-0.75, 0, 0.66), f: V(0.35, 0.9, -0.1), palm: V(0.7, 0, -0.6), girdle: { protraction: 8, elevation: 6 } });
     const arms = (z) => { b.arm.r.fixed = undefined; swingArm(b, 'r', guard.r, side.r, hit.r, Math.max(0, z)); swingArm(b, 'l', guard.l, side.l, hit.l, Math.max(0, -z)); };
     arms(0);
     const S = sitting(b, { legs: stand, top: { pitch: -20, spine: [7, 8, 8, 6, 4], neck: [2, 2, 2] } }, log), turn = [6, 9, 11, 12, 11], tilt = [1, 2, 2, 2, 1];
