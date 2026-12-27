@@ -7,6 +7,7 @@ import path from 'node:path';
 import * as THREE from 'three';
 import { loadFigure, ROOT } from './lib/figure.mjs';
 import { solver } from './lib/list.mjs';
+import { strange } from './lib/muscles.mjs';
 import { turn } from './lib/queue.mjs';
 
 const args = process.argv.slice(2), opt = Object.fromEntries(args.filter((a) => a.startsWith('--')).map((a) => a.slice(2).split('=')));
