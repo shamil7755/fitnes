@@ -23,7 +23,7 @@ const RISE = tempo([{ id: 'touch', dur: 0.3 }, { id: 'up', dur: 1.5 }, { id: 'to
 /** Перекладина на двух стойках: стропы висят на ней, вокруг человека пусто. */
 const frame = ({ bar, z }, half = 0.68) => ({ kind: 'lowbar', height: bar, z, half, r: BAR });
 const hung = (o) => suspension({ top: 2 * RING.R, ...o });
-const rings = ({ bar, half, z }) => ({ kind: 'swingrings', bar, barR: BAR, z, half, ...RING });
+const rings = ({ bar, half, z }) => ({ kind: 'dipringpair', bar, barR: BAR, z, half, ...RING });
 const straps = ({ bar, half, z }) => ({ kind: 'swingstraps', bar, barR: BAR, z, half, r: TUBE });
 
 export const moves = {

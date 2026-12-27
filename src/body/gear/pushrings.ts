@@ -11,7 +11,7 @@ import { station, type Seat } from './machines';
  * Кольцо держат за нижнюю точку: её место и направление трубы берутся из руки (grip, gripL). Верх кольца смотрит на крепление — стропа всегда прямая.
  * Длину стропы снаряд не проверяет: рукояти ведут вокруг крепления функцией suspension() из scripts/moves/lib/pushrings.mjs с теми же bar, half и z.
  */
-export interface SwingRings { kind: 'swingrings'; bar: number; barR: number; z: number; half: number; R: number; r: number }
+export interface DipRingPair { kind: 'dipringpair'; bar: number; barR: number; z: number; half: number; R: number; r: number }
 /** То же, но на стропах — мягкие рукояти подвесных петель; yoke — высота треугольника лямок над рукоятью, м (0.2). */
 export interface SwingStraps { kind: 'swingstraps'; bar: number; barR: number; z: number; half: number; r: number; yoke?: number }
 
@@ -108,7 +108,7 @@ function buckle(k: Kit, w: number) {
 
 // ---------- кольца и петли на перекладине ----------
 const WEB = 0.032, TAPE = 0.0024;
-export function swingrings(k: Kit, g: SwingRings) {
+export function dipringpair(k: Kit, g: DipRingPair) {
   const sides = SIDES.map((s) => {
     const o = moving(k);
     k.add(o, new THREE.TorusGeometry(g.R, g.r, 22, 72), k.mat('frame'), 0, g.R, 0);
@@ -273,5 +273,5 @@ export function rollbars(k: Kit, g: RollBars) {
 }
 
 /** Всё, что собирает этот файл: вид снаряда → сборка. */
-export type PushringsGear = SwingRings | SwingStraps | LeanRack | EdgeChair | DipPress | RollBars;
-export const PUSHRINGS = { swingrings, swingstraps, leanrack, edgechair, dippress, rollbars };
+export type PushringsGear = DipRingPair | SwingStraps | LeanRack | EdgeChair | DipPress | RollBars;
+export const PUSHRINGS = { dipringpair, swingstraps, leanrack, edgechair, dippress, rollbars };
