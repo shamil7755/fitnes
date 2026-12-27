@@ -1,10 +1,13 @@
 // Приседания с необычным грузом: гриф на вытянутых руках у горла, штанга позади ног и между ними, на коленях; гири, блин, пояс и тренажёры.
+import * as THREE from 'three';
 import { V, lerp, rad, round, tempo } from './kit.mjs';
-import { along, at, cm, elbowTo, toLine } from './body.mjs';
+import { X, along, at, cm, elbowTo, spin, toLine } from './body.mjs';
 import { cycle } from './cycle.mjs';
 import { OVER } from './hang.mjs';
-import { root } from './solve.mjs';
+import { back } from './lunges3-bar.mjs';
+import { minimize, root } from './solve.mjs';
 import { apart, sink, squatting, tell } from './squat-body.mjs';
+import { BELL } from './squats2.mjs';
 
 const SHAFT = 0.014; // радиус грифа, м
 export const say = (p) => p.toArray().map(cm).join(' ');
@@ -123,5 +126,85 @@ export function behind(b, log, { half, near = 0.003, pole = V(-0.5, 0.1, -1), gi
     return { at: { r: hold }, tracks: { bar: [round(y), round(z)] }, error: r.error, gap: gap(b.fig.surface(b.world(), rear), [y, z]) * 1000 };
   };
   return { pose: pose1, where: () => p.clone() };
+}
+
+/**
+ * Штанга вдоль между ног: правая рука держит гриф перед телом, левая — за ним, обе прямые, ладони друг к другу.
+ * beta — на сколько ° гриф повёрнут (передний конец — к правой руке), grip — кисти от его середины, м, long — сколько от плеча до грифа у прямой руки; pose — функции доли u (наклон, колено, шея, центр тяжести).
+ * Скрутка корпуса, наклон вбок и место грифа между бёдрами находятся сами, от стойки вниз: рукам хватает длины, гриф не режет промежность, а предплечья — таз и бёдра.
+ */
+export function straddle(b, log, { feet, beta, grip, long = { r: 0.579, l: 0.5705 }, girdle, share, pose, poles = { r: V(-0.7, 0.1, -1), l: V(0.8, 0.1, -1) }, wrist = 0 }) {
+  const d = V(-Math.sin(rad(beta)), 0, Math.cos(rad(beta))), hold = { r: grip, l: -grip }, c = V(0, 0.78, 0), N = 7, table = [];
+  Object.assign(b.arm.r, { protraction: girdle[0], elevation: girdle[1] }); Object.assign(b.arm.l, { protraction: -girdle[0], elevation: girdle[1] });
+  const near = b.patch('groin', /^(pelvis|thigh|spine_0[12])/, (p) => p[1] < 1.15);
+  let off = 0;
+  const neck = { flexion: 0 }, body = crouching(b, { feet, ...pose, extra: () => { b.neck = neck; }, what: () => b.com([[share, V(0, c.y, b.hips().z + off)]]).z });
+  const place = (u, [rot, side, dy, dz]) => {
+    b.spine = { flexion: back(-1), rotation: rot, side_bend: side }; off = dz;
+    Object.assign(neck, { flexion: pose.neck(u), rotation: -rot * 1.55, side_bend: -side * 1.4 });
+    c.y = b.hips().y + dy; body(u); c.set(0, b.hips().y + dy, b.hips().z + dz);
+  };
+  /** Просвет от точек P до линии через c и до предплечья S → h, м. */
+  const line = (P) => { let m = Infinity; const v = V(0, 0, 0); for (let i = 0; i < P.length; i += 3) { v.set(P[i], P[i + 1], P[i + 2]).sub(c); m = Math.min(m, v.addScaledVector(d, -v.dot(d)).length()); } return m - SHAFT; };
+  const fore = (P, S, h) => { const q = h.clone().sub(S), l2 = q.lengthSq(), v = V(0, 0, 0); let m = Infinity; for (let i = 0; i < P.length; i += 3) { v.set(P[i], P[i + 1], P[i + 2]).sub(S); m = Math.min(m, v.addScaledVector(q, -Math.min(1, Math.max(0.35, v.dot(q) / l2))).length()); } return m - 0.038; };
+  let was = [5, 0.5, -0.085, 0.018];
+  for (let i = 0; i < N; i++) {
+    const u = 1 - i / (N - 1), prev = was;
+    let gaps;
+    const r = minimize(was, (x) => {
+      place(u, x);
+      const w = b.world(), P = b.surface(near, w), S = { r: b.joint('upper_arm_r', w), l: b.joint('upper_arm_l', w) }, e = [];
+      gaps = [line(P)];
+      for (const s of ['r', 'l']) { const h = c.clone().addScaledVector(d, hold[s]), far = h.distanceTo(S[s]) - long[s], f = fore(P, S[s], h); gaps.push(far, f); e.push(Math.max(0, far) * 1000, Math.min(0, far + 0.012) * 300, Math.min(0, f - 0.004) * 600); }
+      return [...e, Math.min(0, gaps[0] - 0.001) * 1500, x[0] * 0.2, x[1] * 0.5, x[3] * 15, (x[0] - prev[0]) * 0.8, (x[1] - prev[1]) * 1.2, (x[2] - prev[2]) * 60, (x[3] - prev[3]) * 60];
+    }, [[0, 9], [-3, 3], [-0.2, 0], [-0.08, 0.1]], { h: 1e-3, iters: 25 });
+    was = r.x; table.push([u, r.x]);
+    log(`гриф между ног, u ${u.toFixed(2)}: скрутка ${(r.x[0] * 5).toFixed(0)}°, вбок ${(r.x[1] * 5).toFixed(0)}°, гриф от таза ${cm(r.x[2])} ${cm(r.x[3])}; просвет до грифа ${(gaps[0] * 1000).toFixed(0)}, рукам не хватает ${(gaps[1] * 1000).toFixed(0)} и ${(gaps[3] * 1000).toFixed(0)}, предплечья до тела ${(gaps[2] * 1000).toFixed(0)} и ${(gaps[4] * 1000).toFixed(0)} мм`);
+  }
+  const way = smooth(table, 4), axis = d.clone().negate();
+  const turn = [0, Math.sin(rad(-90 - beta) / 2), 0, Math.cos(rad(-90 - beta) / 2)].map((v) => round(v, 1e5));
+  let first = true;
+  return (u) => {
+    place(u, way(u));
+    const at2 = {}, error = {};
+    for (const s of ['r', 'l']) {
+      const h0 = c.clone().addScaledVector(d, hold[s]), want = (h) => [at(h.hold, h0), along(h.dir, axis), elbowTo(h, poles[s], 90)], more = { wrist, lim: { hand: [-40, 40] } };
+      if (first) { b.setArm(s, { flexion: s === 'r' ? 20 : -25, abduction: 4, elbow: 5, supination: -80 }); b.reach(s, want, { iters: 250, ...more }); }
+      error[s] = b.reach(s, want, { iters: 40, ...more }).error; at2[s] = h0;
+    }
+    first = false;
+    return { at: at2, tracks: { rod: [...c.toArray().map((v) => round(v)), ...turn] }, error };
+  };
+}
+
+/**
+ * Гиря в руке s висит на рукояти и лежит шаром на предплечье: поворот вокруг рукояти находится по касанию кожи один раз и дальше не меняется.
+ * start — с какого угла искать (90 — прямо вверх от кисти, 0 — на тыльную сторону), press — насколько шар вдавлен, м. Возвращает spin для снаряда kettlebell и centre() — середину шара в любом кадре.
+ */
+export function bellRest(b, s, { size = BELL, start = 60, press = 0.001 } = {}, log) {
+  const h = b.hand(s), x = h.dir.clone().normalize(), flat = (v) => v.addScaledVector(x, -v.dot(x)), rear = flat(h.palm.clone().negate()).normalize(), up = flat(h.hold.clone().sub(h.wrist)); up.addScaledVector(rear, -up.dot(rear)).normalize();
+  const P = b.surface(b.patch('bell_on_' + s, new RegExp(`^(forearm|radius|hand|upper_arm|scapula|clavicle|spine).*(_${s}|\\d)$`))), dir = (a) => up.clone().multiplyScalar(Math.sin(rad(a))).addScaledVector(rear, Math.cos(rad(a)));
+  const gap = (a) => { const c = h.hold.clone().addScaledVector(dir(a), size.drop); let m = Infinity; for (let i = 0; i < P.length; i += 3) m = Math.min(m, Math.hypot(P[i] - c.x, P[i + 1] - c.y, P[i + 2] - c.z)); return m - size.ball; };
+  let a = start;
+  while (a > -88 && gap(a) > -press) a -= 0.25;
+  const d = dir(a), centre = h.hold.clone().addScaledVector(d, size.drop), id = b.id('hand_' + s), own = centre.clone().applyMatrix4(b.world()[id].clone().invert());
+  const q = new THREE.Quaternion(...b.grip(s, b.world()).slice(3)), u = (s === 'r' ? d : V(-d.x, d.y, d.z)).clone().negate().applyQuaternion(q.invert()), angle = round(Math.atan2(u.z, u.y), 1e5);
+  log?.(`гиря ${s}: лежит на предплечье под углом ${a.toFixed(0)}°, просвет ${(gap(a) * 1000).toFixed(1)} мм, шар ${say(centre)}`);
+  return { spin: angle, centre: (w = b.world()) => own.clone().applyMatrix4(w[id]) };
+}
+/**
+ * Гиря перед собой в двух руках: ладони сжимают дужку с боков, шар внизу. spot(u) → { up, fore, tilt }: рукоять выше и впереди середины плеч, м, и наклон дужки к груди, °. Считается в каждом кадре.
+ * Гиря остаётся посередине груди, даже если корпус сдвинут и наклонён вбок. Возвращает put(u) → { track, hold, mass, error } — путь гири, место правой ладони и середину шара.
+ */
+export function aheadBell(b, spot, { low = 0.045, pole, wrist = 0 }) {
+  const foot = BELL.half * 0.86, tall = BELL.drop - Math.sqrt(BELL.ball ** 2 - foot ** 2), horn = (k) => V(-BELL.half + (BELL.half - foot) * (k / tall), -k, 0), way = horn(1).sub(horn(0)).normalize();
+  let first = true;
+  return (u) => {
+    const { up, fore, tilt } = spot(u), T = b.turn().multiply(spin(X, -b.pitch)), top = b.joint('upper_arm_r').add(b.joint('upper_arm_l')).multiplyScalar(0.5).add(V(0, up, fore).applyQuaternion(T)), q = T.multiply(spin(X, -tilt)), p = horn(low).applyQuaternion(q).add(top), dir = way.clone().applyQuaternion(q), P = pole(u), want = (h) => [at(h.hold, p, 3000), along(h.dir, dir), elbowTo(h, P, 90)], more = { wrist, lim: { hand: [-40, 40] } };
+    if (first) { first = false; b.aimAt('r', p.clone().add(V(-0.05, -0.02, -0.06)), P, 0); for (let i = 0; i < 4; i++) { b.reach('r', want, { iters: 150, ...more }); b.mirror('r', ['arm']); } }
+    const r = b.reach('r', want, { iters: 40, ...more });
+    b.mirror('r', ['arm']);
+    return { track: [...top.toArray().map((v) => round(v)), ...q.toArray().map((v) => round(v, 1e5))], hold: p, mass: V(0, -BELL.drop, 0).applyQuaternion(q).add(top), error: r.error };
+  };
 }
 export { rad };
