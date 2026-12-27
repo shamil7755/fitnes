@@ -1,12 +1,10 @@
 // Пакет hips2, четвереньки и живот: прямая нога назад по очереди, удержание руки и ноги, круги поднятым коленом, подъёмы прямых ног лёжа.
 import * as THREE from 'three';
-import { V, lerp, rad } from './kit.mjs';
-import { SIDES, X, Y, cm, flip, flipQ, other } from './body.mjs';
-import { cycle } from './cycle.mjs';
+import { V, rad } from './kit.mjs';
+import { SIDES, Y, cm, flip, other } from './body.mjs';
 import { armMix, aside, twoHands } from './deadbug-prone.mjs';
 import { dress, openHand, planted } from './hands.mjs';
-import { FLAT, F, above, balance, elbowBack, mixLeg, onFours, thigh } from './quadruped.mjs';
-import { minimize } from './solve.mjs';
+import { FLAT, above, balance, elbowBack, mixLeg, onFours, thigh } from './quadruped.mjs';
 
 const say = (p) => p.toArray().map(cm).join(' ');
 
@@ -113,4 +111,4 @@ export function onBench(b, log, { pad, over = 0.03, spine = [-2, -2, -1, 0, 1], 
   log(`на скамье: наклон ${b.pitch.toFixed(1)}°, шея ${b.neck.flexion.toFixed(1)}° на сустав, таз ${say(b.hips())}, плечо ${say(h.shoulder)}, локоть ${say(h.elbow)} (${b.arm.r.elbow.toFixed(0)}°), запястье ${say(h.wrist)}, ошибка ${r.error.toFixed(1)}, кисть довёрнута на ${r.tilt.toFixed(0)}°, лоб у z ${cm(b.joint('head').z)}`);
   return { front: end, H };
 }
-export { F, FLAT, SIDES, THREE, X, Y, cycle, flip, flipQ, lerp, minimize, thigh };
+export { thigh };

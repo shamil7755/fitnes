@@ -1,7 +1,7 @@
 // Пакет hips2, лёжа: вращение верхнего бедра на боку (обратная «ракушка» и две «ракушки» подряд) и отведение прямой ноги на спине.
 import * as THREE from 'three';
 import { V, lerp, rad } from './kit.mjs';
-import { Y, cm, flip, xyz } from './body.mjs';
+import { Y, flip, xyz } from './body.mjs';
 import { floorText, legDown, partOf, ray, shellLeg, stacked } from './sidelying.mjs';
 import { leg as air, legDir } from './pilates-supine.mjs';
 import { minimize } from './solve.mjs';
@@ -63,4 +63,3 @@ export function aside(b, u, { rest, from = 4, out = 34, over = 5, end = 3, turno
   const pole = V(-Math.sin(rad(turnout)), Math.cos(rad(turnout)), 0), rise = Math.min(1, u / 0.25), k = rise * rise * (3 - 2 * rise);
   return air(b, 'r', { dir: legDir('r', rest.angle + end * k + over * 4 * u * (1 - u), -lerp(from, out, u)), bend: lerp(rest.bend, 3, k), pole, ...SOFT });
 }
-export { cm };

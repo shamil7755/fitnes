@@ -1,5 +1,4 @@
 // Ягодицы: мостики и хип-трасты, отведения ноги лёжа, на четвереньках и стоя.
-import * as THREE from 'three';
 import { V, lerp, round, tempo } from './lib/kit.mjs';
 import { Body, SIDES, Y, along, at, cm, elbowTo, flip, flipQ, taking } from './lib/body.mjs';
 import { strap } from './lib/bands-ring.mjs';
@@ -12,6 +11,7 @@ import { crossArms } from './lib/posterior-arms.mjs';
 import { bellOnHip, belt, heldBridge, onBall } from './lib/hips2-bridges.mjs';
 import { circling, lifting, onBench, reaching, thigh } from './lib/hips2-fours.mjs';
 import { aside, footUp, lowShell, openLeg, overLow, restLeg, shellText } from './lib/hips2-lying.mjs';
+import { curlAtChair, kneeAside, straightBack } from './lib/hips2-stand.mjs';
 import { proneRest } from './lib/legmach-curls.mjs';
 import { lieOnArm, lieOnElbow, matGear as sideMat, palmAhead, palmOnHip, shellLeg } from './lib/sidelying.mjs';
 import { alongside, lieDown } from './lib/supine.mjs';
@@ -213,5 +213,21 @@ export const moves = {
       levels: { 'gluteus_medius@r': 1, 'gluteus_minimus@r': 0.9, 'tensor_fasciae_latae@r': 0.6, 'sartorius@r': 0.4 },
     });
   },
+
+  // ---------- стоя на одной ноге ----------
+  // Согнутое колено поднимается в сторону, бедро развёрнуто наружу; ладонь на стене держит равновесие
+  'n1722': (fig, log) => kneeAside(fig, log, {
+    rhythm: tempo([{ id: 'top', dur: 0.8 }, { id: 'down', dur: 2 }, { id: 'touch', dur: 0.4 }, { id: 'up', dur: 1.8 }]),
+    levels: { 'gluteus_medius@r': 1, 'gluteus_minimus@r': 0.9, 'gluteus_maximus@r': 0.6, 'deep_hip_rotators@r': 0.7, 'tensor_fasciae_latae@r': 0.5, 'gluteus_medius@l': 0.4 },
+  }),
+
+  // Корпус прямой, прямая нога с манжетой уходит назад
+  'n1170': (fig, log) => straightBack(fig, log, {
+    rhythm: tempo([{ id: 'top', dur: 0.7 }, { id: 'down', dur: 2 }, { id: 'touch', dur: 0.3 }, { id: 'up', dur: 1.7 }]), levels: { 'gluteus_maximus@r': 1, 'hamstring@r': 0.55 },
+  }),
+
+  // Левая рука на спинке стула, пятка правой ноги идёт к ягодице, бедро отвесно
+  'n416': (fig, log) => curlAtChair(fig, log, {
+    rhythm: tempo([{ id: 'top', dur: 0.8 }, { id: 'down', dur: 2 }, { id: 'touch', dur: 0.4 }, { id: 'up', dur: 1.7 }]), levels: { 'hamstring@r': 1, 'gastrocnemius_medial@r': 0.35, 'gastrocnemius_lateral@r': 0.35 },
+  }),
 };
-export { THREE };
