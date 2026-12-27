@@ -1,10 +1,15 @@
 // Лёгкие домашние упражнения: утяжелители на лодыжках, коврик, лёгкие гантели, без снаряда.
 import { V, lerp, rad, round, tempo } from './lib/kit.mjs';
 import { Body, SIDES, Y, cm, spin, taking, xyz } from './lib/body.mjs';
+import { bridge, soles } from './lib/bridges-floor.mjs';
 import { cycle } from './lib/cycle.mjs';
+import { kneeSide } from './lib/deadbug-side.mjs';
+import { dress, openHand } from './lib/hands.mjs';
 import { proneRest } from './lib/legmach-curls.mjs';
-import { F, floorText, legAlong, legDown, lieOnArm, matGear, palmAhead, partOf, ray, stacked } from './lib/sidelying.mjs';
+import { sideDip } from './lib/plankwork.mjs';
+import { F, floorText, legAlong, legDown, lieOnArm, matGear, palmAhead, palmOnHip, partOf, ray, stacked } from './lib/sidelying.mjs';
 import { onChair, settle, weights } from './lib/womfree.mjs';
+import { MAT, palms } from './posterior.mjs';
 
 const REP = (top, down, touch, up) => tempo([{ id: 'top', dur: top }, { id: 'down', dur: down }, { id: 'touch', dur: touch }, { id: 'up', dur: up }]);
 /** Тонкий коврик. */
@@ -79,5 +84,38 @@ export const moves = {
       rhythm: REP(1.1, 2.2, 0.4, 1.8), levels: { 'quadriceps@r': 1 },
       pose: (u) => { set(u); return { tracks: W.tracks(b.world()) }; }, gear: () => [chair, W.gear],
     });
+  },
+
+  // ---------- на коврике ----------
+  // Боковая планка на предплечье: тело стоит прямой линией, верхняя прямая нога поднимается
+  'n100524': (fig, log) => {
+    const { b, place } = sideDip(fig, log);
+    place(1, 60);
+    const L = structuredClone({ abduction: b.leg.r.thigh.abduction, flexion: 0 }), hand = palmOnHip(b, { up: 0.1 }, log);
+    const set = (u) => { b.leg.r = { ...b.leg.r, thigh: { flexion: lerp(0, -3, u), abduction: lerp(L.abduction, 34, u), rotation: lerp(0, -4, u) } }; return hand(); };
+    for (const u of [0, 0.5, 1]) { const r = set(u); log(`${u}: таз ${xyz(b.hips())}, голеностоп ${xyz(b.joint('foot_r'))}, ладонь мимо на ${r.error.toFixed(1)}`); }
+    return cycle(b, log, {
+      rhythm: REP(0.6, 1.9, 0.3, 1.5), pose: (u) => { set(u); }, gear: () => [{ kind: 'mat', width: 0.66, length: 1.83, thick: F, z: -0.55 }],
+      levels: { 'gluteus_medius@r': 1, 'gluteus_minimus@r': 1, 'external_oblique@l': 1, 'internal_oblique@l': 1, rectus_abdominis: 0.8, 'gluteus_medius@l': 0.8, 'gluteus_maximus@r': 0.5, 'external_oblique@r': 0.5, 'internal_oblique@r': 0.5, 'tensor_fasciae_latae@r': 0.35, 'deltoid_lateral@l': 0.35 },
+    });
+  },
+
+  // На предплечье и коленях: таз опускается почти до коврика и поднимается до прямой линии
+  'n100523': (fig, log) => {
+    const b = new Body(fig), pose = kneeSide(b, log), low = 0.2, high = 1.1, hip = b.patch('бедро над ковриком', /^(pelvis|thigh)(_ease\d)?(_l)?$/, (p) => p[0] > 0.1 && p[1] > 0.7);
+    for (const u of [high, 1, low]) { pose(u, 0); log(`${u}: бедро над ковриком ${cm(b.gap(hip, Y, F))} см, таз ${xyz(b.hips())}`); }
+    return cycle(b, log, {
+      rhythm: REP(0.6, 1.8, 0.3, 1.5), pose: (u) => { pose(lerp(low, high, u), 0); }, gear: () => [{ kind: 'mat', width: 0.9, length: 1.6, thick: F, z: -0.42 }],
+      levels: { 'external_oblique@l': 1, 'internal_oblique@l': 1, rectus_abdominis: 0.8, 'external_oblique@r': 0.5, 'internal_oblique@r': 0.5, 'gluteus_medius@l': 0.6, 'gluteus_maximus@l': 0.4, 'deltoid_lateral@l': 0.35 },
+    });
+  },
+
+  // На спине, подошвы вместе, колени разведены: таз поднимается и опускается, не касаясь коврика
+  'n100718': (fig, log) => {
+    const b = new Body(fig), H = openHand(fig, { spread: 3 }, log), hands = palms(b, H, { x: 0.33, z: 0.45, pole: V(-1, -0.2, 0) });
+    dress(b, H);
+    const res = bridge(fig, log, b, { legs: soles(b, { z: 0.8 }), high: 19, bottom: 0.02, hands, rhythm: REP(0.7, 1.7, 0.2, 1.2), gear: () => [{ kind: 'mat', ...MAT, z: 0.39 }], levels: { gluteal: 1, hamstring: 0.3, erector_spinae: 0.25 } });
+    log(`ладони сдвигаются не больше чем на ${hands.worst.toFixed(2)} мм, кисть довёрнута на ${hands.tilt.toFixed(0)}°`);
+    return res;
   },
 };
