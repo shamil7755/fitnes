@@ -13,10 +13,11 @@ export const moments = ({ tracks = {}, grip, gripL }, count) => Array.from({ len
 }));
 
 const WINDOW = 16; // на сколько рёбер вдоль ленты то же место может сдвинуться за кадр
+const edge = (rib) => rib[4].clone().sub(rib[0]), tilt = (u, v) => { const a = u.angleTo(v) * DEG; return Math.min(a, 180 - a); }; // лицо и изнанка одинаковы
 /**
- * Чем лента B отличается от ленты A кадром раньше: turn — на сколько градусов повёрнуто ребро в том же месте (лицо и изнанка одинаковы), shift — на сколько мм
- * сдвинута середина, over — какая доля ленты легла другой стороной; turnAt и shiftAt — где. То же место — ближайшее из рёбер с почти тем же номером;
- * если лента пошла в обратную сторону — просто ближайшее.
+ * Чем лента B отличается от ленты A кадром раньше: turn — на сколько градусов повёрнуто ребро, shift — на сколько мм сдвинута середина, over — какая доля ленты
+ * легла другой стороной; turnAt и shiftAt — где. То же место — ближайшее из рёбер с почти тем же номером; если лента пошла в обратную сторону — просто ближайшее.
+ * Быстрая рука уводит ленту вдоль неё самой, и ближайшим оказывается другой её кусок, поэтому ребро сравнивается ещё и с ребром того же номера: берётся меньший поворот.
  */
 function change(A, B, loop) {
   const n = A.length, a = V(), b = V(), c = V(), e = V(), f = V(), out = { turn: 0, shift: 0, over: 0, turnAt: null, shiftAt: null };
@@ -35,9 +36,9 @@ function change(A, B, loop) {
   };
   B.forEach((rib, i) => {
     const same = closest(rib[2], i - WINDOW, i + WINDOW), any = closest(rib[2], 0, n - 1), { d, k, t } = same.d < any.d + 0.01 ? same : any, p = A[k], q = A[(k + 1) % n];
-    e.copy(p[4]).sub(p[0]); f.copy(q[4]).sub(q[0]); if (e.dot(f) < 0) f.negate();
-    e.lerp(f, t); f.copy(rib[4]).sub(rib[0]);
-    const v = e.angleTo(f) * DEG, turn = Math.min(v, 180 - v), shift = d * 1000;
+    e.copy(edge(p)); f.copy(edge(q)); if (e.dot(f) < 0) f.negate();
+    e.lerp(f, t); f.copy(edge(rib));
+    const turn = Math.min(tilt(e, f), tilt(edge(A[i]), f)), shift = d * 1000;
     if (turn > out.turn) { out.turn = turn; out.turnAt = rib[2]; }
     if (shift > out.shift) { out.shift = shift; out.shiftAt = rib[2]; }
     if (A[i][2].distanceTo(rib[2]) < 0.04 && side(A, i).dot(side(B, i)) < -0.5) out.over += 1 / n;
@@ -60,11 +61,11 @@ export function jumps(G, S, { turn = 25, mm = 12, times = 2.5 } = {}) {
 /** Скачки словами: время и что случилось. */
 export const tell = (list, fps) => list.slice(0, 6).map((v) => `${(v.i / fps).toFixed(2)} с — ${v.what}`).join('; ') + (list.length > 6 ? ` и ещё ${list.length - 6}` : '');
 
-/** Углы по кадрам без скачков на целый period; closed — за повтор угол вернулся к началу. */
+/** Углы по кадрам без скачков на целый period; closed — за повтор угол вернулся к началу, step — самый большой шаг за кадр. */
 function unwrap(list, period) {
   const out = [list[0]], next = (from, v) => v + period * Math.round((from - v) / period);
   for (const v of list.slice(1)) out.push(next(out.at(-1), v));
-  return { out, closed: Math.abs(next(out.at(-1), list[0]) - list[0]) < 1 };
+  return { out, closed: Math.abs(next(out.at(-1), list[0]) - list[0]) < 1, step: Math.max(...out.map((v, i) => Math.abs(v - (i ? out[i - 1] : next(v, out.at(-1)))))) };
 }
 
 /**
@@ -119,10 +120,11 @@ export function steady(G, S, limits) {
   // поворот на участках — в том порядке, в котором lay раскладывает ленту: от опоры, которую она огибает, к соседям
   const wrap = Math.max(0, straight.indexOf(false)), order = G.loop ? Array.from({ length: count }, (_, i) => (wrap + i) % count) : [...Array.from({ length: count - 1 - wrap }, (_, i) => wrap + i), ...Array.from({ length: wrap }, (_, i) => wrap - 1 - i)];
   order.forEach((k, step) => {
-    // ребро прямой опоры можно развернуть на пол-оборота, а у огибаемой и там, где петля замыкается, — нельзя
-    const to = !G.loop && k < wrap ? k : next(k), period = straight[to] && !(G.loop && step === count - 1) ? 180 : 360;
     L = look();
-    const { out, closed } = unwrap(L.map((l) => l.turns[k]), period), low = Math.min(...out), high = Math.max(...out), mid = (low + high) / 2, zero = period * Math.round(mid / period);
+    const turns = L.map((l) => l.turns[k]), last = G.loop && step === count - 1;
+    // ребро прямой опоры можно развернуть на пол-оборота, у огибаемой — нельзя; где петля замыкается, на пол-оборота разворачивается выход из последней опоры, но только если участок сам перескакивает
+    const period = last ? (straight[k] && unwrap(turns, 360).step > 90 ? 180 : 360) : straight[!G.loop && k < wrap ? k : next(k)] ? 180 : 360;
+    const { out, closed } = unwrap(turns, period), low = Math.min(...out), high = Math.max(...out), mid = (low + high) / 2, zero = period * Math.round(mid / period);
     if (keep[k].turn !== undefined || !closed || (low - zero > 10 - period / 2 && high - zero < period / 2 - 10)) return;
     keep[k].turn = Math.round((mid - zero) / 5) * 5;
   });

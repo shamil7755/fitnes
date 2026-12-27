@@ -168,6 +168,8 @@ export function lay(g: Omit<Band, 'kind'>, s: Pick<Sample, 'at' | 'grip' | 'grip
       const near = turn === undefined ? e.dot(hint) : Math.cos(turned(across(hint, d), across(e, d), d) * (back ? -1 : 1) - turn / DEG);
       if (near < 0) { first.negate(); end.negate(); }
     }
+    const next = g.loop && own[(i + 1) % count]; // петля замыкается: следующая опора уже разложена, и к ней участок повёрнут на столько, на сколько закреплено
+    if (next && o.keep.turn !== undefined && Math.cos(turned(across(end, go!), across(next[0][4].clone().sub(next[0][0]), go!), go!) - o.keep.turn / DEG) < 0) end.negate();
     const add = (at: Vec, e: Vec) => out.push(LANES.map((l) => at.clone().addScaledVector(e, l * w * o.squeeze)));
     const corner = (from: Vec, mid: Vec, to: Vec, e: Vec) => { for (let k = 0; k <= 5; k++) { const t = k / 5; add(from.clone().multiplyScalar((1 - t) ** 2).addScaledVector(mid, 2 * t * (1 - t)).addScaledVector(to, t * t), e); } };
     if (come) corner(o.a.clone().addScaledVector(come, -c), o.a, o.a.clone().addScaledVector(x, c), first); else for (const k of [0, c]) add(o.a.clone().addScaledVector(x, k), first);
