@@ -161,9 +161,9 @@ export const carried = (v, from, to) => v.clone().applyQuaternion(new THREE.Quat
 
 /**
  * Гибкий стержень на коленях: левая рука неподвижно держит один конец, правая кисть гнётся и скручивает его. up — ладони вверх; range — [внизу, наверху]: сгиб правой кисти к ладони, °;
- * still — на какой доле этого пути стоит левая кисть, share — насколько правая рукоять отклоняется вслед за стержнем. Внизу стержень прямой и не скручен.
+ * still — на какой доле этого пути стоит левая кисть; share и give — насколько правая и левая рукояти отклоняются вслед за стержнем: резина упругая, и кулаки ей чуть уступают. Внизу стержень прямой и не скручен.
  */
-export function flexLap(fig, log, { up, lap, range, slant = 10, still = 0.4, share = 0.65, rhythm, levels }) {
+export function flexLap(fig, log, { up, lap, range, slant = 10, still = 0.4, share = 0.65, give = 0.5, rhythm, levels }) {
   const b = new Body(fig, { ...gripFor(fig, FLEX.r, slant, log), slant }), out = up ? -1 : 1, right = X.clone().negate();
   const L = onLap(b, { ...LAP, feet: { x: 0.12, z: 0.42, yaw: 5 }, up, ...lap }, log);
   turnHand(b, L.hand(lerp(...range, still)));
@@ -175,19 +175,25 @@ export function flexLap(fig, log, { up, lap, range, slant = 10, still = 0.4, sha
     turnHand(b, swing(right, rest).multiply(L.hand(range[0])));
     rest = b.hand('r').hold.clone().sub(b.hand('l').hold).normalize();
   }
-  const l = b.hand('l'), xl = l.dir.clone().multiplyScalar(out), r0 = b.hand('r'), yl = carried(r0.palm, r0.dir.clone().multiplyScalar(-out), xl), far = frameOf(l.hold, xl, yl);
-  let last = rest;
+  const l0 = b.hand('l'), r0 = b.hand('r'), rib = carried(r0.palm, r0.dir.clone().multiplyScalar(-out), l0.dir.clone().multiplyScalar(out)).applyQuaternion(turnOf(l0).invert()); // ребро стержня в левом кулаке
+  const hold = () => { const l = b.hand('l'), x = l.dir.clone().multiplyScalar(out); return { l, x, y: rib.clone().applyQuaternion(turnOf(l)) }; };
+  let last = [rest, rest];
   const pose = (u) => {
     const q = L.hand(lerp(...range, u));
-    let to = last;
-    for (let i = 0; i < 5; i++) { turnHand(b, swing(right, to).multiply(q)); to = rest.clone().lerp(b.hand('r').hold.clone().sub(l.hold).normalize(), share).normalize(); }
-    last = to;
-    const h = b.hand('r');
-    return { at: { r: h.hold.clone(), l: l.hold }, tracks: { flexR: frameOf(h.hold, h.dir.clone().multiplyScalar(out), h.palm), flexL: far } };
+    let [to, back] = last;
+    for (let i = 0; i < 8; i++) {
+      turnHand(b, swing(right, to).multiply(q));
+      b.plant('l', swing(X, back.clone().negate()).multiply(left));
+      const chord = b.hand('r').hold.clone().sub(b.hand('l').hold).normalize();
+      to = rest.clone().lerp(chord, share).normalize(); back = rest.clone().lerp(chord, give).normalize();
+    }
+    last = [to, back];
+    const h = b.hand('r'), { l, x, y } = hold();
+    return { at: { r: h.hold.clone(), l: l.hold.clone() }, tracks: { flexR: frameOf(h.hold, h.dir.clone().multiplyScalar(out), h.palm), flexL: frameOf(l.hold, x, y) } };
   };
   for (const [u, name] of [[0, 'внизу'], [0.5, 'на полпути'], [1, 'наверху']]) {
-    pose(u);
-    const h = b.hand('r'), x = h.dir.clone().multiplyScalar(out), y = carried(h.palm, x.clone().negate(), xl), turn = deg(Math.atan2(y.clone().cross(yl).dot(xl), y.dot(yl)));
+    pose(u); pose(u);
+    const h = b.hand('r'), { l, x: xl, y: yl } = hold(), x = h.dir.clone().multiplyScalar(out), y = carried(h.palm, x.clone().negate(), xl), turn = deg(Math.atan2(y.clone().cross(yl).dot(xl), y.dot(yl)));
     log(`${name}: правый кулак ${h.hold.toArray().map(cm).join(' ')}, левый ${l.hold.toArray().map(cm).join(' ')}, между ними ${cm(h.hold.distanceTo(l.hold))} см, стержень скручен на ${turn.toFixed(0)}°, изгиб у правого ${deg(x.angleTo(h.hold.clone().sub(l.hold))).toFixed(0)}°, у левого ${deg(xl.angleTo(l.hold.clone().sub(h.hold))).toFixed(0)}°, кисть [к ладони, к мизинцу, скручена] ${wristOf(b).map((v) => v.toFixed(0)).join(' ')}°`);
   }
   return cycle(b, log, { rhythm, pose, levels, gear: () => [FLEX, BENCH], warm: false });
