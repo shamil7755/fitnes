@@ -186,7 +186,7 @@ export const moves = {
       feet: (u, k) => ({ r: { x: 0.1, z: Z, yaw: 6, heel: 15 * part(u, 0.25, 1) }, l: { x: 0.1, z: Z + LONGER * k, y: 0.036 * Math.sin(Math.PI * k) ** 2, yaw: 5, heel: 14 * Math.sin(Math.PI * k) ** 2 * (1 - k) } }),
     }, log);
     const foot = (t) => { const [id, k] = stage(S, t); return id === 'up' ? part(k, 0.06, 0.58) : id === 'down' ? 1 - part(k, 0.42, 0.94) : id === 'touch' ? 0 : 1; };
-    return stretching(b, log, { S, levels: OPEN, pose: (u, t, air) => { put(u, foot(t), air); }, gear: () => [{ kind: 'mobdoor', x: -0.35, z: 0, width: 0.86, height: 2.04, side: 0.31 }] });
+    return stretching(b, log, { S, levels: OPEN, pose: (u, t, air) => { put(u, foot(t), air); }, gear: () => [{ kind: 'mobdoor', x: -0.395, z: 0, width: 0.9, height: 2.04, side: 0.29 }] });
   },
   // Правая ладонь на стене сбоку, корпус отворачивается от прямой руки
   'n1450': (fig, log) => {
