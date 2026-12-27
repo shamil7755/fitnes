@@ -1,7 +1,13 @@
 // Шея, запястья, плечи: растяжка и подвижность.
-import { V, lerp, round } from './lib/kit.mjs';
-import { Body } from './lib/body.mjs';
-import { stand } from './lib/base.mjs';
+import { V, lerp, round, tempo } from './lib/kit.mjs';
+import { Body, Y, cm } from './lib/body.mjs';
+import { square, stand } from './lib/base.mjs';
+import { cycle } from './lib/cycle.mjs';
+import { dress, openHand } from './lib/hands.mjs';
+import { MAT, allFours, breath, elbowBack, palmDown, shape, shinDown } from './lib/yoga-floor.mjs';
+import { FLAT } from './lib/quadruped.mjs';
+import { lay, touch } from './lib/stretch-touch.mjs';
+import { STANCE } from './biceps.mjs';
 import { skull } from './lib/neck-skull.mjs';
 import { tangent } from './lib/neck-hands.mjs';
 import { behindBack, hold, loose, mix, onHead, stretch } from './lib/neck3.mjs';
@@ -52,5 +58,38 @@ export const moves = {
         behindBack(b, 'r', { girdle: { elevation: [-2, -6] } }, log),
       ], levels: { 'levator_scapulae@r': 1, 'trapezius_upper@r': 0.7, 'splenius@r': 0.7 }, gear: [], rhythm: hold(1.8, 1.8),
     });
+  },
+
+  // Правая рука вперёд ладонью вверх, пальцы к полу: левая кисть тянет их к себе и отпускает
+  'n1685': (fig, log) => {
+    const b = stand(new Body(fig), STANCE, log), dir = V(0.38, -0.2, 1).normalize(), up = square(dir, Y), pole = V(0.8, -1, 0), WRIST = [-38, -72];
+    b.neck = { rotation: 4, flexion: 3 };
+    b.fingers.r = openHand(fig, { spread: 1, curl: [4, 6, 5] }).fingers;
+    Object.assign(b.arm.r, { protraction: 6, elevation: -2 });
+    b.setArm('l', { flexion: 60, abduction: 5, elbow: 50, supination: -90 });
+    Object.assign(b.arm.l, { protraction: 20, elevation: -2 });
+    const arm = (u, t) => {
+      const air = -0.4 * breath(t);
+      b.spine = { rotation: -3, flexion: [0, 0, 0, air, air] };
+      for (let i = 0; i < 2; i++) b.aim('r', { u: dir, m: up, bend: 5, twist: 90 });
+      b.arm.r.hand = lerp(WRIST[0], WRIST[1], u);
+    };
+    arm(1, 0);
+    const h = b.hand('r'), mid = b.joint('middle_01_r'), tip = b.joint('middle_03_r'), to = mid.clone().lerp(tip, 0.75).addScaledVector(h.palm, 0.012), across = V(-1, -0.15, 0).addScaledVector(h.palm, h.palm.x);
+    const hand = lay(b, 'l', { host: /^(hand|index|middle|ring|little).*_r$/, hold: 'hand_r', to, n: h.palm.clone(), dir: across, pole, wrist: 20, stiff: 1, flex: [20, 25], thumb: [0, 25, 10], near: [0.4, 0.3, 0.3] }, log);
+    const pose = (u, t, iters = 40) => { arm(u, t); return touch(b, 'l', hand, { pole, iters }); };
+    for (const u of [0, 0.5, 1]) { const r = pose(u, 0, 80); log(`u ${u}: правая кисть ${b.joint('hand_r').toArray().map(cm).join(' ')}, левая: ошибка ${r.error.toFixed(1)}, доворот ${r.tilt.toFixed(0)}°, ${b.text('l')}`); }
+    return cycle(b, log, { rhythm: hold(1.6, 1.8), pose: (u, t) => { pose(u, t); }, levels: { 'flexor_carpi_radialis@r': 1, 'palmaris_longus@r': 1, 'flexor_carpi_ulnaris@r': 1, 'flexor_digitorum_superficialis@r': 1, 'pronator_teres@r': 0.6, 'biceps_brachii_long@r': 0.5, 'biceps_brachii_short@r': 0.5 }, gear: () => [] });
+  },
+
+  // На четвереньках: ладони прижаты, прямые руки качаются над запястьями вперёд и назад. Картинка — плечи впереди ладоней
+  'n1680': (fig, log) => {
+    const b = new Body(fig), H = openHand(fig, { spread: 4 }, log), palm = palmDown(H, { x: 0.19, z: 0.235, yaw: 4 }), spot = shinDown(fig, { x: 0.1, z: -0.235 }), SWAY = [-0.24, 0.23];
+    dress(b, H); shape(b, FLAT); b.pitch = 80; b.hipsAt(V(0, 0.47, -0.235));
+    const rhythm = tempo([{ id: 'top', dur: 0.4 }, { id: 'down', dur: 2.1 }, { id: 'touch', dur: 0.4 }, { id: 'up', dur: 2.1 }]);
+    const pose = (u, times = 2) => allFours(b, { palm, spot, bend: 4, sway: lerp(SWAY[0], SWAY[1], u), pole: elbowBack(90, 25), times, arm: { rest: (h) => [h.a.deviation * 0.7] } }); // кисть согнута под прямым углом: отклонение и поворот предплечья здесь одно и то же, поэтому отклонение держится у нуля
+    b.aimAt('r', palm.p, elbowBack(90, 25), -60); b.mirror('r', ['arm']);
+    for (const u of [0.5, 0, 0.25, 0.5, 0.75, 1]) { const r = pose(u, 6), h = b.hand('r'), f = h.wrist.clone().sub(h.elbow); log(`u ${u}: плечи впереди запястий на ${cm(h.shoulder.z - palm.p.z)} см, предплечье от отвеса ${(Math.atan2(-f.z, -f.y) * 180 / Math.PI).toFixed(0)}°, таз ${cm(b.hips().z)}, ошибка ${r.error.toFixed(1)}, доворот ${r.tilt.toFixed(0)}°, колено мимо ${r.legs.off.toFixed(1)} мм, ${b.text()}`); }
+    return cycle(b, log, { rhythm, pose: (u) => { pose(u); }, levels: { flexor_carpi_radialis: 1, palmaris_longus: 1, flexor_carpi_ulnaris: 1, flexor_digitorum_superficialis: 1, extensor_digitorum: 0.5, extensor_carpi_radialis_longus: 0.5, extensor_carpi_ulnaris: 0.5, deltoid_anterior: 0.3 }, gear: () => [{ kind: 'mat', ...MAT, z: -0.12 }] });
   },
 };
