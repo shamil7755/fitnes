@@ -94,7 +94,7 @@ export const moves = {
     const b = new Body(fig, held(fig, log, R, 10));
     halfKneel(b, log, { lean: -3 })();
     onLeg(b, 0.55, log);
-    return oneArm(b, log, { S: onColumn({ z: 0.95, pulley: 1.98, r: R }), near: [-0.05, -0.08, 0.13], turn: [65, 95], tilt: 0.25, pole: [V(-1, -0.4, 0.3), V(-0.25, -1, -0.45)], protraction: [8, -16], elevation: [10, -10], rhythm: fromTop({ up: 1.5 }), gear: [MAT] });
+    return oneArm(b, log, { S: onColumn({ z: 0.95, pulley: 1.98, r: R }), near: [-0.05, -0.08, 0.13], turn: [65, 95], tilt: 0.25, pole: [V(-1, -0.4, 0.3), V(-0.25, -1, -0.45)], protraction: [8, -16], elevation: [10, -10], rhythm: fromTop({ up: 1.5 }), gear: [{ ...MAT, length: 1.36, z: -0.165 }] });
   },
 
   // Канат, оба колена на коврике: кулаки у верха груди, локти разведены в стороны
