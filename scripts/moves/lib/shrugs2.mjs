@@ -1,6 +1,6 @@
 // Шраги и тяжёлые становые: руки свободно висят, пока поднимаются плечи; выталкивание грифа плечами в машине Смита; тело, у ног которого идёт толстый гриф.
 import { V, lerp, round } from './kit.mjs';
-import { Body, SIDES, along, cm, elbowTo } from './body.mjs';
+import { Body, SIDES, along, at, cm, elbowTo, flip } from './body.mjs';
 import { cycle } from './cycle.mjs';
 import { SOFT } from './gait.mjs';
 import { OVER } from './hang.mjs';
@@ -67,14 +67,36 @@ export function railPunch(b, log, { low, high, bend, half, z, wrist = -8, pole =
   return cycle(b, log, { rhythm, levels, gear, pose: (u) => { solve(u, 40); const h = b.hand('r'); return { at: { r: V(-half, h.hold.y, z) }, tracks: { bar: [round(h.hold.y), round(z)] } }; } });
 }
 
-/** Тело для становой с грифом толще обычного: lib/hinge-bar.mjs считает просвет до ног для грифа 28 мм, поэтому кожа ног для него сдвинута вперёд на разницу радиусов. */
+/**
+ * Тело для становой с грифом толще обычного: lib/hinge-bar.mjs считает просвет до ног для грифа 28 мм, поэтому кожа ног для него сдвинута вперёд на разницу радиусов.
+ * mixed — разнохват: правая кисть берёт гриф сверху, левая — снизу. Левая рука считается уже по готовой позе: корпус, ноги и гриф те же.
+ */
 export class Thick extends Body {
-  constructor(fig, own, r) { super(fig, own); this.more = r - SHAFT; }
+  constructor(fig, own, r, { mixed = false } = {}) { super(fig, own); this.more = r - SHAFT; this.mixed = mixed; }
   surface(part, world) {
     const P = super.surface(part, world);
     if (part !== this.part.front) return P;
     const Q = Float32Array.from(P);
     for (let i = 2; i < Q.length; i += 3) Q[i] += this.more;
     return Q;
+  }
+  /** Левая кисть снизу: точка на грифе — отражение правой, ладонь смотрит вперёд, локоть — назад. Развёрнутая рука чуть короче, поэтому плечо опущено на 3° ниже правого. */
+  under(p, iters) {
+    const pole = V(0.2, 0, -1), girdle = { protraction: this.arm.r.protraction, elevation: this.arm.r.elevation - 3 };
+    if (this.second) this.arm.l = { ...this.second, quat: this.second.quat.clone(), ...girdle };
+    else { Object.assign(this.arm.l, girdle); this.aim('l', { u: p.clone().sub(this.joint('upper_arm_l')).normalize(), m: V(0, 0, 1), bend: 12, twist: 90 }); }
+    this.reach('l', (h) => [at(h.hold, p), along(h.dir, OVER), elbowTo(h, pole, 120)], { iters, lim: { hand: [-32, 32] } });
+    this.second = { ...this.arm.l, quat: this.arm.l.quat.clone() };
+    return this.hand('l');
+  }
+  repeat(rhythm, step, opts) {
+    if (!this.mixed) return super.repeat(rhythm, step, opts);
+    let seen = [];
+    const both = (t, i, iters = 60) => { const f = step(t, i), l = flip(f.at.r), h = this.under(l, iters); seen.push([h.hold.distanceTo(l) * 1000, h.a.elbow, h.a.supination, h.a.hand, h.a.deviation, Math.acos(Math.min(1, h.dir.dot(OVER))) * 57.3]); return { ...f, at: { ...f.at, l } }; }, n = Math.round(rhythm.total * 15);
+    for (let i = 0; i < n; i++) both(i / 15, i, i ? 60 : 300);
+    seen = [];
+    const res = super.repeat(rhythm, both, opts);
+    opts.log?.(`левая рука снизу: ${['от грифа, мм', 'локоть', 'супинация', 'кисть', 'отведение', 'гриф в кулаке наискось'].map((name, k) => `${name} ${Math.min(...seen.map((v) => v[k])).toFixed(1)}…${Math.max(...seen.map((v) => v[k])).toFixed(1)}`).join(', ')}`);
+    return res;
   }
 }

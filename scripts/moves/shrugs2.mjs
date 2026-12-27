@@ -128,9 +128,9 @@ export const moves = {
     return banded(caged(move, { front: 0.42, rear: -0.72, low: pegs, stop: round(y - SHAFT) }, log), { x: 0.79, ends: pegs.map((q) => ({ y: PEGS.low, z: round(q, 1e3), r: PEGS.r + 0.0006 })) }, log);
   },
 
-  // Гриф вдвое толще обычного: пальцы не смыкаются с большим
+  // Гриф почти вдвое толще обычного: пальцы не смыкаются с большим; разнохват — левая ладонь смотрит вперёд
   'n29': (fig, log) => {
-    const r = 0.025, body = new Thick(fig, { ...gripFor(fig, r, 10, log), slant: 10 }, r);
+    const r = 0.025, body = new Thick(fig, { ...gripFor(fig, r, 10, log), slant: 10 }, r, { mixed: true });
     return deadlift(fig, log, { body, line: [0.05, 0.06], levels: { ...LIFTED, forearm: 0.6 }, gear: () => [{ kind: 'thickbar', r, plates: [20] }] });
   },
 
