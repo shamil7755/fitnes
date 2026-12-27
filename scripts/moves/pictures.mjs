@@ -26,7 +26,7 @@ try {
       await page.evaluate((a) => window.shot(...a), [az, el, 0, at, dist]);
       await page.screenshot({ path: TMP, omitBackground: true });
       const file = path.join(OUT, `${m.id}-${theme}.webp`);
-      execFileSync('ffmpeg', ['-v', 'error', '-y', '-i', TMP, '-c:v', 'libwebp', '-pix_fmt', 'yuva420p', '-quality', '82', '-compression_level', '6', file]);
+      execFileSync('ffmpeg', ['-v', 'error', '-y', '-i', TMP, '-c:v', 'libwebp', '-pix_fmt', 'yuva420p', '-quality', '82', '-compression_level', '4', file]);
       console.log(path.relative('.', file), (fs.statSync(file).size / 1024).toFixed(1), 'КБ');
     }
   }

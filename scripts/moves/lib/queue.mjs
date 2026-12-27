@@ -72,7 +72,7 @@ export async function turn(kind) {
     if (os.freemem() < MEMORY) { await sleep(3000); continue; } // памяти мало: ещё один браузер остановит всё
     if (await busy() < ROOM[kind] || running() <= FEW) break;
   }
-  fs.writeFileSync(LAST, '');
+  fs.writeFileSync(LAST, kind); // по нему сторож знает, сколько процессора займёт вошедшая
   gate();
   clearTimeout(told);
 }

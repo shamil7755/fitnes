@@ -261,7 +261,7 @@ export const moves = {
     const to = levelAt(b, S.body, 68), trunk = (w, s, k = Math.abs(s)) => { b.spine.rotation = turn.map((v) => v * s); b.spine.side_bend = tilt.map((v) => v * s); b.neck.rotation = 2 * s; S.body(w); L.put(s < 0 ? k : 0, s > 0 ? k : 0); };
     trunk(to, 1);
     const knee = b.joint('shin_l'), chest = () => turnOf(b.world()[b.id('spine_05')]), toChest = (v) => v.clone().applyQuaternion(chest().invert());
-    let E = knee.clone().add(V(-0.035, 0.08, -0.03)), u = E.clone().sub(b.joint('upper_arm_r')), fore;
+    let E = knee.clone().add(V(-0.035, 0.084, -0.03)), u = E.clone().sub(b.joint('upper_arm_r')), fore;
     for (let i = 0; i < 3; i++) { fore = armShape(b, 'r', { H, u: toChest(u), f: toChest(V(-0.2, 1, -0.45)), palm: V(1, 0, -0.2), girdle: { protraction: 12, elevation: 0 } }); u = E.clone().sub(b.joint('upper_arm_r')); }
     log(`наверху: корпус под ${lean(b).toFixed(0)}°, колено ${say(knee)}, локоть ${say(b.joint('forearm_r'))}, плечо ${say(b.joint('upper_arm_r'))}`);
     fore = { r: fore }; b.mirror('r', ['arm']); fore.l = armState(b, 'l');
@@ -298,7 +298,7 @@ export const moves = {
 
   // Корпус держится над скамьёй и не ложится: правый локоть с поворотом идёт к левому колену, левая ладонь на бедре
   'n202': (fig, log) => {
-    const b = new Body(fig), S = onBench(b, { leg: { thigh: 28, shin: -72, x: 0.12, point: 18, out: 0.1, yaw: 8 }, top: { pitch: -31, spine: [14, 16, 17, 16, 12], neck: [3, 3, 3] } }, log), turn = [7, 10, 13, 14, 13], tilt = [1, 2, 4, 4, 3], from = levelAt(b, S.body, 40);
+    const b = new Body(fig), S = onBench(b, { leg: { thigh: 28, shin: -72, x: 0.12, point: 18, out: 0.1, yaw: 8 }, top: { pitch: -31, spine: [14, 16.4, 17.5, 16.5, 12.6], neck: [3, 3, 3] } }, log), turn = [7, 10, 13, 14, 13], tilt = [1, 3, 5, 5, 4], from = levelAt(b, S.body, 40);
     const trunk = (x) => { b.spine.rotation = turn.map((v) => v * x); b.spine.side_bend = tilt.map((v) => v * x); b.neck.rotation = 3 * x; b.arm.r.protraction = 10 * x; b.arm.l.protraction = -4 * x; return S.body(lerp(from, 1, x)); };
     trunk(0.5);
     const near = behindEars(b, {}, log); near.put(['r'], { iters: 80 });

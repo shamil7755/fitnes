@@ -1,4 +1,5 @@
 // «Собрать программу»: ответы опроса → подходящие упражнения по популярности → дни программы.
+import { isStrength } from '../body/works';
 import { useSyncExternalStore } from 'react';
 import { iconGroup } from './catalog';
 import type { Exercise } from './db';
@@ -107,8 +108,8 @@ Object.assign(OWN, {
   25: [DB, SEAT], 181: [DB, SEAT], 1248: [DB, SEAT], 488: [[...DB, 'backpack'], [...SEAT, 'table']], 1443: [[...DB, 'backpack'], [...SEAT, 'table']], 650: [SEAT],
   1675: [['dips']], 100725: [['bench']], 100724: [['bench']], 1673: [['barbell', 'dumbbells'], ['bench']], 1619: [['band', 'tube'], ANCHOR], 1694: [HOLD_ON], 40: [['band', 'tube'], ['bench']], 561: [['barbell'], ['bench']], 234: [DB, ['bench', 'sofa']], 684: [['gym']],
   1258: [['step', 'bench']], 483: [RAISED], 203: [RAISED], 854: [SEAT, ['barbell', 'dumbbells', 'backpack']], 100492: [['mini', 'band'], HOLD_ON], 37: [['band', 'tube'], ANCHOR], 30: [['band', 'tube'], ANCHOR],
-  118: [['cable'], ['bench']], 705: [['smith'], ['bench']], 708: [['smith'], ['bench']], 1159: [['cable'], SEAT], 133: [['cable'], SEAT], 659: [['cable'], SEAT],
-  784: [DB, HOLD_ON], 858: [[...DB, 'barbell', 'backpack'], HOLD_ON], 1630: [SEAT], 624: [['band', 'tube'], SEAT, ANCHOR], 100695: [HOLD_ON], 416: [HOLD_ON], 326: [['band', 'tube'], ANCHOR], 38: [['band', 'tube'], ANCHOR], 1207: [['band', 'tube'], ANCHOR], 100493: [['mini', 'band'], ANCHOR], 1289: [['band', 'tube'], ANCHOR], 100494: [['cuffs'], SEAT], 100719: [['mini', 'band'], SEAT],
+  118: [['cable'], ['bench']], 705: [['smith'], ['bench']], 711: [['smith'], ['bench']], 708: [['smith'], ['bench']], 1159: [['cable'], SEAT], 133: [['cable'], SEAT], 659: [['cable'], SEAT],
+  784: [DB, HOLD_ON], 509: [DB, HOLD_ON], 1705: [['cable'], SEAT], 443: [['cable'], ['bench']], 858: [[...DB, 'barbell', 'backpack'], HOLD_ON], 1052: [['cable'], SEAT], 632: [['cable'], SEAT], 480: [['cable'], RAISED], 1630: [SEAT], 624: [['band', 'tube'], SEAT, ANCHOR], 100695: [HOLD_ON], 416: [HOLD_ON], 326: [['band', 'tube'], ANCHOR], 38: [['band', 'tube'], ANCHOR], 1207: [['band', 'tube'], ANCHOR], 100493: [['mini', 'band'], ANCHOR], 1289: [['band', 'tube'], ANCHOR], 100494: [['cuffs'], SEAT], 100719: [['mini', 'band'], SEAT],
   729: [['barbell'], RAISED, ['band']],
 } satisfies typeof OWN);
 const memo = new Map<string, string[][]>();
@@ -223,7 +224,7 @@ export function offers(all: Exercise[], id: string, a: Answers): Exercise[] {
     const at = order.get(keyOf(e)), own = e.groups[0] === id || (iconGroup(e.groups) === id && !['yoga', 'pilates', 'stretch', 'martial', 'dance', 'games', 'endurance', 'athletics', 'cardio', 'plyo', 'mobility'].includes(e.groups[0]));
     if ((at === undefined && !own) || (e.catalogId !== undefined && e.catalogId in TWINS && !e.custom) || lacks(e, a).length) return [];
     const n = e.name.toLowerCase().replace(/ё/g, 'е');
-    if (!style && id !== 'neck' && at === undefined && NOT_STRENGTH.test(n)) return [];
+    if (!style && id !== 'neck' && at === undefined && (!isStrength(e) || NOT_STRENGTH.test(n))) return [];
     // Сначала популярные по порядку, затем свои, классика и вариации. Лежать не на чем — упражнения на полу ниже.
     let score = at ?? (e.custom ? 100 : (e.catalogId ?? 0) < 880 ? 200 : 300);
     if (!e.custom && !known(e)) score += 500;
