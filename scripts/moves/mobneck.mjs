@@ -8,6 +8,7 @@ import { MAT, allFours, breath, elbowBack, palmDown, shape, shinDown } from './l
 import { FLAT } from './lib/quadruped.mjs';
 import { lay, touch } from './lib/stretch-touch.mjs';
 import { STANCE } from './biceps.mjs';
+import { gymBridge, wallTurn } from './lib/mobneck-floor.mjs';
 import { behindBar, pronePull, sleeper } from './lib/mobneck-shoulders.mjs';
 import { skull } from './lib/neck-skull.mjs';
 import { tangent } from './lib/neck-hands.mjs';
@@ -100,4 +101,6 @@ export const moves = {
   'n1449': sleeper,
   // На животе: прямые руки впереди, локти идут к рёбрам, лопатки сводятся
   'n1262': pronePull,
+  'n1219': gymBridge,
+  'n1600': wallTurn,
 };
