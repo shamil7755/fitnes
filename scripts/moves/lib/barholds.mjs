@@ -1,0 +1,122 @@
+// Висы, удержания и леверы на перекладине: кисти стоят на месте, позу тела задают опорные положения, а его место — сгиб локтя и центр тяжести под перекладиной.
+import * as THREE from 'three';
+import { V, lerp, tempo } from './kit.mjs';
+import { Body, SIDES, X, cm, toLine } from './body.mjs';
+import { cycle } from './cycle.mjs';
+import { OVER, pullUp } from './hang.mjs';
+import { breath } from './handwork.mjs';
+import { onBall } from './jumps-air.mjs';
+import { clear, flowing, posture, say, straightArms, track } from './muscleup.mjs';
+import { Climber, soft } from './pullups2.mjs';
+
+/** Удержание: hold — держим, down — выход, touch — отдых, up — вход. */
+export const HOLD = ({ hold = 4.5, down = 2, touch = 0.5, up = 1.7 } = {}) => tempo([{ id: 'hold', dur: hold }, { id: 'down', dur: down }, { id: 'touch', dur: touch }, { id: 'up', dur: up }]);
+const turnOf = (m) => new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().extractRotation(m));
+const holdTime = (rhythm) => rhythm.phases.find((p) => p.id === 'hold')?.to ?? 0;
+
+/** Вдох в позе p: грудная клетка раскрывается, плечи чуть поднимаются, голова остаётся на месте. */
+export const inhale = (p, k) => ({ ...p, spine: p.spine.map((v, i) => v - (i > 1 ? k : 0)), neck: p.neck.map((v) => v + k), up: p.up + 1.5 * k });
+
+/** Где подбородок относительно перекладины (выше, впереди) и сколько до неё от шеи, груди и лица, м. */
+export function chin(b, y, r = 0.0155) {
+  const P = b.surface(b.patch('chin', /^(head|neck)/, (p) => Math.abs(p[0]) < 0.012 && p[1] > 1.415 && p[1] < 1.43 && p[2] > 0.175)), n = P.length / 3, c = V(0, 0, 0);
+  for (let i = 0; i < P.length; i += 3) c.add(V(P[i] / n, P[i + 1] / n, P[i + 2] / n));
+  const near = toLine(b.surface(b.patch('front', /^(pelvis|spine|scapula|clavicle|neck|head)/, (p) => Math.abs(p[0]) < 0.2)), V(-0.2, y, 0), V(0.2, y, 0));
+  return { up: c.y - y, z: c.z, gap: near.gap - r };
+}
+
+/** Подтягивание, в котором верхнее (или любое другое) положение держат: то же, что pullUp, но всё это время тело дышит. depth — глубина вдоха, °. */
+export function holdUp(fig, log, { rhythm, leg, after, depth = 1, times = 2, ...o }) {
+  let now = 0, seen = null;
+  const dur = holdTime(rhythm), clock = { ...rhythm, u: (t, s) => { now = t; return rhythm.u(t, s); } };
+  const res = pullUp(fig, log, {
+    ...o, rhythm: clock,
+    leg: (b, k) => {
+      leg(b, k);
+      const a = k > 0.999 ? depth * breath(now, dur, times) : 0;
+      b.spine.flexion = b.spine.flexion.map((v, i) => v - (i > 1 ? a : 0)); b.neck.flexion = b.neck.flexion.map((v) => v + a);
+      for (const s of SIDES) b.arm[s].elevation += 1.5 * a;
+    },
+    after: (b, k) => { if (k > 0.999 && !seen) seen = chin(b, o.bar); return after?.(b, k) ?? {}; },
+  });
+  log(`держим: подбородок выше перекладины на ${cm(seen.up)} см, вдоль z ${cm(seen.z)}, от тела до перекладины ${cm(seen.gap)}`);
+  return res;
+}
+
+/**
+ * Тело проходит опорные позы keys от виса (k = 0) до удержания (k = 1) и обратно. Поля позы — как у posture из lib/muscleup.mjs, и ещё elbow — сгиб локтя, °, pole — куда он смотрит,
+ * hand — наклон кисти, over — где вдоль z центр тяжести. P — правая рукоять, axis — её направление. depth — глубина вдоха, пока поза стоит, °.
+ */
+export function throughKeys(fig, log, { hold, P, axis = OVER, keys, rhythm, depth = 0.9, times = 2, levels, gear, lim, soft, n = 24, r = 0.0155, fit }) {
+  const b = new Body(fig, hold), raw = track(keys), dur = holdTime(rhythm);
+  const put = (p, o) => { posture(b, p); return straightArms(b, { P, axis, pole: p.pole, straight: p.elbow, wrist: p.hand ?? 0, over: p.over ?? 0, ...(lim ? { lim } : {}) }, o); };
+  posture(b, raw(0));
+  b.aim('r', { u: V(-0.25, 1, 0.05).normalize(), m: X, bend: 8, twist: 0 });
+  b.mirror('r', ['arm']);
+  b.shift.y = P.y - 0.59 - b.joint('upper_arm_r').y;
+  const ways = [0], spots = [];
+  for (let i = 0; i <= n; i++) {
+    const e = put(raw(i / n), { times: i ? 5 : 8, iters: i ? 60 : 150 });
+    const now = ['upper_arm_r', 'thigh_r', 'foot_r', 'forearm_r'].map((j) => b.joint(j));
+    if (i) ways.push(ways.at(-1) + now.reduce((t, q, j) => t + q.distanceTo(spots[j]) * [1, 1, 0.6, 1][j], 0));
+    spots.splice(0, 4, ...now);
+    if (i % 3 === 0) log(`${(i / n).toFixed(2)}: ошибка ${e.error.toFixed(1)}, ладонь мимо на ${(1000 * b.hand('r').hold.distanceTo(P)).toFixed(2)} мм, ${say(b)}, до перекладины ${cm(clear(b, P.y, r))}`);
+  }
+  const flow = flowing(raw, ways, soft);
+  return cycle(b, log, {
+    rhythm, levels, gear: () => gear,
+    pose: (u, t) => { const p = flow(u), a = u > 0.999 ? depth * breath(t, dur, times) : 0; put(a ? inhale(p, a) : p, { times: 3, iters: 25 }); return { at: { r: P } }; },
+  });
+}
+
+/**
+ * Нога, которая сходит с опоры и повисает согнутой. stand — где стоит стопа: { x, z, yaw, floor }; free — свободная нога: { thigh, spread, knee, foot } (бедро — от отвеса).
+ * Возвращает put(k): 0 — стопа стоит, 1 — висит; сначала поднимается пятка, потом носок отрывается и голень уходит назад. low — насколько стопа сейчас выше опоры, м.
+ */
+export function legOff(b, { stand, free, heel = 50, leave = [0.08, 1] }) {
+  const { rig } = b, PARTS = ['thigh', 'shin', 'foot', 'toes'], part = b.patch('sole', /^(foot|toes)_r/);
+  const quats = (l) => PARTS.map((n) => rig.compose(b.id(n + '_r'), l[n]));
+  const put = (k) => {
+    const h = heel * soft(k, 0, 0.55), g = onBall(b, { ...stand, heel: h }), w = soft(k, ...leave);
+    const { miss } = b.legTo('r', { p: g.p, q: g.q, pole: g.dir, toes: g.tip(Math.max(0, h * 0.25 * w)) }), a = quats(b.leg.r);
+    put.miss = miss; put.knee = b.leg.r.shin.flexion;
+    if (w > 0) {
+      const c = quats({ thigh: { flexion: free.thigh + b.pitch, abduction: free.spread ?? 1.5 }, shin: { flexion: free.knee }, foot: { dorsiflexion: free.foot ?? -25 }, toes: { extension: -8 } });
+      b.leg.r = Object.fromEntries(PARTS.map((n, i) => [n, { quat: a[i].slerp(c[i], w) }]));
+      // носок, который ещё у самой опоры, в неё не заходит
+      const under = -0.002 - put.low();
+      if (under > 0) { const m = b.world(), q = turnOf(m[b.id('foot_r')]), toes = turnOf(m[b.id('toes_r')]); b.legTo('r', { p: b.joint('foot_r', m).add(V(0, under, 0)), q, pole: g.dir, toes }); }
+    }
+    b.mirror('r', ['leg']);
+  };
+  put.low = () => { const P = b.surface(part); let m = Infinity; for (let i = 1; i < P.length; i += 3) m = Math.min(m, P[i]); return m - stand.floor; };
+  return put;
+}
+
+/**
+ * Удержание с опорой под ногами: u = 1 — человек висит на руках, ноги согнуты, 0 — стоит на опоре и отдыхает. hand — рукоять правой руки (см. Climber),
+ * posture(b, s) — корпус, y(u) — высота плеч или null: тогда в висе руки прямые, а стоя тело выше на rise.
+ */
+export function offFeet(fig, log, { hold, hand, posture: shape, y = null, rise = 0.02, bar, stand, free, rhythm, depth = 1, times = 2, levels, gear, grips = '' }) {
+  let legs;
+  const C = new Climber(fig, { hold, hands: { r: hand }, posture: shape, feet: (b, { u }) => legs(u) }), { b } = C, dur = holdTime(rhythm);
+  legs = legOff(b, { stand, free });
+  const rest = { u: 1, a: 0 };
+  C.begin(rest, hand.p.y);
+  let low = null;
+  if (!y) low = C.hang(rest, 4);
+  const S = (u, a = 0) => ({ u, a, y: y ? y(u) : lerp(low + rise, low, u) });
+  let least = Infinity;
+  for (let i = 0; i <= 10; i++) {
+    const u = 1 - i / 10, e = C.put(S(u), i ? 4 : 8, 60);
+    if (i % 2 === 0) log(`${u.toFixed(1)}: ошибка ${e.toFixed(1)}, ${C.text()}, колено ${legs.knee.toFixed(0)}°${legs.miss > 0.5 ? `, НОГА НЕ ДОСТАЁТ ${legs.miss.toFixed(0)} мм` : ''}, стопа над опорой ${(legs.low() * 1000).toFixed(1)} мм`);
+  }
+  for (let i = 0; i <= 10; i++) C.put(S(i / 10), 3, 60);
+  const res = cycle(b, log, {
+    rhythm, levels, gear: () => gear, grips,
+    pose: (u, t) => { C.put(S(u, u > 0.999 ? depth * breath(t, dur, times) : 0)); least = Math.min(least, legs.low()); return { at: C.at() }; },
+  });
+  log(`ниже всего стопа относительно опоры: ${(least * 1000).toFixed(1)} мм`);
+  if (bar) { C.put(S(1), 3, 40); const c = chin(b, bar); log(`держим: подбородок выше перекладины на ${cm(c.up)} см, вдоль z ${cm(c.z)}, от тела до перекладины ${cm(c.gap)}`); }
+  return res;
+}
