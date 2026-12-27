@@ -3,7 +3,7 @@
 // и, для крупного плана, точка x:y:z и расстояние.
 import path from 'node:path';
 import fs from 'node:fs';
-import { studio } from './lib/serve.mjs';
+import { show, studio } from './lib/serve.mjs';
 
 const args = process.argv.slice(2), opt = Object.fromEntries(args.filter((a) => a.startsWith('--')).map((a) => { const [k, ...v] = a.slice(2).split('='); return [k, v.join('=')]; }));
 const [id, out] = args.filter((a) => !a.startsWith('--'));
@@ -16,9 +16,7 @@ try {
   page.on('pageerror', (e) => console.log('ОШИБКА', e.message));
   page.on('console', (m) => ['error', 'warning'].includes(m.type()) && console.log(m.type(), m.text().slice(0, 300)));
   for (const theme of (opt.theme ?? '').split(',')) {
-    await page.goto(`${SCENE}?id=${id}&theme=${theme}&card=${opt.card ?? 1}&margin=${opt.margin ?? 0.04}`);
-    await page.waitForFunction(() => window.ready || window.failed, null, { timeout: 60000 });
-    const failed = await page.evaluate(() => window.failed);
+    const failed = await show(page, SCENE, { id, theme, card: opt.card ?? 1, margin: opt.margin ?? 0.04 });
     if (failed) throw new Error(failed);
     for (const [az, el, x, y, z, dist] of views) for (const t of times) {
       await page.evaluate((a) => window.shot(...a), [az, el, t, dist ? [x, y, z] : undefined, dist]);

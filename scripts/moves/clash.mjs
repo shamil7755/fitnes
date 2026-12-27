@@ -35,6 +35,8 @@ for (const name of names) {
     gear.pose({ bar: move.bar?.[i], lever: move.lever?.[i], grip: held(move.grip), gripL: held(move.gripL), at: Object.fromEntries(Object.entries(move.tracks ?? {}).map(([k, v]) => [k, v[i]])) });
     gear.group.updateMatrixWorld(true);
     const { P } = fig.surface(world(i));
+    // Точки тела — кучками по 64: если кучка целиком в стороне от детали, её точки можно не перебирать.
+    const heaps = Array.from({ length: Math.ceil(fig.count / 64) }, (_, h) => { const b = new THREE.Box3(); for (let v = h * 64; v < Math.min(fig.count, h * 64 + 64); v++) b.expandByPoint(p.set(P[v * 3], P[v * 3 + 1], P[v * 3 + 2])); return b; });
     let k = 0;
     gear.group.traverse((o) => {
       if (!o.isMesh) return;
@@ -43,6 +45,7 @@ for (const name of names) {
       inv.copy(o.matrixWorld).invert();
       const bb = g.boundingBox, far = bb.clone().applyMatrix4(o.matrixWorld), side = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ side: THREE.DoubleSide }));
       for (let v = 0; v < fig.count; v++) {
+        if (v % 64 === 0 && !heaps[v / 64].intersectsBox(far)) { v += 63; continue; }
         p.set(P[v * 3], P[v * 3 + 1], P[v * 3 + 2]);
         if (!far.containsPoint(p) || (isHand[v] && !all) || !bb.containsPoint(p.applyMatrix4(inv))) continue;
         ray.set(p, new THREE.Vector3(0.3713, 0.8131, 0.4481).normalize());
