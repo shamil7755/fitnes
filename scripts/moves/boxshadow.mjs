@@ -25,8 +25,8 @@ const after = (S) => pose(S, { arms: { l: { at: CROSS.arms.l.at } } });
 // ---------- уходы с линии удара: добавка к стойке ----------
 /** Нырок влево: колени сгибаются, голова уходит вниз и в сторону. */
 const DUCK = { yaw: -6, turn: 2, pitch: 17, roll: 11, side: 1.5, flex: 3, hip: 0.645, cx: 0.075, cz: 0.02, look: [0, 0.02, 1], feet: { l: { yaw: -12 }, r: { yaw: 24, heel: 32 } } };
-/** Уклон вправо: вес на задней ноге, левое плечо впереди. */
-const SLIP = { yaw: -44, turn: -2, pitch: 12, roll: -10, side: -1.8, flex: 3, hip: 0.72, cx: -0.09, cz: -0.02, feet: { r: { heel: 12, yaw: 42 } } };
+/** Уклон вправо: вес на задней ноге, левое плечо впереди, а кулак ещё дальше: иначе локоть сложился бы сильнее, чем может. */
+const SLIP = { yaw: -44, turn: -2, pitch: 12, roll: -10, side: -1.8, flex: 3, hip: 0.72, cx: -0.09, cz: -0.02, feet: { r: { heel: 12, yaw: 42 } }, arms: { l: { at: [0.095, -0.045, 0.32] } } };
 
 /** Стойка для ныряния из стороны в сторону: стопы шире и почти на одной линии, корпус развёрнут меньше. */
 const wide = (b) => pose(stance(b), { yaw: -14, flex: 2.5, turn: 0, feet: { l: { ...ball(b, { x: 0.205, z: 0.12, yaw: -2 }), yaw: -2 }, r: { ...ball(b, { x: 0.225, z: -0.2, yaw: 32 }), yaw: 32, heel: 14 } } });
@@ -71,7 +71,7 @@ export const moves = {
     const b = fighter(fig), T = 4.2, S = { ...stance(b), kick: { r: { k: 0, el: 8, az: -8, bend: 58, side: 12, point: 34, toes: 0 } } };
     // центр тяжести — над опорной стопой, когда она уже развёрнута
     const a = floorFoot(b, 'l', { ...S.feet.l, yaw: 62, heel: 12 }).p, on = { cx: a.x + 0.005, cz: a.z + 0.025 };
-    const HIT = { yaw: 46, pitch: 2, roll: 13, turn: -2, side: 1, hip: 0.885, ...on, look: [0, -0.1, 1], feet: { l: { yaw: 62, heel: 12 } }, kick: { r: { k: 1, el: 60, az: 6, bend: 26, side: 84, point: 42 } }, arms: { l: { at: [0.1, -0.12, 0.2] }, r: { at: [-0.11, -0.12, 0.23], pole: [-0.8, -0.9, 0] } } };
+    const HIT = { yaw: 46, pitch: 2, roll: 13, turn: -2, side: 1, hip: 0.885, ...on, look: [0, -0.1, 1], feet: { l: { yaw: 62, heel: 12 } }, kick: { r: { k: 1, el: 60, az: 6, bend: 26, side: 84, point: 42 } }, arms: { l: { at: [0.1, -0.12, 0.2] }, r: { at: [-0.065, -0.105, 0.285], pole: [-0.8, -0.9, 0] } } };
     const THRU = pose(HIT, { yaw: 52, feet: { l: { yaw: 65 } }, kick: { r: { az: 20, el: 58, bend: 34 } } }), low = { k: 0, el: 8, az: -8, bend: 58, side: 12, point: 34 };
     log(`опорный голеностоп ${xyz(a)}`);
     return bout(b, log, {
@@ -81,7 +81,7 @@ export const moves = {
         [0, HIT], [0.1, THRU], [0.38, { yaw: 30, roll: 10, hip: 0.872, feet: { l: { yaw: 44 } }, kick: { r: { el: 48, az: -8, bend: 88, side: 48, point: 34 } } }],
         [0.66, { yaw: 2, roll: 4, hip: 0.85, cx: on.cx * 0.5, cz: 0.13, feet: { l: { yaw: 6, heel: 4 }, r: { heel: 34 } }, kick: { r: { k: 0.42, el: 24, az: -10, bend: 76, side: 22 } } }],
         [0.92, { kick: { r: low } }], [0.96, omit(back(S, HIT), 'kick', 'feet')], [0.96, { feet: { l: S.feet.l } }], [1.04, { feet: { r: { heel: S.feet.r.heel, yaw: S.feet.r.yaw } } }], [1.14, { hip: S.hip - 0.012 }],
-        ...strike(S, LEFT, 'l', 1.25, 1.82, 0.05), arm(S, 'l', 2.25), ...strike(S, RIGHT, 'r', 2.2, 2.85, 0.05), arm(S, 'r', 3.3),
+        ...strike(S, LEFT, 'l', 1.25, 1.82, 0.05), arm(S, 'l', 2.25), ...strike(S, RIGHT, 'r', 2.2, 2.85, 0.05), [3.3, { arms: { r: { ...S.arms.r, at: [-0.1, -0.085, 0.262] } } }],
         // вес уходит на переднюю ногу, она разворачивается пяткой к цели; задняя нога идёт коленом вперёд
         [3.05, { kick: { r: low } }], [3.12, { yaw: 14, roll: 1, hip: 0.82, cx: a.x * 0.6, cz: 0.13, feet: { l: { yaw: 2, heel: 3 }, r: { yaw: 0, heel: 48 } } }],
         [3.38, { kick: { r: { k: 0.55, el: 16, az: -8, bend: 74, side: 18, point: 34 } } }], [3.5, { yaw: 22, roll: 6, hip: 0.862, ...on, look: S.look, feet: { l: { yaw: 28, heel: 8 } } }],
@@ -98,7 +98,7 @@ export const moves = {
       phases: beats([['touch', 0.12], ['up', 1.73], ['down', 1.2], ['touch', 0.1], ['up', 1.7], ['down', 1.55]]),
       keys: [
         [0, DUCK], [0.1, DUCK], ...strike(S, LEFT, 'l', 0.1, 0.8, 0.05, true), [0.8, { ...pick(S, 'roll', 'side', 'flex', 'look'), feet: { l: { yaw: S.feet.l.yaw }, r: { yaw: S.feet.r.yaw } } }], arm(S, 'l', 1.28), ...strike(S, RIGHT, 'r', 1.14, 1.8, 0.05), arm(S, 'r', 2.25), ...home(S, RIGHT, 2.25),
-        [2.52, back(S, SLIP)], [3.05, SLIP], [3.14, SLIP], ...strike(S, LEFT, 'l', 3.14, 3.78, 0.05, true), [3.78, { ...pick(S, 'roll', 'side', 'flex'), feet: { r: { yaw: S.feet.r.yaw } } }], arm(S, 'l', 4.25), ...strike(S, RIGHT, 'r', 4.12, 4.78, 0.05), ...home(S, RIGHT, 5.24),
+        [2.52, back(S, SLIP)], [3.05, SLIP], [3.14, SLIP], ...strike(pose(S, pick(SLIP, 'arms')), LEFT, 'l', 3.14, 3.78, 0.05, true), [3.78, { ...pick(S, 'roll', 'side', 'flex'), feet: { r: { yaw: S.feet.r.yaw } } }], arm(S, 'l', 4.25), ...strike(S, RIGHT, 'r', 4.12, 4.78, 0.05), ...home(S, RIGHT, 5.24),
         [5.5, back(S, DUCK)],
       ],
     });
@@ -294,11 +294,13 @@ export const moves = {
 
   // Лёгкий спарринг: кросс в поднятую перчатку партнёра, шаг в сторону, джеб — партнёр встречает его ладонью, шаг обратно, уклон от его джеба и снова кросс
   'n100802': (fig, log) => {
-    const b = fighter(fig), m = fighter(fig), ahead = (o) => { const c = structuredClone(o); for (const s of SIDES) if (c.arms?.[s]?.at) c.arms[s].at[2] += 0.03; return c; }; // в перчатках кулаки держатся дальше от лица
-    const S = ahead(stance(b)), D = 1.15, T = 5.8, SIDE = 0.18, IN = 0.38, at = [0, D, 180], M = toWorld(at), I = new THREE.Matrix4(), TOUCH = 0.003;
+    const b = fighter(fig), m = fighter(fig);
+    // в перчатках кулаки шире, а локти прямо под ними: иначе перчатки зашли бы друг в друга
+    const S = pose(stance(b), { arms: { l: { at: [0.138, -0.128, 0.28], pole: [0.28, -1, 0.05] }, r: { at: [-0.122, -0.11, 0.2], pole: [-0.32, -1, -0.05] } } });
+    const D = 1.15, T = 5.8, SIDE = 0.18, IN = 0.38, at = [0, D, 180], M = toWorld(at), I = new THREE.Matrix4(), TOUCH = 0.003;
     // партнёр закрывается от правой: перчатка у виска; джеб встречает правой перчаткой перед подбородком
-    const COVER = { yaw: -30, pitch: 11, roll: 2, flex: 4, hip: 0.785, cz: -0.02, look: [0, -0.08, 1], arms: { l: { at: [0.095, 0.0, 0.225], pole: [0.15, -1, 0.3], twist: 60, dev: 0, pro: 8, up: 10 }, r: { at: [-0.09, -0.08, 0.2], up: 8 } }, feet: { r: { heel: 24 } } };
-    const CATCH = { yaw: -24, pitch: 6, hip: 0.81, cz: -0.005, arms: { r: { at: [-0.075, -0.075, 0.245], pole: [-0.5, -1, 0.1], twist: 60, pro: 8, up: 6 } } };
+    const COVER = { yaw: -30, pitch: 11, roll: 2, flex: 4, hip: 0.785, cz: -0.02, look: [0, -0.08, 1], arms: { l: { at: [0.115, 0.0, 0.225], pole: [0.15, -1, 0.3], twist: 60, dev: 0, pro: 8, up: 10 }, r: { at: [-0.1, -0.09, 0.19], up: 8 } }, feet: { r: { heel: 24 } } };
+    const CATCH = { yaw: -24, pitch: 6, hip: 0.81, cz: -0.005, arms: { r: { at: [-0.105, -0.07, 0.25], pole: [-0.5, -1, 0.1], twist: 60, pro: 8, up: 6 } } };
     // удар находит перчатку партнёра: кулак наводится на её середину, а дальше тянется, пока перчатки не коснутся
     const heart = (o, s, n) => V(0, 0, 0.012).applyMatrix4(gloveAt(o, s, n));
     const find = (hit, s, pos, t) => {
@@ -311,7 +313,8 @@ export const moves = {
       log(`${s}: запястье от головы ${to.map((v) => v.toFixed(3)).join(' ')}, локоть ${b.arm[s].elbow.toFixed(0)}°, перчатки вжаты на ${(deep * 1000).toFixed(1)} мм`);
       return h;
     };
-    const cross = find(RIGHT, 'r', COVER, 'l'), jab = find(LEFT, 'l', CATCH, 'r'), slip = ahead(SLIP), his = pose(LEFT, { arms: { l: { at: [-0.02, -0.1, 0.61] } } });
+    const cross = find(pose(RIGHT, { arms: { l: { at: [0.13, -0.12, 0.2] } } }), 'r', COVER, 'l'), jab = find(LEFT, 'l', CATCH, 'r'), slip = pose(SLIP, { arms: { l: { at: [0.045, -0.16, 0.305] }, r: { at: [-0.145, -0.1, 0.165] } } }), // перчатка закрывает подбородок и не мешает руке партнёра пройти над плечом
+      his = pose(LEFT, { arms: { l: { at: [-0.02, -0.1, 0.61] } } });
     const give = (h, s, d) => ({ arms: { [s]: { at: [h.arms[s].at[0], h.arms[s].at[1], h.arms[s].at[2] - d] } } }); // от касания перчатка чуть подаётся назад
     const phases = beats([['top', 0.1], ['down', 0.6], ['touch', 1.05], ['up', 0.6], ['down', 0.6], ['touch', 1.15], ['up', T - 4.1]]);
     const go = march(S, T, [{ t: 0.75, d: 0.62, to: [SIDE, 0, 0], first: 'l' }, { t: 2.95, d: 0.62, to: [0, 0, 0], first: 'r' }], { lift: 0.034 });
@@ -324,7 +327,7 @@ export const moves = {
     const res = bout(b, log, {
       T, base: S, levels: { deltoid_anterior: 1, deltoid_lateral: 0.8, triceps: 0.35, quadriceps: 0.8, calves: 0.35, obliques: 0.35, abs: 0.3 }, phases, walk: go, edit: (p, t) => alive(p, t, T, 6, go(t).mid, { sway: 0.7 }), grips: 'rl',
       gear: () => [{ kind: 'fistgloves' }, { kind: 'headguard', track: 'head', ...shape }, man],
-      keys: [[0, cross], [0.05, cross], ...home(S, cross, 0.55), ...strike(S, jab, 'l', 1.72, 2.3, 0.05), ...home(S, jab, 2.82), [4.2, back(S, slip)], [4.76, slip], [4.92, slip], ...strike(S, cross, 'r', 4.95, T, 0, true).slice(0, -2), [5.6, pick(S, 'roll', 'side', 'flex')]],
+      keys: [[0, cross], [0.05, cross], ...home(S, cross, 0.55), ...strike(S, jab, 'l', 1.72, 2.3, 0.05), ...home(S, jab, 2.82), [4.12, back(S, slip)], [4.65, slip], [4.92, slip], [5.12, { arms: { l: { at: [0.16, -0.12, 0.25] } } }], ...strike(S, cross, 'r', 4.95, T, 0, true).slice(0, -2), [5.6, pick(S, 'roll', 'side', 'flex')]],
       more: (t) => {
         const w = b.world(), p = V(0, 0, 0), q = gripQ(w[b.id('head')], p);
         safe.add(t, w, you.frames[Math.round(t * FPS)].world);

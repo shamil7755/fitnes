@@ -150,6 +150,14 @@ export function inGlove(p, inv, left) {
 /** Насколько перчатка s тела b заходит в перчатку t тела o, м (минус — просвет). m и n — из осей каждого тела в мир, world — поза тела o. */
 export function gloves(b, s, m, o, t, n, world) { const inv = gloveAt(o, t, n, world).invert(); return Math.max(...gloveSkin(b, s).map((p) => inGlove(p.applyMatrix4(m), inv, t === 'l'))); }
 
+/** Перчатки одного человека: на сколько мм они заходят друг в друга (pair) и в его голову, шею, плечи и грудь (body); минус — просвет. */
+export function ownGloves(b, world = b.world()) {
+  const I = new THREE.Matrix4(), P = b.surface(b.patch('у перчаток', /^(head|neck|clavicle|scapula|spine_0[45]|upper_arm)/), world), v = V(0, 0, 0);
+  let body = -1;
+  for (const s of ['r', 'l']) { const inv = gloveAt(b, s, I, world).invert(); for (let i = 0; i < P.length; i += 12) body = Math.max(body, inGlove(v.set(P[i], P[i + 1], P[i + 2]), inv, s === 'l')); }
+  return { pair: gloves(b, 'r', I, b, 'l', I, world) * 1000, body: body * 1000 };
+}
+
 /** Партнёр капсулами: [название, начало, конец, радиус] в мире — чтобы быстро мерить расстояние до него в каждом кадре. m — из его осей в мир, gloved — в перчатках. */
 export function capsules(b, m, world, gloved = false) {
   const J = (n) => V(0, 0, 0).setFromMatrixPosition(world[b.id(n)]).applyMatrix4(m), out = [], H = J('head');
@@ -180,6 +188,7 @@ export function apart(b, m, M, { gloved = false, far = 0.05 } = {}) {
     add(t, world, other) {
       const caps = capsules(m, M, other, gloved), own = capsules(b, I, world, gloved).filter(([n]) => /кулак/.test(n));
       for (const [n, re] of Object.entries(parts)) { const P = b.surface(b.patch(n, re), world); for (const c of caps) note(`${n} — ${c[0]}`, gapTo(P, c) - (gloved && n === 'голова' ? 0.014 : 0), t); }
+      if (gloved) { const { pair, body } = ownGloves(b, world); note('свои перчатки друг с другом', -pair / 1000, t); note('свои перчатки — тело', -body / 1000, t); }
       for (const [n, , g, r] of own) for (const c of caps) {
         if (gloved && /кулак/.test(c[0])) { if (g.distanceTo(c[2]) < 0.25) note(`${n} — ${c[0]}`, -gloves(b, n.at(-1), I, m, c[0].at(-1), M, other), t); } // перчатки меряются по их настоящей форме
         else note(`${n} — ${c[0]}`, gapTo(g.toArray(), c, 1) - r, t);
