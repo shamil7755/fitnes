@@ -48,16 +48,16 @@ export const moves = {
 
   // Прямые ноги рисуют перевёрнутую букву W: снизу сбоку — вверх с отрывом таза — вниз к середине — снова вверх — вниз к другому боку и обратно
   'n1322': (fig, log) => {
-    const b = new Body(fig), WIDE = 27, LOW = 3, HIGH = 92, one = [{ id: 'touch', dur: 0.25 }, { id: 'up', dur: 1.4 }, { id: 'top', dur: 0.25 }, { id: 'down', dur: 1.6 }], T = one.reduce((s, p) => s + p.dur, 0), arch = tempo(one);
+    const b = new Body(fig), WIDE = 27, LOW = 3, HIGH = 92, one = [{ id: 'touch', dur: 0.25 }, { id: 'up', dur: 1.4 }, { id: 'top', dur: 0.25 }, { id: 'down', dur: 1.6 }], T = one.reduce((s, p) => s + p.dur, 0), arch = tempo(one), FROM = one[0].dur + one[1].dur; // запись начинается наверху: такая поза понятнее на маленькой картинке
     const legs = (u, x = 0) => together(b, { up: lerp(LOW, HIGH, u), side: WIDE * x, knee: 4, close: [3.6, 2], point: 48 });
     const C = hipCurl(b, { legs, top: [12, 13, 12, 7, -2] }, log), STOPS = [1, 0, -1, 0, 1]; // 1 — справа от человека
     const at = (t) => { const i = Math.min(3, Math.floor(t / T + 1e-9)), k = t - i * T, u = arch.u(k), rise = arch.rising(k) || k < one[0].dur; return { u, x: rise ? lerp(STOPS[i], STOPS[i + 1], u / 2) : lerp(STOPS[i + 1], STOPS[i], u / 2) }; };
     const body = ({ u, x }) => { const r = 7 * x; b.roll = r; b.spine = { ...b.spine, side_bend: [-0.3, -0.27, -0.2, -0.13, -0.1].map((k) => k * r) }; C.put(step(u, 0.35, 1), u, x); };
     body({ u: 0, x: 0 });
     alongside(b, F, { out: 0.12 }, log);
-    const palms = Object.fromEntries(SIDES.map((s) => [s, handNow(b, s)])), pose = (_, t) => { body(at(t % (4 * T))); return { r: SIDES.map((s) => reachTo(b, s, palms[s], V(-1, -0.25, 0))) }; }; // плечи чуть смещаются, ладони стоят
-    for (const t of [0, 1.7, 3.6, 5.3, 7.1]) { const { r } = pose(0, t); log(`${t} с: стопы ${say(b.joint('foot_r'))} | ${say(b.joint('foot_l'))}, до коврика ${cm(soleOver(b))} см; ${liftsText(b, F)}; руки не достают ${r.map((x) => x.miss.toFixed(0))}, локти ${r.map((x) => x.bend.toFixed(0))}, скрутка ${r.map((x) => x.supination.toFixed(0))}`); }
-    const rhythm = { total: 4 * T, phases: [0, 1, 2, 3].flatMap((i) => arch.phases.map((p) => ({ id: p.id, from: round(i * T + p.from), to: round(i * T + p.to) }))), u: () => 0 };
+    const palms = Object.fromEntries(SIDES.map((s) => [s, handNow(b, s)])), pose = (_, t) => { body(at((t + FROM) % (4 * T))); return { r: SIDES.map((s) => reachTo(b, s, palms[s], V(-1, -0.25, 0))) }; }; // плечи чуть смещаются, ладони стоят
+    for (const t of [0, 1.9, 3.5, 5.4, 7]) { const { r } = pose(0, t); log(`${t} с: стопы ${say(b.joint('foot_r'))} | ${say(b.joint('foot_l'))}, до коврика ${cm(soleOver(b))} см; ${liftsText(b, F)}; руки не достают ${r.map((x) => x.miss.toFixed(0))}, локти ${r.map((x) => x.bend.toFixed(0))}, скрутка ${r.map((x) => x.supination.toFixed(0))}`); }
+    const rhythm = { total: 4 * T, phases: [0, 1, 2, 3].flatMap((i) => arch.phases.map((p) => { const from = (i * T + p.from - FROM + 4 * T + 1e-9) % (4 * T); return { id: p.id, from: round(from), to: round(from + p.to - p.from) }; })).sort((a, c) => a.from - c.from), u: () => 0 };
     return report(b, cycle(b, log, { rhythm, pose, levels: { ...ABS, external_oblique: 0.6, internal_oblique: 0.5 }, gear: () => [matGear(0, { length: 1.8, width: 0.9 })] }), log);
   },
 
