@@ -1,11 +1,11 @@
 // Жим с цепями и резиной, пуловеры со штангой, протракция лопаток.
-import { V, lerp, round, tempo } from './lib/kit.mjs';
+import { V, deg, lerp, rad, round, tempo } from './lib/kit.mjs';
 import { elbowTo } from './lib/body.mjs';
-import { handleAxis, onFloor, toChest, toFloor } from './lib/presses.mjs';
+import { handleAxis, onDecline, onFloor, toChest, toFloor } from './lib/presses.mjs';
 import { matGear } from './lib/supine.mjs';
 import { POWER, barTrack, bench, flat, lift, person } from './lib/barbench.mjs';
-import { chains, handleChain, hookOf, loopTracks, loops } from './lib/chainbench.mjs';
-import { FLAT } from './bench-press.mjs';
+import { arc, chains, handleChain, hookOf, loopTracks, loops, pressSkull, toLap } from './lib/chainbench.mjs';
+import { FLAT, LYING } from './bench-press.mjs';
 
 /** Повтор начинается там, где вариант узнаётся лучше всего. */
 const from = (id, list) => { const i = list.findIndex((p) => p.id === id); return tempo([...list.slice(i), ...list.slice(0, i)]); };
@@ -17,6 +17,11 @@ const STRONG = {
   from: { ...OVERHAND, y: 0.78 }, low: { x: 0.38, z: 0.195, until: toChest() }, high: { z: 0.02 }, back: 1.3, retract: [-16, -13], raise: -8, wrist: -18,
   rhythm: from('touch', [{ id: 'down', dur: 1.9 }, { id: 'touch', dur: 0.8 }, { id: 'up', dur: 1.0 }, { id: 'top', dur: 0.7 }]), levels: { ...CHEST, triceps: 0.55 }, track: barTrack,
 };
+/** Пуловер. */
+const LATS = { latissimus_dorsi: 1, teres_major: 0.8, pectoralis_major_sternocostal: 0.6, pectoralis_major_abdominal: 0.6, triceps_long: 0.5 };
+/** Прямая скамья, голова у самого её края. */
+const EDGE = { ...FLAT, from: -0.29 };
+const DECK = { top: 0.47, tilt: 15, width: 0.29, thick: 0.075, head: -0.33, length: 1.12 };
 
 export const moves = {
   // Тяжёлые цепи висят на короткой основной цепи: внизу большая их часть лежит на полу, наверху почти вся — на грифе
@@ -60,4 +65,40 @@ export const moves = {
     // скамья длиннее обычной: чем дальше за головой ножка, тем свободнее трубка проходит мимо предплечий
     gear: () => [{ kind: 'bench', ...FLAT, from: -0.5, length: 1.28, alone: true }, { kind: 'tubepress', r: 0.0095, rest: 0.6, grip: KNURL, foot: [0.17, -0.34] }],
   }),
+
+  // Полукруг от бёдер до положения за головой: руки почти прямые, кисти в 38 см друг от друга
+  'n295': (fig, log) => {
+    let low = 24;
+    return arc(flat(person(fig, 8), log, { bench: EDGE }), log, {
+      way: (u) => ({ a: lerp(180, low, u), bend: 15, half: 0.19, girdle: { protraction: lerp(2, 0, u), elevation: lerp(9, -6, u) } }),
+      tune: (solve, b) => { for (let i = 0; i < 6; i++) { const h = solve(1, 80); low -= deg(toLap(b, h) / 0.56); } log(`гриф на бёдрах: руки на ${low.toFixed(1)}° выше горизонтали`); },
+      rhythm: from('touch', [{ id: 'down', dur: 3.0 }, { id: 'touch', dur: 0.4 }, { id: 'up', dur: 2.6 }, { id: 'top', dur: 0.5 }]), levels: { ...LATS, deltoid_anterior: 0.45 },
+      gear: () => [{ kind: 'bench', ...EDGE, alone: true }, { kind: 'barbell', plates: [5] }],
+    });
+  },
+
+  // Скамья вниз головой, хват шире плеч, руки прямые: от отвесных до параллельных полу
+  'n863': (fig, log) => {
+    const b = person(fig, 14), G = onDecline(b, { deck: DECK, sink: LYING.sink, spine: LYING.arch }, log);
+    return arc(b, log, {
+      way: (u) => ({ a: lerp(180, 90, u), bend: 7, half: 0.36, girdle: { protraction: lerp(2, -4, u), elevation: lerp(9, -4, u) } }), side: 1.5,
+      rhythm: from('touch', [{ id: 'down', dur: 2.3 }, { id: 'touch', dur: 0.4 }, { id: 'up', dur: 1.6 }, { id: 'top', dur: 0.5 }]), levels: LATS, gear: () => [G, { kind: 'barbell', plates: [10] }],
+    });
+  },
+
+  // Локти согнуты и угол в них не меняется: от грифа над грудью до растяжения за головой
+  'n76': (fig, log) => arc(flat(person(fig, 12), log, { bench: EDGE }), log, {
+    way: (u) => ({ a: lerp(192, 78, u), bend: 60, half: 0.2, girdle: { protraction: lerp(0, -4, u), elevation: lerp(10, -4, u) } }), side: 0.35,
+    rhythm: from('touch', [{ id: 'down', dur: 2.3 }, { id: 'touch', dur: 0.4 }, { id: 'up', dur: 1.6 }, { id: 'top', dur: 1.0 }]), levels: LATS, gear: () => [{ kind: 'bench', ...EDGE, alone: true }, { kind: 'barbell', plates: [10] }],
+  }),
+
+  // В одном повторе два движения: узкий жим к груди и французский жим ко лбу
+  'n196': (fig, log) => {
+    const b = person(fig, 2), G = onDecline(b, { deck: { ...DECK, head: -0.42, length: 1.2 }, sink: LYING.sink, spine: LYING.arch }, log);
+    return pressSkull(b, log, {
+      half: 0.17, low: { z: 0.23 }, high: { z: 0.045 }, until: toChest(), elbow: (h) => elbowTo(h, V(-0.6, -1, 0.7), 40), start: { u: V(-0.45, -0.2, 0.85).normalize(), m: V(0, 1, 0), bend: 90, twist: -90, y: 0.8 },
+      rhythm: tempo([{ id: 'touch', dur: 0.35 }, { id: 'up', dur: 1.2 }, { id: 'top', dur: 0.4 }, { id: 'down', dur: 1.7 }, { id: 'touch', dur: 0.25 }, { id: 'up', dur: 1.15 }, { id: 'top', dur: 0.4 }, { id: 'down', dur: 1.7 }]), split: [1.75, 5.25],
+      levels: { triceps: 1, chest: 0.5, deltoid_anterior: 0.45 }, gear: (top) => [G, { kind: 'rack', width: 1.12, z: -0.47, hook: round(top - 0.09) }, { kind: 'barbell', plates: [10] }],
+    });
+  },
 };

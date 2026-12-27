@@ -1,5 +1,7 @@
 // Жим с цепями и резиной, пуловеры со штангой, протракция лопаток: как цепь ложится на пол, дуга прямых рук, подъём плеч.
-import { V, lerp, round } from './kit.mjs';
+import { V, lerp, rad, round } from './kit.mjs';
+import { SIDES, along, at, cm, elbowTo, toLine } from './body.mjs';
+import { cycle } from './cycle.mjs';
 
 // ---------- цепь на полу ----------
 /** Шаг тяжёлой цепи, высота середины лежащего звена и дуга, по которой цепь огибает втулку и карабин, м — как в src/body/gear/chainbench.ts. */
@@ -82,3 +84,83 @@ export function hookOf(h, lean) {
 const ACROSS = [0, 0, -Math.SQRT1_2, Math.SQRT1_2]; // ось опоры (местная y) — поперёк тела
 export const loopTracks = (p, x) => ({ loopR: [-x, round(p.y), round(p.z), ...ACROSS].map((v) => round(v, 1e5)), loopL: [x, round(p.y), round(p.z), ...ACROSS].map((v) => round(v, 1e5)) });
 export const loops = (x, { beam: [y, z], r, bar = 0.014, width = 0.034, thick = 0.0048, rest }) => ['R', 'L'].map((s) => ({ kind: 'band', loop: true, over: [{ at: [s === 'R' ? -x : x, y, z, ...ACROSS].map((v) => round(v, 1e5)), r }, { track: `loop${s}`, r: bar }], width, thick, rest }));
+
+// ---------- пуловер: гриф идёт по дуге вокруг плеч ----------
+/**
+ * Повтор, в котором руки ходят вокруг плеч одним куском: сгиб локтя не меняется. way(u) → { a, bend, half, girdle }: a — направление от плеча к грифу, ° (0 — к ногам, 90 — вверх, 180 — за голову),
+ * half — от середины грифа до кисти, girdle — лопатка. side — насколько локти смотрят в стороны (0 — точно поперёк хода рук). Руки сгибаются против хода: за головой предплечья чуть свисают.
+ * Подбор начинается с грифа у груди, как в жиме: иначе у почти прямых рук кисти переворачиваются; tune(solve, b) — подправить дугу до записи (например, чтобы гриф лёг на бёдра).
+ */
+export function arc(b, log, { way, side = 1, wrist = -10, stiff = 1, tune, rhythm, levels, gear, track }) {
+  let far = 0.55, r;
+  const solve = (u, iters = 50) => {
+    const { a, bend, half, girdle } = way(u), t = rad(a), n = V(0, Math.cos(t), -Math.sin(t)), pole = V(-side, 0, 0).sub(n);
+    for (const s of SIDES) Object.assign(b.arm[s], girdle);
+    r = b.reach('r', (h, [d]) => [at(h.hold, V(-half, h.shoulder.y + d * Math.sin(t), h.shoulder.z + d * Math.cos(t))), along(h.dir, V(-1, 0, 0)), (h.a.elbow - bend) * 4, elbowTo(h, pole, 40)], { extra: [[far, 0.3, 0.64]], wrist, stiff, iters });
+    far = r.extra[0];
+    b.mirror('r', ['arm']);
+    return b.hand('r');
+  };
+  b.aim('r', { u: V(-0.8, -0.3, 0.5).normalize(), m: V(0, 1, 0.1), bend: 95, twist: -90 });
+  for (let i = 0; i <= 12; i++) b.reach('r', (h) => [at(h.hold, V(-lerp(0.36, way(1).half, i / 12), h.shoulder.y + lerp(0.32, 0.55, i / 12), lerp(0.12, 0.02, i / 12))), along(h.dir, V(-1, 0, 0))], { wrist, iters: 80 });
+  const up = Array.from({ length: 41 }, (_, i) => i / 40).reduce((p, u) => (Math.abs(way(u).a - 90) < Math.abs(way(p).a - 90) ? u : p));
+  for (let i = 0; i < 3; i++) solve(up, 150);
+  tune?.(solve, b);
+  const say = (name, h) => log(`${name}: гриф ${h.hold.toArray().map(cm).join(' ')}, локоть ${h.elbow.toArray().map(cm).join(' ')}, плечо ${h.shoulder.toArray().map(cm).join(' ')}, ошибка ${r.error.toFixed(2)}, ${b.text()}`);
+  for (let i = 0; i <= 12; i++) solve(lerp(tune ? 1 : up, 0, i / 12));
+  for (let i = 0; i <= 24; i++) { const h = solve(i / 24); if (i % 12 === 0) say(['за головой', 'на полпути', 'конец'][i / 12], h); }
+  for (let i = 24; i >= 0; i--) solve(lerp(rhythm.u(0), 1, i / 24));
+  let worst = 0;
+  const res = cycle(b, log, { rhythm, levels, gear, pose: (u) => { const h = solve(u, 40); worst = Math.max(worst, r.error); return { at: { r: V(-way(u).half, h.hold.y, h.hold.z) }, tracks: track ? track(h, u) : { bar: [round(h.hold.y), round(h.hold.z)] } }; } });
+  log(`самая большая ошибка подбора ${worst.toFixed(1)}`);
+  return res;
+}
+/** Гриф ложится на переднюю сторону бёдер: сколько до них ещё, м. */
+export const toLap = (b, h, half = 0.24, r = 0.014) => toLine(b.surface(b.patch('lap', /^(thigh|pelvis|spine)/)), V(-half, h.hold.y, h.hold.z), V(half, h.hold.y, h.hold.z)).gap - r;
+
+// ---------- жим с переходом во французский жим ----------
+/**
+ * Два движения в одном повторе: жим к груди, потом плечо стоит на месте, а предплечья опускают гриф ко лбу. half — от середины грифа до кисти, low.z — где он касается груди,
+ * high.z — над чем он стоит на прямых руках; until — касание груди (как в lift), elbow — правило для локтя в жиме. Повтор начинается у лба: lay, rise, top — его пауза, подъём и верх.
+ */
+export function pressSkull(b, log, { half, low, high, until, elbow, wrist = -12, retract = [-14, -8], raise = -6, back = 1.8, start, rhythm, split, levels, gear }) {
+  const over = V(-1, 0, 0), set = (u) => { for (const s of SIDES) Object.assign(b.arm[s], { protraction: lerp(retract[0], retract[1], u), elevation: raise }); };
+  const press = (p, u, { extra = [], more = () => [], iters = 50 } = {}) => b.reach('r', (h, e) => [at(h.hold, p(e)), along(h.dir, over), elbow(h, u), more(h, e)], { extra, wrist, iters });
+  set(0);
+  b.aim('r', start);
+  let y = start.y, r;
+  for (let i = 0; i < 9; i++) { r = press(() => V(-half, y, low.z), 0, { iters: 150 }); b.mirror('r', ['arm']); if (i < 8) y -= until(b, V(-half, y, low.z)); }
+  const say = (name) => { const h = b.hand('r'); log(`${name}: гриф ${h.hold.toArray().map(cm).join(' ')}, локоть ${h.elbow.toArray().map(cm).join(' ')}, плечо ${h.shoulder.toArray().map(cm).join(' ')}, ошибка ${r.error.toFixed(2)}, ${b.text()}`); return h; };
+  say('у груди');
+  const spot = (u, top) => V(-half, lerp(y, top, u), lerp(low.z, high.z, Math.max(0, u) ** back)), guess = b.joint('upper_arm_r').y + 0.56;
+  for (let k = 1; k <= 10; k++) { set(k / 10); press(() => spot(k / 10, guess), k / 10); }
+  r = press(([h]) => spot(1, h), 1, { extra: [[guess, y + 0.05, guess + 0.2]], more: (h) => (h.a.elbow - 9) * 0.5, iters: 150 });
+  const top = r.extra[0];
+  b.mirror('r', ['arm']);
+  const h = say('наверху'), E = h.elbow.clone(), arm = { ...b.arm.r }, dy = h.hold.y - E.y, dz = E.z - h.hold.z, L = Math.hypot(dy, dz), from = Math.atan2(dz, dy);
+  // предплечья опускаются, пока гриф не коснётся лба
+  const P = b.surface(b.patch('skull', /^(head|neck)/)), on = (a) => V(-half, E.y + L * Math.cos(a), E.z - L * Math.sin(a)), gap = (a) => { const p = on(a); return toLine(P, V(-0.1, p.y, p.z), V(0.1, p.y, p.z)).gap - 0.014; };
+  let to = from + 0.3;
+  while (gap(to) > 0.002 && to < 2.6) to += 0.002;
+  const skull = (u, iters = 50) => { set(1); return b.reach('r', (k) => [at(k.hold, on(lerp(to, from, u))), along(k.dir, over), at(k.elbow, E, 400)], { wrist, iters }); };
+  for (let k = 1; k <= 12; k++) r = skull(1 - k / 12);
+  b.mirror('r', ['arm']);
+  say('у лба');
+  log(`у лба: предплечье отклонено на ${((to * 180) / Math.PI).toFixed(0)}°, гриф ${on(to).toArray().map(cm).join(' ')}`);
+  let worst = 0;
+  const { total } = rhythm, near = (t) => { const x = ((t % total) + total) % total; return x < split[0] || x >= split[1]; };
+  b.arm.r = arm;
+  for (let k = 0; k <= 12; k++) skull(1 - k / 12);
+  const res = cycle(b, log, {
+    rhythm, levels, gear: () => gear(top),
+    pose: (u, t) => {
+      const lob = near(t), p = lob ? on(lerp(to, from, u)) : spot(u, top);
+      if (lob) r = skull(u, 40); else { set(u); r = press(() => p, u, { iters: 40 }); }
+      worst = Math.max(worst, r.error);
+      b.mirror('r', ['arm']);
+      return { at: { r: p }, tracks: { bar: [round(p.y), round(p.z)] } };
+    },
+  });
+  log(`самая большая ошибка подбора ${worst.toFixed(1)}`);
+  return res;
+}
