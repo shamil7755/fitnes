@@ -2,7 +2,10 @@
 import { cycle } from './lib/cycle.mjs';
 import { taking } from './lib/body.mjs';
 import { mat } from './lib/deadbug-prone.mjs';
-import { AHEAD, Body, F, SIDES, V, X, armTo, cm, flip, fromTop, legSpan, lerp, lowPlank, minimize, mixAll, onForearms, openHand, rad, reverse, shape, shoulders, sideDip, straight, tempo, turnOf, weight, xyz } from './lib/plankwork.mjs';
+import { moves as PUSHUPS } from './pushups.mjs';
+import { plankHop } from './lib/plankwork-hop.mjs';
+import { widow } from './lib/plankwork-widow.mjs';
+import { AHEAD, Body, F, SIDES, V, X, armTo, cm, flip, fromTop, legSpan, lerp, lowPlank, minimize, mixAll, onForearms, onToes, openHand, part, rad, reverse, shape, shoulders, sideDip, straight, tempo, turnOf, walkOut, weight, wristOf, xyz } from './lib/plankwork.mjs';
 
 const CORE = { rectus_abdominis: 1, external_oblique: 0.55, internal_oblique: 0.55, transversus_abdominis: 0.55 };
 const OBLIQUE = { rectus_abdominis: 0.8, external_oblique: 1, internal_oblique: 1, transversus_abdominis: 0.7 };
@@ -68,6 +71,38 @@ export const moves = {
     const rhythm = tempo([{ id: 'hold', dur: 3 }, { id: 'down', dur: 1.8 }, { id: 'touch', dur: 0.5 }, { id: 'up', dur: 1.7 }]);
     return cycle(b, log, { rhythm, pose: (u, t) => { R.pose(u, 0.4 * breath(t, 3)); }, gear: () => [mat(0.36, 1.95, 0.72)], levels: { gluteus_maximus: 1, hamstring: 0.85, lower_back: 0.5, triceps: 0.45, deltoid_posterior: 0.5, deltoid_lateral: 0.4 } });
   },
+
+  // ---------- на четвереньках ----------
+  // Колени всё время висят над полом: спина округляется, ладони толкают пол
+  'n1563': (fig, log) => {
+    const T = onToes(fig, log), { b } = T, FLAT = { line: { spine: [0, 0, 0, 0, 0], neck: [-3, -4, -4], protraction: 4, elevation: -2 }, knee: 0.045, lead: 0.01, sole: 74 }, CAT = { line: { spine: [13, 15, 15, 14, 12], neck: [12, 13, 12], protraction: 19, elevation: 2 }, knee: 0.055, lead: -0.035, sole: 71 };
+    const pose = (u) => T.set({ line: mixAll(FLAT.line, CAT.line, u), knee: lerp(FLAT.knee, CAT.knee, u), lead: lerp(FLAT.lead, CAT.lead, u), sole: lerp(FLAT.sole, CAT.sole, u) });
+    for (const u of [0, 0.25, 0.5, 0.75, 1]) { const r = pose(u); log(`${u}: ошибка ${r.error.toFixed(2)}, таз ${xyz(b.hips())}, плечо ${xyz(b.joint('upper_arm_r'))}, колено ${xyz(b.joint('shin_r'))} сгиб ${r.leg.knee.toFixed(0)}°, над ковриком ${cm(b.gap(b.patch('колено спереди'), { x: 0, y: 1, z: 0 }, F))} см, локоть ${r.arm.bend.toFixed(1)}°, предплечье ${r.arm.supination.toFixed(0)}°, запястье ${wristOf(b, 'r').map((v) => v.toFixed(0)).join('/')}`); }
+    return cycle(b, log, { rhythm: fromTop(0.8, 1.8, 0.5, 1.6), pose: (u) => { pose(u); }, gear: () => [mat(-0.2, 1.7, 0.7)], levels: { ...CORE, rectus_abdominis: 1, external_oblique: 0.45, internal_oblique: 0.45, transversus_abdominis: 0.6, deltoid_anterior: 0.5, quadriceps: 0.5, serratus_anterior: 0.35, trapezius_lower: 0.2 } });
+  },
+
+  // ---------- с перемещением рук и ног ----------
+  // Стопы стоят, ладони шагами уходят вперёд до планки и возвращаются. Шаги — из пилатеса (pilates-push-up-prep), без отжимания и вставания
+  'n1156': (fig, log) => walkOut(PUSHUPS['pilates-push-up-prep'](fig, () => {}), log, { fold: 0.4, plank: 0.8, from: 0.26, levels: { ...CORE, rectus_abdominis: 1, deltoid_anterior: 0.5, serratus_anterior: 0.35, triceps: 0.3, hamstring: 0.3 } }),
+
+  // Колено идёт под животом к противоположной руке и скользит по предплечью к локтю, спина округляется; стороны меняются
+  'n1323': (fig, log) => {
+    const W = widow(fig, log, {
+      near: { spine: [6, 6, 6, 6, 5], neck: [0, 0, 0], protraction: 13, elevation: -3, high: 0.378, lead: 0.02, turn: 38, side: 0.07 },
+      end: { spine: [11, 12, 11, 9, 6], neck: [3, 3, 3], protraction: 17, elevation: -1, high: 0.402, lead: 0.022, turn: 40, side: 0.085 },
+      from: 0.68, sole: 50,
+    }), { b } = W;
+    const rhythm = taking([{ id: 'up', dur: 1.2 }, { id: 'top', dur: 0.9 }, { id: 'down', dur: 1.2 }, { id: 'touch', dur: 0.5 }], { first: 1 }), lean = weight(rhythm);
+    const pose = (t) => {
+      const p = rhythm.phases.find((q) => t < q.to) ?? rhythm.phases.at(-1), s = p.side;
+      return [s, W.pose(Math.min(1, rhythm.u(t, s)), p.id === 'top' ? part(t, p.from, p.from + 0.65) : p.id === 'down' ? 1 : 0, s, lean(t))];
+    };
+    for (const t of [2.7, 3.1, 3.4, 3.8, 4.1, 4.7, 5.0, 5.3]) { const [s, r] = pose(t); log(`${t}: ${W.text(s, r)}`); }
+    return cycle(b, log, { rhythm, pose: (u, t) => { pose(t); }, gear: () => [mat(-0.5, 1.95, 0.72)], levels: { ...CORE, external_oblique: 0.7, internal_oblique: 0.7, deltoid_anterior: 0.5, quadriceps: 0.4, iliacus: 0.35, psoas_major: 0.35, serratus_anterior: 0.35 } });
+  },
+
+  // Ладони стоят, обе стопы разом прыгают к рукам и обратно
+  'n1231': (fig, log) => plankHop(fig, log, { levels: { ...CORE, rectus_abdominis: 0.9, quadriceps: 0.6, iliacus: 0.35, psoas_major: 0.35, deltoid_anterior: 0.45, calves: 0.4, serratus_anterior: 0.3, gluteal: 0.3 }, gear: [mat(-0.5, 1.95, 0.72)] }),
 
   // ---------- на боку ----------
   // Таз опускается почти до коврика и поднимается чуть выше прямой линии

@@ -4,10 +4,10 @@ import * as THREE from 'three';
 import { V, lerp, rad, s5, tempo } from './kit.mjs';
 import { Body, SIDES, X, Y, at, cm, flip, flipQ, spin, xyz } from './body.mjs';
 import { dress, openHand, planted } from './hands.mjs';
-import { armTo, wristOf } from './flow-limbs.mjs';
-import { FIST, armPart, forearm, handPart, lowest, onForearms, profile, shoulders, straight } from './prone.mjs';
+import { armTo, legBy, wristOf } from './flow-limbs.mjs';
+import { FIST, armPart, between, forearm, handPart, lowest, onForearms, profile, shoulders, straight, tiptoe } from './prone.mjs';
 import { minimize, root } from './solve.mjs';
-import { F, armSpan, legSpan, palmDown, shape } from './yoga-floor.mjs';
+import { F, SHIN, THIGH, armSpan, elbowBack, footTurn, legSpan, palmDown, shape } from './yoga-floor.mjs';
 import { FORE, UPPER, arc, legMix, side, sideQ, twoHands } from './deadbug-prone.mjs';
 
 export { F, SIDES, V, arc, cm, lerp, rad, side, sideQ, xyz };
@@ -163,6 +163,99 @@ export function sideDip(fig, log) {
   b.setArm('r', { flexion: 0, abduction: 8, rotation: 0, elbow: 14, supination: -90 });
   const place = (u, iters = 25) => { stand(u, tilt); const p = prop(iters); stand(u, tilt); const a = lay(u, 30); return { prop: p, hand: a, over: over(), lean: last, tilt: tilt * (1 - u) }; };
   return { b, place, tilt };
+}
+
+/** Стопа при голени вдоль shin и оси колена axis (для правой): point — насколько вытянут носок, °. */
+function footOf(fig, shin, axis, point) {
+  const f = shin.clone().cross(axis).normalize(), c = Math.cos(rad(point)), k = Math.sin(rad(point));
+  return footTurn(fig, f.clone().multiplyScalar(c).addScaledVector(shin, k), shin.clone().multiplyScalar(-c).addScaledVector(f, k));
+}
+/** 0 в начале и в конце пути, 1 — чуть позже середины, когда колено под тазом. k — доля пути, уже сглаженная s5: горб считается по времени, поэтому движение остаётся плавным. */
+export const midway = (k) => { let a = 0, c = 1; for (let i = 0; i < 30; i++) { const m = (a + c) / 2; if (s5(m) < k) a = m; else c = m; } return Math.sin(Math.PI * a ** 1.3) ** 2; };
+/**
+ * Нога из планки (k = 0) проносит колено вперёд, под грудь (k = 1). Бедро длиннее, чем таз над полом, поэтому на полпути колено уходит наружу на wide, м, и не цепляет пол.
+ * spot — { p, q, toes } опорной стопы; free — { thigh, shin — направления, point — носок } в конце (для правой); fold — пятка подтягивается вверх; knee в ответе — сгиб колена.
+ */
+export function kneeThrough(b, s, spot, free, k, { wide = 0.2, fold = 0.3, inward = 0.25, clear = 0.02, toes = 8 } = {}) {
+  const w0 = b.world(), M = w0[b.rig.joints[b.id('thigh_' + s)].parent], H = b.joint('thigh_' + s, w0), one = s === 'r' ? 1 : -1;
+  const r0 = legBy(b, s, { ...spot, axis: V(1, 0, 0) }, M);
+  if (k <= 0) return r0;
+  const w = b.world(), K = b.joint('shin_' + s, w), A = b.joint('foot_' + s, w), t0 = side(s, K.clone().sub(H)).normalize(), s0 = side(s, A.clone().sub(K)).normalize(), t1 = free.thigh.clone().normalize(), bump = midway(k);
+  // путь колена в плане — от места в планке к месту под грудью с выносом наружу, высота — по длине бедра
+  const x = lerp(t0.x, t1.x, k) - (wide / THIGH + (t0.x + t1.x) / 2) * bump, z = lerp(t0.z, t1.z, k), t = V(x, -Math.sqrt(Math.max(0, 1 - x * x - z * z)), z);
+  const h = arc(s0, free.shin, k).add(V(inward * bump, fold * bump, 0)).normalize(), axis = t.clone().cross(h);
+  const kf = k ** 1.4, q1 = footOf(b.fig, h, axis.clone().addScaledVector(X, 0.3 * (1 - Math.min(1, axis.length())) ** 2).normalize(), free.point ?? 30);
+  const p = side(s, t.clone().multiplyScalar(THIGH).addScaledVector(h, SHIN)).add(H), q = spot.q.clone().slerp(sideQ(s, q1), kf), curl = sideQ(s, q1.clone().multiply(spin(X, toes)));
+  const put = () => legBy(b, s, { p, q, toes: spot.toes.clone().slerp(curl, kf), axis: side(s, axis.clone()).multiplyScalar(one) }, M);
+  let out = put();
+  const low = b.gap(b.patch('стопа ' + s, new RegExp(`^(foot|toes|shin)_${s}`)), Y, F), want = Math.min(1, k * 60) * clear;
+  if (low < want) { p.y += want - low; out = put(); }
+  return { ...out, low, lift: Math.max(0, want - low) };
+}
+
+export const TALL = { spine: [1, 1, 1, 1, 1], neck: [-3, -3, -3], protraction: 9, elevation: -4 };
+/**
+ * Планка на прямых руках: ладони palm (для правой) стоят, плечи на lead впереди них, тело прямое. Находит, где стоят носки. sole — наклон подошвы, knee и bend — сгиб колен и локтей.
+ * Возвращает { toe, pitch, shift, chest, hips }: места груди и таза пригодятся, чтобы двигать тело между опорами.
+ */
+export function tallPlank(b, { palm, foot = { x: 0.085 }, sole = 62, knee = 4, bend = 3, lead = 0.015, line = TALL }, log) {
+  const { fig } = b, far = armSpan(fig, bend), up = V(0, palm.p.y + 0.53, palm.p.z + lead);
+  let toe = tiptoe(fig, { z: palm.p.z - 1.3, floor: F, ...foot }), leg;
+  shape(b, line);
+  b.pitch = 76; b.setArms({ flexion: 80, abduction: 10, rotation: 0, elbow: 8, supination: -120 });
+  for (let i = 0; i < 10; i++) {
+    leg = between(b, { up, toe, knee });
+    const arm = armTo(b, 'r', { ...palm, pole: elbowBack(90, 25) }, { straight: -6 }); b.mirror('r', ['arm']);
+    const S = b.joint('upper_arm_r');
+    up.y += palm.p.y + Math.sqrt(far ** 2 - (S.x - palm.p.x) ** 2 - (S.z - palm.p.z) ** 2) - S.y; up.z += palm.p.z + lead - S.z;
+    toe = tiptoe(fig, { floor: F, ...foot, z: toe.ball.z + b.joint('foot_r').z - toe.on(sole).p.z });
+    if (i === 9) log?.(`планка: наклон ${b.pitch.toFixed(1)}°, подошва ${leg.lift.toFixed(0)}°, колено ${leg.knee.toFixed(1)}°, от прямой, мм ${JSON.stringify(straight(b))}, плечо ${xyz(S)}, таз ${xyz(b.hips())}, локоть ${arm.bend.toFixed(1)}°, предплечье ${arm.supination.toFixed(0)}°, запястье ${wristOf(b, 'r').map((v) => v.toFixed(0)).join('/')}`);
+  }
+  between(b, { up, toe, knee });
+  return { toe, pitch: b.pitch, shift: b.shift.clone(), chest: b.joint('neck_01'), hips: b.hips(), up };
+}
+
+/**
+ * Упор на ладонях и носках с согнутыми ногами: колени висят над ковриком. set({ line, sole, knee, lead }) — ставит корпус: line — спина, шея и лопатки,
+ * sole — наклон подошвы, knee — кожа колена над ковриком, м, lead — плечи впереди ладоней, м. base — от коленей до ладоней.
+ */
+export function onToes(fig, log, { base = 0.48, hand = 0.19, foot = 0.095, bend = 3, sole = 72 } = {}) {
+  const b = new Body(fig), H = openHand(fig, { spread: 4 }, log), palm = palmDown(H, { x: hand, z: base / 2, yaw: 6 }), far = armSpan(fig, bend), shin = 0.398;
+  dress(b, H);
+  const probe = tiptoe(fig, { x: foot, z: 0, floor: F }), toe = tiptoe(fig, { x: foot, floor: F, z: -base / 2 - shin - probe.on(sole).p.z }), front = b.patch('колено спереди', /^(shin|thigh)(_ease\d)?_r/, (p, n) => n[2] > 0.1 && p[1] > 0.3 && p[1] < 0.52);
+  let skin = 0.045, arm, leg; // от оси колена до кожи под ним
+  const set = ({ line, sole: a = sole, knee, lead = 0 }) => {
+    shape(b, line);
+    const t = toe.on(a), put = ([p, y, z]) => { b.pitch = p; b.shift.y = y / 100; b.shift.z = z / 100; }, step = () => (leg = b.legTo('r', { ...t, pole: V(-0.05, -0.4, 1) }));
+    let m;
+    for (let i = 0; i < 3; i++) {
+      m = minimize([b.pitch, b.shift.y * 100, b.shift.z * 100], (v) => { put(v); step(); const w = b.world(), S = b.joint('upper_arm_r', w); return [(S.distanceTo(palm.p) - far) * 1000, (S.z - palm.p.z - lead) * 1000, (b.joint('shin_r', w).y - F - skin - knee) * 1000]; }, [], { iters: 20, h: 1e-3 });
+      put(m.x); step(); b.mirror('r', ['leg']);
+      arm = armTo(b, 'r', { ...palm, pole: elbowBack(90, 25) }, { straight: -6 }); b.mirror('r', ['arm']);
+      skin += knee - (b.gap(front, Y, F));
+    }
+    return { error: Math.sqrt(m.cost), arm, leg };
+  };
+  b.pitch = 88; b.hipsAt(V(0, 0.5, -base / 2));
+  b.setArms({ flexion: 85, abduction: 6, elbow: 6, supination: -120 });
+  return { b, set, palm, toe };
+}
+
+/**
+ * Только шаги ладоней из готового движения res (стойка → наклон → шагами в упор → отжимание → назад): наклон с ладонями на полу, шаги вперёд, планка, шаги обратно.
+ * fold и plank — паузы у стоп и в планке, с; from — с какой доли пути вперёд начинается цикл (этот кадр — на картинке).
+ */
+export function walkOut(res, log, { fold, plank, from, levels }) {
+  const FPS = 15, at = (t) => Math.round(t * FPS), P = res.tempo.phases, find = (id, last) => (last ? [...P].reverse() : P).find((p) => p.id === id), cut = (p) => res.frames.slice(at(p.from), at(p.to));
+  const [mid, back, first] = [find('out'), find('back'), find('out', true)], hold = (f, t) => Array(at(t)).fill(f), rest = res.frames[at(mid.to)], bow = res.frames[at(back.to)];
+  const parts = [['down', [...cut(first), ...cut(mid)]], ['touch', hold(rest, plank)], ['up', cut(back)], ['top', hold(bow, fold)]], list = parts.flatMap(([, f]) => f), n = list.length, lead = Math.round(parts[0][1].length * from);
+  const all = parts.map(([id, f]) => ({ id, n: f.length })), phases = [{ id: 'down', n: all[0].n - lead }, ...all.slice(1), { id: 'down', n: lead }];
+  let t = 0;
+  const spans = phases.map((p) => ({ id: p.id, from: Math.round(t / FPS * 1e4) / 1e4, to: Math.round((t += p.n) / FPS * 1e4) / 1e4 })), total = n / FPS;
+  const u = (x) => { const k = ((((x % total) + total) % total) * FPS + lead) % n, [d, p, w] = all.map((a) => a.n); return k < d ? 1 - s5(k / d) : k < d + p ? 0 : k < d + p + w ? s5((k - d - p) / w) : 1; };
+  const frames = Array.from({ length: n }, (_, i) => ({ ...list[(i + lead) % n], t: i / FPS }));
+  log(`шаги ладоней: ${total.toFixed(2)} с, вперёд ${(all[0].n / FPS).toFixed(1)} с, назад ${(all[2].n / FPS).toFixed(1)} с`);
+  return { frames, tempo: { total, phases: spans, u }, extra: { levels, gear: res.extra.gear } };
 }
 
 export { Body, X, Y, armSpan, armTo, at, flip, flipQ, legSpan, lowest, minimize, onForearms, openHand, palmDown, planted, root, shape, shoulders, spin, straight, tempo, twoHands, wristOf };
