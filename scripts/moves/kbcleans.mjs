@@ -241,9 +241,9 @@ export const moves = {
   // Оба полёта — один и тот же путь туда и обратно: рука проходит между рукоятью и плечом
   'n506': (fig, log) => {
     const pull = { ...ARM.low, roll: 6, flat: 0, px: -0.35, py: -0.2, pz: -1 }, grab = { ...pull, x: 0.055, y: -0.2, z: 0.33, tug: 0.3, open: 0.8 };
-    const over = { ...pull, x: 0.05, y: 0, z: 0.235, px: -0.4, py: -0.5, open: 1 }, behind = { ...PALM, palm: 0.1, roll: 40, x: 0.04, y: 0.05, z: 0.16, px: -0.45, py: -0.9, pz: -0.45 }, under = { ...PALM, palm: 0.5, roll: 120, x: -0.02, y: -0.06, z: 0.2, pz: -0.35 };
+    const over = { ...pull, x: 0.05, y: 0, z: 0.235, px: -0.4, py: -0.5, open: 1 }, behind = { ...PALM, palm: 0.05, open: 1, roll: 72, x: 0.04, y: 0.05, z: 0.16, px: -0.45, py: -0.9, pz: -0.45 }, under = { ...PALM, palm: 0.35, open: 1, roll: 126, x: -0.02, y: -0.015, z: 0.205, pz: -0.35 };
     return bells(fig, log, {
-      kg: 12, feet: NARROW, levels: CLEAN, air: [[0.62, 1], [2.55, 2.93]], rest: { ball: [-0.55, 0.1, 0.83], axis: [-0.83, 0, -0.55] },
+      kg: 12, feet: NARROW, levels: CLEAN, air: [[0.62, 1], [2.55, 2.93]], calm: [[0.62, 1.25], [2.38, 2.93]], rest: { ball: [-0.55, 0.1, 0.83], axis: [-0.83, 0, -0.55] },
       keys: [
         { t: 0, name: 'у пола', stop: true, ...BODY.floor, r: { ...ARM.low, floor: [0, 0.02] }, l: FREE.out },
         { t: 0.26, name: 'у коленей', ...BODY.knees, r: { x: ONE.knees, z: -0.02, long: 0.995, roll: 34 } },
@@ -275,9 +275,9 @@ export const moves = {
   'n523': (fig, log) => {
     const X = 0.147, low = { ...ARM.low, roll: 0, px: -1, py: 0.1, pz: -0.4, up: -4, slant: 1 }, pull = { ...low, px: -0.7, py: -0.24, pz: -0.83 }, cup = { ...low, flat: 0, roll: 120, palm: 1, nx: 0.6, ny: 0.75, nz: -0.24, ax: 0.74, ay: -0.62, az: -0.08, px: -0.35, py: -1, pz: 0, pr: 6, up: -3 };
     const CUP = { ...cup, x: 0.19, y: -0.03, z: 0.35 };
-    const grab = { ...pull, x: X, y: -0.2, z: 0.37, tug: 0.3, open: 0.8 }, over = { ...pull, x: 0.11, y: -0.03, z: 0.3, open: 1 }, aside = { ...cup, roll: 40, palm: 0.2, x: 0.05, y: 0.01, z: 0.26, px: -0.6, py: -0.9, pz: -0.4 }, under = { ...cup, palm: 0.6, x: 0.07, y: -0.08, z: 0.32, px: -0.6, py: -0.9 };
+    const grab = { ...pull, x: X, y: -0.2, z: 0.37, tug: 0.3, open: 0.8 }, over = { ...pull, roll: 10, x: 0.11, y: -0.03, z: 0.3, open: 1 }, aside = { ...cup, roll: 48, palm: 0.1, open: 1, x: 0.05, y: 0.01, z: 0.26, px: -0.6, py: -0.9, pz: -0.4 }, under = { ...cup, palm: 0.5, open: 1, x: 0.07, y: -0.08, z: 0.32, px: -0.6, py: -0.9 };
     return bells(fig, log, {
-      kg: 16, gear: 'swingbell', hands: 'one', slants: [1, 27], feet: stance({ x: 0.27, yaw: 28, knee: 31 }), levels: { ...PAIR, front_deltoids: 0.55 }, air: [[0.64, 1], [2.5, 2.86]], rest: { ball: [0, 0.17, 0.98], axis: [-1, 0, 0] },
+      kg: 16, gear: 'swingbell', hands: 'one', slants: [1, 27], feet: stance({ x: 0.27, yaw: 28, knee: 31 }), levels: { ...PAIR, front_deltoids: 0.55 }, air: [[0.64, 1], [2.5, 2.86]], calm: [[0.64, 1.25], [2.33, 2.86]], rest: { ball: [0, 0.17, 0.98], axis: [-1, 0, 0] },
       keys: [
         { t: 0, name: 'у пола', stop: true, ...BODY.floor, ...EVEN, lean: 56, nod: -32, heel: 0, r: { ...low, floor: [0.043, 0.02] } },
         { t: 0.27, name: 'у коленей', ...BODY.knees, ...EVEN, lean: 46, nod: -26, r: { ...low, x: X, z: 0.02, long: 0.995 } },
@@ -307,7 +307,7 @@ export const moves = {
 
   // Гантели стоят на полу снаружи стоп; руки прямые, пока ноги не разогнулись до носков, потом быстрый подсед под гантели
   'n225': (fig, log) => bells(fig, log, {
-    kg: 16, gear: 'dumbbells', hands: 'm', slants: [8, 12], feet: stance({ x: 0.175, yaw: 15, knee: 22 }), levels: JUMP,
+    kg: 16, gear: 'dumbbells', hands: 'm', slants: [8, 12], feet: stance({ x: 0.175, yaw: 15, knee: 22 }), levels: JUMP, calm: [[0.49, 1.14]],
     keys: [
       { t: 0, name: 'у пола', stop: true, ...BODY.floor, ...EVEN, lean: 70, nod: -42, r: { ...HAMMER.low, pr: 11, up: -7, floor: [0.34, 0.03] } },
       { t: 0.34, name: 'у коленей', ...BODY.knees, ...EVEN, knee: 46, lean: 56, r: { x: -0.145, z: 0, long: 1 } },
@@ -335,7 +335,7 @@ export const moves = {
   'n1142': (fig, log) => {
     const hang = { ...BODY.knees, ...EVEN, knee: 27, lean: 50, nod: -30, heel: 0, air: 0, r: { ...HAMMER.low, x: -0.095, z: 0.01, long: 1 } };
     return bells(fig, log, {
-      kg: 12, gear: 'dumbbells', hands: 'm', slants: [8, 12], feet: stance({ x: 0.15, yaw: 12, knee: 18 }), levels: JUMP,
+      kg: 12, gear: 'dumbbells', hands: 'm', slants: [8, 12], feet: stance({ x: 0.15, yaw: 12, knee: 18 }), levels: JUMP, calm: [[0.32, 0.88]],
       keys: [
         { t: 0, name: 'у коленей', stop: true, ...hang },
         { t: 0.3, name: 'у бёдер', ...BODY.thighs, ...EVEN, knee: 19, lean: 24, r: { x: -0.095, z: 0.03, long: 1 } },
@@ -359,7 +359,7 @@ export const moves = {
   'n1586': (fig, log) => {
     const over = { ...ARM.low, roll: 0, flat: 1, px: -1, py: 0.2, pz: -0.4 }, low = { ...over, roll: 18 }, high = { ...over, roll: 25, x: -0.015, y: 0.634, z: 0.01, px: -1, py: 0, pz: 0.2, wrist: -8, pr: 0, up: 13 };
     return bells(fig, log, {
-      kg: 16, gear: 'dumbbells', slants: [8, 12], feet: stance({ x: 0.27, yaw: 26, knee: 32 }), levels: SNATCH,
+      kg: 16, gear: 'dumbbells', slants: [8, 12], feet: stance({ x: 0.27, yaw: 26, knee: 32 }), levels: SNATCH, calm: [[0.6, 1.24]],
       keys: [
         { t: 0, name: 'у пола', stop: true, ...BODY.floor, lean: 68, nod: -41, side: -5, r: { ...low, pr: 11, up: -7, floor: [0, 0.05] }, l: FREE.out },
         { t: 0.34, name: 'у коленей', ...BODY.knees, knee: 46, lean: 52, r: { x: 0.15, z: 0.05, long: 0.998 } },
@@ -367,8 +367,8 @@ export const moves = {
         { t: 0.6, name: 'разгибание', ...BODY.tall, knee: 8, lean: 6, heel: 9, r: { ...low, roll: 8, flat: 0.8, x: 0.12, z: 0.2, long: 0.99, up: 2 } },
         { t: 0.66, name: 'на носках', ...BODY.tall, heel: 26, r: { ...over, flat: 0.6, x: 0.1, y: -0.455, z: 0.255, px: -0.8, pz: -0.6, up: 10, speed: [null, 2.1, null] } },
         { t: 0.78, name: 'локоть высоко', ...BODY.tall, knee: 12, lean: 1, heel: 18, r: { ...over, flat: 0.25, x: 0.035, y: -0.18, z: 0.265, py: 0.6, pz: -0.2, up: 12 } },
-        { t: 0.87, name: 'локоть под рукоять', ...BODY.stand, knee: 33, lean: 6, heel: 9, r: { ...over, flat: 0.1, x: 0.005, y: 0.07, z: 0.27, py: 0, pz: 0.05, up: 12 }, l: { ...FREE.out, ux: 0.65, uy: -0.7, uz: 0 } },
-        { t: 0.96, name: 'под гантель', ...BODY.soft, knee: 57, lean: 11, heel: 2, r: { ...over, flat: 0, x: -0.01, y: 0.32, z: 0.22, px: -0.8, py: -0.6, pz: 0.2, up: 12 }, l: { ...FREE.out, ux: 0.75, uy: -0.6, uz: 0.1 } },
+        { t: 0.87, name: 'локоть под рукоять', ...BODY.stand, knee: 33, lean: 6, heel: 9, r: { ...over, flat: 0.1, x: 0.005, y: 0.07, z: 0.27, py: 0.3, pz: 0.05, up: 12 } },
+        { t: 0.96, name: 'под гантель', ...BODY.soft, knee: 57, lean: 11, heel: 2, r: { ...over, flat: 0, x: -0.01, y: 0.32, z: 0.22, px: -0.9, py: -0.2, pz: 0.2, up: 12 }, l: { ...FREE.out, ux: 0.75, uy: -0.6, uz: 0.1 } },
         { t: 1.08, name: 'приём', ...BODY.soft, knee: 78, lean: 16, heel: 0, nod: -9, r: high },
         { t: 1.24, name: 'полуприсед', knee: 86, lean: 19, nod: -11, stop: true },
         { t: 1.95, name: 'стойка', stop: true, ...BODY.stand, nod: -2, l: FREE.side }, { t: 2.55, stop: true },
