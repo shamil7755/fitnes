@@ -44,12 +44,15 @@ export const foot = (x, z = 0, yaw = 14, knee = yaw + 5) => ({ x, z, yaw, knee }
 const planted = (s, f, y = 0, heel = 0) => ({ x: f.x, z: f.z, y, yaw: f.yaw, heel, pole: V((s === 'r' ? -1 : 1) * Math.sin(rad(f.knee)), 0, Math.cos(rad(f.knee))) });
 
 export class Lifter {
-  /** half — кисть от середины грифа, slant — насколько наискось гриф лежит в ладони, share — вес штанги в долях веса тела, feet — стойка в тяге: foot() или { r, l }. */
-  constructor(fig, log, { half = 0.31, slant = 10, share = 0.6, feet = foot(0.14), open = OPEN } = {}) {
-    const b = new Body(fig, { slant }), loose = drape(fig, open), palm = fig.meta.anchors.palm_r.offset;
+  /**
+   * half — кисть от середины грифа, slant — насколько наискось гриф лежит в ладони, share — вес штанги в долях веса тела, feet — стойка в тяге: foot() или { r, l };
+   * closed — свой закрытый хват { grip, offset } из gripFor(): для широкого хвата, где гриф лежит в ладони наискось.
+   */
+  constructor(fig, log, { half = 0.31, slant = 10, share = 0.6, feet = foot(0.14), open = OPEN, closed = null } = {}) {
+    const b = new Body(fig, { slant }), loose = drape(fig, open), own = closed ?? { grip: GRIP, offset: fig.meta.anchors.palm_r.offset };
     Object.assign(this, { fig, b, log, half, share, feet: feet.r ? feet : { r: feet, l: feet }, hz: 0 });
     /** Хват: 0 — кулак закрыт, 1 — гриф на пальцах раскрытой кисти. */
-    this.hold = (k) => b.grasp({ grip: blend(GRIP, loose.grip, k), offset: palm.map((v, i) => lerp(v, loose.offset[i], k)), slant: lerp(slant, loose.slant, k) });
+    this.hold = (k) => b.grasp({ grip: blend(own.grip, loose.grip, k), offset: own.offset.map((v, i) => lerp(v, loose.offset[i], k)), slant: lerp(slant, loose.slant, k) });
     this.legs = thin(b.patch('front', /^(pelvis|spine_0[123]|thigh|shin|foot)/, (p, q) => q[2] > -0.3), 5);
     this.front = thin(b.patch('belly', /^(pelvis|spine|thigh)/, (p, q) => q[2] > -0.1 && Math.abs(p[0]) < 0.3), 4);
     this.delts = thin(b.patch('delts', /^(spine|scapula|clavicle|upper_arm)/, (p) => p[1] > 1.1), 3);
@@ -65,7 +68,7 @@ export class Lifter {
 
   /**
    * Поставить тело: v = { lean, neck, girdle, feet: { r, l } как у Body.step, knee — сгиб колен или y — высота таза, z — таз вдоль, а без него
-   * over — на сколько тяжесть впереди середины стоп }; load() → где сейчас гриф. Возвращает ноги.
+   * over — на сколько тяжесть впереди середины стоп, или rail — где направляющие машины: тогда тело встаёт так, чтобы гриф load() был на них }; load() → где сейчас гриф. Возвращает ноги.
    */
   put(v, load) {
     const { b } = this;
@@ -81,7 +84,7 @@ export class Lifter {
     let z = this.hz, z0 = z, e0 = 0, k = 0.9, legs;
     for (let i = 0; i < 14; i++) { // шаг ограничен: далеко от стоп ноги не достают, и поиск мог бы улететь
       legs = set(z);
-      const e = b.com([[this.share, load()]]).z - goal;
+      const e = v.rail === undefined ? b.com([[this.share, load()]]).z - goal : load().z - v.rail;
       if (Math.abs(e) < 2e-6) break;
       if (i) { const d = (e - e0) / (z - z0); if (d > 0.2 && d < 3) k = d; }
       z0 = z; e0 = e;
@@ -101,10 +104,10 @@ export class Lifter {
   // ---------- гриф на прямых руках у ног ----------
   /**
    * keys — позы по пути вверх (или вниз): { s — доля пути, knee, lean, heel, shrug — плечи вверх, fwd — лопатки вперёд, neck, over, line — позади какого места (от середины стоп) гриф не уходит }.
-   * Чего у позы нет, то остаётся от прошлой. from — высота оси грифа в первой позе: сгиб колен подбирается под неё. to — другой путь: конец этого точно совпадает с его началом, after — начало совпадает с концом того.
+   * Чего у позы нет, то остаётся от прошлой. from — высота оси грифа в первой позе: сгиб колен подбирается под неё. to — другой путь: конец этого точно совпадает с его началом, after — начало совпадает с концом того. rail — гриф машины Смита: он ходит отвесно в этом z, а к ногам не подгоняется.
    * Возвращает { keys, rows, y0, y1, at(y) → s, pose(s) → место грифа, state(s) }.
    */
-  hang(name, keys, { from = null, to = null, after = null, feet = this.feet, N = 36, pole = V(-0.6, 0, -0.8), straight = 6 } = {}) {
+  hang(name, keys, { from = null, to = null, after = null, feet = this.feet, N = 36, pole = V(-0.6, 0, -0.8), straight = 6, rail = null } = {}) {
     const { b, log, half } = this, names = ['knee', 'lean', 'heel', 'shrug', 'fwd', 'neck', 'over', 'line'], usual = { heel: 0, shrug: -4, fwd: 8, neck: 0, over: 0, line: 0.045 }, own = [...(after ? [{ ...after.keys.at(-1), s: 0 }] : []), ...keys, ...(to ? [{ ...to.keys[0], s: 1 }] : [])].map((k) => ({ ...k }));
     own.forEach((k, i) => names.forEach((n) => { k[n] ??= own[i - 1]?.[n] ?? usual[n]; }));
     // на краях поза меняется с той же скоростью, что рядом: иначе у быстрого конца тяги доля пути рвалась бы к бесконечности
@@ -148,15 +151,15 @@ export class Lifter {
       this.begun = copy(b.arm.r);
     }
     b.arm.r = copy(this.begun);
-    for (let i = N; i > 0; i -= 4) solve(S[i], null, 1);
-    if (from !== null) { own[0].knee = root((k) => { own[0].knee = k; K = build(); return solve(0, null, 2).y - from; }, own[0].knee, own[0].knee + 2, 3e-5, 9); K = build(); }
+    for (let i = N; i > 0; i -= 4) solve(S[i], rail, 1);
+    if (from !== null) { own[0].knee = root((k) => { own[0].knee = k; K = build(); return solve(0, rail, 2).y - from; }, own[0].knee, own[0].knee + 2, 3e-5, 9); K = build(); }
     // сначала гриф вплотную к ногам, потом его путь сглаживается, и всё пересчитывается
-    let rows = S.map((s) => solve(s)), z = rows.map((r) => r.z);
+    let rows = S.map((s) => solve(s, rail)), z = rows.map((r) => r.z);
     if (to) z[N] = to.rows[0].z;
     if (after) z[0] = after.rows.at(-1).z;
     for (let pass = 0; pass < 3; pass++) {
       const floor = rows.map((r) => r.touch);
-      for (let k = 0; k < 6; k++) z = soft(z, pass ? 1 : 3).map((v, i) => Math.max(v, floor[i]));
+      if (rail === null) for (let k = 0; k < 6; k++) z = soft(z, pass ? 1 : 3).map((v, i) => Math.max(v, floor[i]));
       b.arm.r = copy(rows[0].arm);
       if (from !== null) { own[0].knee = root((k) => { own[0].knee = k; K = build(); return solve(0, z[0], 2).y - from; }, own[0].knee, own[0].knee + 0.5, 3e-5, 9); K = build(); }
       rows = S.map((s, i) => solve(s, z[i], 2));
@@ -200,7 +203,7 @@ export class Lifter {
   arms(path, p, { iters = 40, from = path.armAt(p), long = false } = {}) {
     const { b, half } = this, g = path.girdle(p), q = this.spot(path, p).setX(-half), a = rad(b.pitch * path.turn(p)), E = path.E(p).applyAxisAngle(X, a), k = path.tight(p), w = V(0, 0, 0);
     b.arm.r = { ...copy(from), protraction: g[0], elevation: g[1] };
-    const errors = (h, y) => [at(h.hold, y === undefined ? q : w.copy(q).setY(q.y + y), 6000), along(h.dir, OVER, path.level), elbowTo(h, E, 160), k ? at(h.elbow, w.copy(E).multiplyScalar(0.2708).add(h.shoulder), k) : 0, y === undefined ? 0 : (h.a.elbow - path.bend) * 3];
+    const errors = (h, y) => [at(h.hold, y === undefined ? q : w.copy(q).setY(q.y + y), 6000), along(h.dir, OVER, path.level), elbowTo(h, E, path.swivel(p)), k ? at(h.elbow, w.copy(E).multiplyScalar(0.2708).add(h.shoulder), k) : 0, y === undefined ? 0 : (h.a.elbow - path.bend) * 3];
     const r = b.reach('r', (h, [y]) => errors(h, y), { wrist: path.wrist(p), stiff: path.stiff(p), iters, extra: long ? [[0, -0.3, 0.3]] : [], lim: { hand: [-96, 40], deviation: [-32, 34] } });
     b.mirror('r', ['arm']);
     if (long) q.y += r.extra[0];
@@ -210,10 +213,12 @@ export class Lifter {
    * Путь грифа. rows — [p, вверх, вперёд от середины плеч (м), куда смотрит плечо [x, y, z], наклон кисти, лопатки [вперёд, вверх], хват раскрыт 0…1, поворот вместе с корпусом 0…1];
    * start — рука, с которой путь начинается (в rows[0]); end — рука в конце: тогда путь ищется с двух сторон и сходится в доле meet. lean(p) — примерный наклон корпуса в этом месте, tune(p, наклон) — на сколько сдвинуть гриф [вверх, вперёд], если корпус наклонён. tight(p) — насколько твёрдо локоть стоит, где просили, stiff(p) — насколько твёрдо кисть держит заданный наклон.
    */
-  path(name, rows, { start, end = null, meet = 0.8, guard = 0, lean = () => 0, tune = null, level = 40, stiff = () => 1, bend = 6, tight = () => 0, N = 60, loud = true }) {
-    const { b, log } = this, R = ride(rows.map(([p, dy, dz, e, w, g, k, t]) => { const u = V(...e).normalize(); return [p, [dy, dz, u.x, u.y, u.z, w, g[0], g[1], k, t]]; }));
+  path(name, rows, { start, end = null, meet = 0.8, guard = 0, lean = () => 0, tune = null, level = 40, stiff = () => 1, bend = 6, tight = () => 0, swivel = () => 160, rolling = false, N = 60, loud = true }) {
+    const { b, log } = this, knots = rows.map(([p, dy, dz, e, w, g, k, t]) => { const u = V(...e).normalize(); return [p, [dy, dz, u.x, u.y, u.z, w, g[0], g[1], k, t]]; });
+    if (rolling) knots[0].push(knots[1][1].map((v, i) => (v - knots[0][1][i]) / (knots[1][0] - knots[0][0])));
+    const R = ride(knots);
     const path = {
-      name, level, stiff, bend, tight, guard, tune, arms: [],
+      name, level, stiff, bend, tight, swivel, guard, tune, arms: [],
       off: (p) => { const v = R(p); return V(0, v[0], v[1]); }, E: (p) => { const v = R(p); return V(v[2], v[3], v[4]).normalize(); }, wrist: (p) => R(p)[5], girdle: (p) => R(p).slice(6, 8), open: (p) => clamp(R(p)[8]), turn: (p) => clamp(R(p)[9]),
       armAt: (p) => { const x = clamp(p) * N, i = Math.min(N - 1, Math.floor(x)); return mixArm(path.arms[i], path.arms[i + 1], x - i); },
     };
@@ -327,7 +332,7 @@ export class Lifter {
       this.hold(path.open(p));
       b.arm.r = copy(path.armAt(p)); b.mirror('r', ['arm']);
       let legs, r;
-      for (let i = 0; i < 2; i++) { legs = this.put({ ...v, girdle: path.girdle(p) }, () => this.spot(path, p)); r = this.arms(path, p, { iters, from: i ? b.arm.r : path.armAt(p), long: path.long }); }
+      for (let i = 0; i < 2; i++) { legs = this.put({ ...v, girdle: path.girdle(p), rail: path.rail }, () => this.spot(path, p)); r = this.arms(path, p, { iters, from: i ? b.arm.r : path.armAt(p), long: path.long }); }
       worst = Math.max(worst, r.error);
       return { ...r, legs, g, p, v };
     };
