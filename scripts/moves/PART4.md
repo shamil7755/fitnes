@@ -28,6 +28,7 @@ One heavy command at a time. A pack normally takes 40–70 of your steps.
 - Gear is complete and believable, stands on the floor, never cuts through the body; plates, chains, bands and cables move with the load. Hands close around handles with natural fingers; feet stand flat unless the exercise says otherwise; nothing floats.
 - One-sided exercises work with the right side (x < 0) unless the technique needs alternation. Alternating exercises show both sides in one loop.
 - Holds and stretches: a slow way in, a visible hold, a way out (GUIDE section 4). Breathing or isometric exercises: small but visible movement.
+- Breath in the beats: strength work: exhale on the effort, inhale on the return. Stretches, forward bends, side bends and twists: exhale into them, inhale out. Backbends and chest openings: inhale into them. Holds: «дышите ровно». A breath the catalogue text names wins.
 - Olympic lifts, throws, jumps: the real phases in the right order, natural speed (a pull lasts under a second), the bar close to the body, a stable finish; then a calm way back to the start.
 - `levels` agree with the muscles printed by `task.mjs`: main groups 0.8–1, helpers 0.4–0.6, nothing else above 0.35.
 - Partner, dog-eared or exotic gear (tyre, stone, sled, rope …): build it simply but recognisably. If a partner is needed, show only what touches the person (hands or a towel), not a second figure.
