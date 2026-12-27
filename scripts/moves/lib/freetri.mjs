@@ -1,6 +1,6 @@
 // Французские жимы со штангой: рука с прямым или EZ-грифом, у которой работает только локоть, и место, где гриф останавливается — лоб, подбородок, пол.
 import { V, rad, round } from './kit.mjs';
-import { cm, toLine } from './body.mjs';
+import { X, along, cm, facing, spin, toLine } from './body.mjs';
 import { elbowOnly, ezAxis, ezBar, square } from './base.mjs';
 import { minimize } from './solve.mjs';
 
@@ -82,3 +82,49 @@ export function chinTop(b) {
   for (let i = 0; i < P.length; i += 3) if (P[i + 1] > top.y) top.set(P[i], P[i + 1], P[i + 2]);
   return top;
 }
+
+// ---------- над головой ----------
+/** Лопатки у поднятых рук: вперёд и вверх к ушам. */
+export const girdle = (b, protraction = 8, elevation = 6, sides = ['r', 'l']) => { for (const s of sides) Object.assign(b.arm[s], { protraction, elevation }); return b; };
+
+/**
+ * Одна гантель в двух руках: верхняя её голова лежит на ладонях. C — ладони (cup из hands.mjs), u — плечо, bend и tip — сгиб локтя и наклон гантели [внизу, наверху], °.
+ * Возвращает pose(k) для cycle.
+ */
+export function cupped(b, C, { u, bend, tip }) {
+  const side = V(0.25, 0, -1), mix = ([a, c], k) => a + (c - a) * k;
+  b.aim('r', { u, m: square(u, side), bend: bend[1], twist: -80 });
+  return (k) => {
+    const a = rad(mix(tip, k)), w = V(0, Math.cos(a), Math.sin(a)), { q, from } = C.place(w, BACK), e = mix(bend, k);
+    const r = b.reach('r', (h) => [along(h.elbow.clone().sub(h.shoulder).normalize(), u, 40), h.a.elbow - e, (h.wrist.x - from.x) * 1000, facing(h.m, q, 10)], { stiff: 0.1, lim: { hand: [-105, 60] } }), tilt = b.plant('r', q);
+    b.mirror('r', ['arm']);
+    const c = b.hand('r').wrist.sub(from);
+    return { tracks: { bell: C.track(c, w) }, r, tilt, c, w };
+  };
+}
+
+/** Гири: размеры — как KETTLEBELLS в src/body/gear/squats2.ts. */
+export const KETTLES = { 8: { ball: 0.078, drop: 0.144, r: 0.015, half: 0.056 }, 12: { ball: 0.088, drop: 0.156, r: 0.016, half: 0.06 } };
+/**
+ * Гиря за головой: ладони сжимают дужку с боков (за «рожки»), шар висит за ними. u — плечо, bend — сгиб локтя [внизу, наверху], °, tilt — насколько дужка наклонена вперёд от отвеса [внизу, наверху], °,
+ * low — середина ладони ниже рукояти, м. Возвращает pose(k) для cycle: { at, tracks, ball — середина шара }.
+ */
+export function horned(b, kg, { u, bend, tilt, low = 0.045 }) {
+  const K = KETTLES[kg], foot = K.half * 0.86, tall = K.drop - Math.sqrt(K.ball ** 2 - foot ** 2), mix = ([a, c], k) => a + (c - a) * k;
+  const horn = (d) => V(-K.half + (K.half - foot) * (d / tall), -d, 0);
+  b.aim('r', { u, m: square(u, V(0.2, 0, -1)), bend: bend[0], twist: 0 });
+  return (k) => {
+    const Q = spin(X, mix(tilt, k)), side = horn(low).applyQuaternion(Q), dir = horn(0).sub(horn(1)).normalize().applyQuaternion(Q), e = mix(bend, k);
+    const r = b.reach('r', (h) => [along(h.elbow.clone().sub(h.shoulder).normalize(), u, 40), (h.a.elbow - e) * 1.5, (h.hold.x - side.x) * 1000, along(h.dir, dir), along(h.palm, X, 14)], { stiff: 1.5 });
+    b.mirror('r', ['arm']);
+    const h = b.hand('r'), top = h.hold.clone().sub(side).setX(0);
+    return { r, at: { r: h.hold.clone() }, ball: V(0, -K.drop, 0).applyQuaternion(Q).add(top), tracks: { bell: [...top.toArray().map((v) => round(v)), ...Q.toArray().map((v) => round(v, 1e5))] } };
+  };
+}
+/** Сколько от шара радиуса ball до головы, шеи и спины. */
+export const ballGap = (b, c, ball) => {
+  const P = b.surface(b.patch('behind', /^(head|neck|spine|scapula|clavicle)/));
+  let m = Infinity;
+  for (let i = 0; i < P.length; i += 3) m = Math.min(m, Math.hypot(P[i] - c.x, P[i + 1] - c.y, P[i + 2] - c.z));
+  return m - ball;
+};
