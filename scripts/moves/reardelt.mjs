@@ -1,18 +1,24 @@
 // Задняя дельта с гантелями и штангой: разводки лёжа на скамье, тяги с локтями в стороны, протяжки, подъёмы рук буквами Y, T, W, L.
-import { V, lerp, rad } from './lib/kit.mjs';
-import { Body } from './lib/body.mjs';
-import { stand } from './lib/base.mjs';
+import { V, lerp, rad, round, tempo } from './lib/kit.mjs';
+import { Body, SIDES, Y, Z, cm, toLine } from './lib/body.mjs';
+import { ezAxis, ezBar, stand } from './lib/base.mjs';
 import { onDesk, deskGear } from './lib/chainbench.mjs';
 import { KNURL, dumbbells } from './lib/elbow.mjs';
 import { gripFor } from './lib/grip.mjs';
+import { OVER } from './lib/hang.mjs';
+import { dress, openHand } from './lib/hands.mjs';
+import { LOOSE } from './lib/posterior-arms.mjs';
 import { chestDown } from './lib/raises-chest.mjs';
+import { axisOf, curve, press, row, trunk } from './lib/row.mjs';
 import { only } from './lib/still-raises.mjs';
 import { FLAT, SLIGHT, benchOf, browOn, flat, inTrunk, legOf, onPost, rear } from './lib/reardelt.mjs';
+import { hipPull } from './lib/reardelt-pull.mjs';
 import { fly, road } from './lib/sideraise.mjs';
+import { Girdle } from './lib/traps-shrug.mjs';
 
 const held = (fig, log, slant = 8, r = KNURL) => ({ ...gripFor(fig, r, slant, log), slant });
-/** Задняя часть плеч работает, середина спины сводит лопатки. */
-const REAR = { deltoid_posterior: 1, trapezius_middle: 0.55, rhomboids: 0.5, infraspinatus: 0.4, teres_minor: 0.4 };
+/** Задняя часть плеч работает, середина спины сводит лопатки. (trapezius_middle у фигуры — узкая полоса у плеч, большой ромб между лопатками — trapezius_lower.) */
+const REAR = { deltoid_posterior: 1, trapezius_middle: 0.55, trapezius_lower: 0.45, rhomboids: 0.5, infraspinatus: 0.4, teres_minor: 0.4 };
 
 /** Разводка: повтор начинается наверху — это кадр для картинки; top — пауза там. */
 function flies(b, log, { way = rear(), top = 1, up = 1.4, down = 2, one = false, levels = REAR, kg = 8, begin = 60, gear = [], fit }) {
@@ -39,6 +45,26 @@ function holdPost(b, post, log) {
   b.grasp(held(b.fig, null, 18), ['l']);
   onPost(b, { x: post.x, z: post.z, y: post.top - 0.075, start: [-90, -45, 0, 45] }, log);
 }
+
+const DOWN = Y.clone().negate();
+/** Тяга начинается наверху: это кадр для картинки. */
+const FROM_TOP = [{ id: 'top', dur: 0.5 }, { id: 'down', dur: 2.0 }, { id: 'touch', dur: 0.35 }, { id: 'up', dur: 1.3 }];
+/** Тяга с локтями в стороны: задняя часть плеч и середина спины работают вместе, помогают широчайшие, бицепс и поясница. */
+const PULL = { deltoid_posterior: 1, trapezius_middle: 0.85, trapezius_lower: 0.8, rhomboids: 0.6, infraspinatus: 0.4, teres_minor: 0.4, latissimus_dorsi: 0.4, biceps: 0.4, lower_back: 0.4 };
+/** Встать в наклон: груз висит под плечами, центр тяжести — над стопами. */
+function bend(b, set, share, log) {
+  const load = V(0, 0.45, 0.2);
+  for (let i = 0; i < 4; i++) { stand(b, { feet: { x: 0.14, z: 0, yaw: 10 }, spine: [0, 0, -1, -1, -1], neck: [-8, -8, -8], ...set, load: [[share, load]] }, i > 2 ? log : null); load.z = b.joint('upper_arm_r').z - 0.02; }
+  return axisOf(b);
+}
+/** Что стало наверху: на сколько локоть и рукоять выше или ниже плеча. */
+const atTop = (b, log) => ({ frames, tempo: r }) => { const f = frames[Math.round((r.phases.find((p) => p.id === 'top')?.from ?? 0) * 15)], h = b.hand('r', f.world); log(`наверху: плечо ${h.shoulder.toArray().map(cm).join(' ')}, локоть ${h.elbow.toArray().map(cm).join(' ')}, рукоять ${h.hold.toArray().map(cm).join(' ')}`); };
+
+/** Протяжка стоя: рукоять идёт вдоль тела, движение ведут локти. */
+const UPRIGHT = { deltoid_lateral: 1, trapezius_upper: 0.9, trapezius_middle: 0.8, deltoid_anterior: 0.45, biceps: 0.35, forearm: 0.2 };
+const FEET = { x: 0.13, z: 0, yaw: 10 };
+/** Лопатки в протяжке поднимаются и поворачиваются вместе с локтями. */
+const turning = (b, up = 12) => (u) => { for (const s of SIDES) b.arm[s].upward = lerp(0, up, u); };
 
 export const moves = {
   // Скамья 30°, носки в полу. Внизу гантели в одну линию, по дороге кисти поворачиваются большими пальцами к голове
@@ -77,4 +103,80 @@ export const moves = {
     const bench = browOn(b, { top: 0.42, width: 0.27, thick: 0.07, tilt: 45, seat: 0.36, rise: 4 }, {}, log);
     return flies(b, log, { levels: { ...REAR, lower_back: 0.3, hamstring: 0.2 }, gear: [bench] });
   },
+
+  // Плечи расходятся точно в стороны, предплечья висят отвесно: наверху руки и корпус — как буква «Т»
+  'n1201': (fig, log) => {
+    const b = new Body(fig, held(fig, log)), T = bend(b, { hip: 0.825, lean: 74 }, 0.35, log), far = V(-0.21, 0.4, T.s.z + 0.01), sh = b.joint('upper_arm_r');
+    const near = V(-0.44, sh.y - 0.27, sh.z + 0.01);
+    return row(b, log, {
+      grips: 'r', far, out: DOWN, path: (v, at) => ({ p: curve(at, V(lerp(at.x, near.x, 0.42), lerp(at.y, near.y, 0.55), sh.z + 0.01), near, v), axis: OVER }), twist: -90,
+      pole: [V(-1, 0, -0.15), V(-1, 1, 0)], protraction: [10, -12], elevation: [2, -3], rhythm: tempo(FROM_TOP), levels: PULL, gear: (frames) => dumbbells(12)(b, frames), near: atTop(b, log),
+    });
+  },
+
+  // Локти высоко, кисти идут к вискам: гантели останавливаются по обе стороны от лица
+  'n1410': (fig, log) => {
+    const b = new Body(fig, held(fig, log)), T = bend(b, { hip: 0.825, lean: 74 }, 0.3, log), far = V(-0.21, 0.4, T.s.z + 0.02), sh = b.joint('upper_arm_r');
+    const near = V(sh.x - 0.115, sh.y - 0.035, sh.z + 0.28);
+    return row(b, log, {
+      grips: 'r', far, out: DOWN, path: (v, at) => ({ p: curve(at, V(-0.32, lerp(at.y, near.y, 0.5), sh.z + 0.12), near, v), axis: OVER }), twist: -90,
+      pole: [V(-1, 0, -0.15), V(-1, 0.55, -0.6)], protraction: [10, -12], elevation: [2, -2], rhythm: tempo(FROM_TOP), levels: { ...PULL, deltoid_lateral: 0.8, latissimus_dorsi: 0.2, biceps: 0.35, lower_back: 0.35 }, gear: (frames) => dumbbells(10)(b, frames), near: atTop(b, log),
+    });
+  },
+
+  // Корпус наклонён совсем немного: гантели идут вдоль ног и живота к груди, локти поднимаются выше кистей
+  'n894': (fig, log) => {
+    const b = new Girdle(fig, held(fig, log, 14)), T = bend(b, { hip: 0.845, lean: 34, neck: [-5, -5, -4] }, 0.3, log), sh = b.joint('upper_arm_r');
+    const front = b.patch('front', /^(thigh|pelvis|spine|scapula|clavicle)/), skin = (y, gap) => press(b, front, V(0, y, 0.75), Z.clone().negate(), 0.054 / Math.cos(rad(30)) + gap, 0.28).z;
+    const far = V(-0.2, 0.7, sh.z), top = V(-0.215, sh.y - 0.185, skin(sh.y - 0.185, 0.02)), mid = V(-0.21, sh.y - 0.42, Math.max(sh.z, skin(sh.y - 0.42, 0.04))), side = (a) => V(-Math.cos(rad(a)), -Math.sin(rad(a)), 0);
+    log(`корпус: плечи ${T.s.toArray().map(cm).join(' ')}, у груди гантель ${top.toArray().map(cm).join(' ')}, на полпути ${mid.toArray().map(cm).join(' ')}`);
+    return row(b, log, {
+      grips: 'r', far, out: DOWN, path: (v, at) => ({ p: curve(at, mid, top, v), axis: side(lerp(0, 12, v)) }), twist: -90, body: (u) => { for (const s of SIDES) b.arm[s].upward = lerp(0, 10, u); },
+      pole: [V(-1, 0, -0.2), V(-0.9, 1, -0.2)], protraction: [6, -4], elevation: [-4, 8], rhythm: tempo(FROM_TOP),
+      levels: { deltoid_lateral: 1, deltoid_posterior: 0.8, trapezius_upper: 0.85, trapezius_middle: 0.85, trapezius_lower: 0.6, biceps: 0.5, rhomboids: 0.35, lower_back: 0.3 }, gear: (frames) => dumbbells(10)(b, frames), near: atTop(b, log),
+    });
+  },
+
+  // Широкий хват, корпус параллелен полу: гриф идёт к верху груди, как в жиме лёжа наоборот
+  'n55': (fig, log) => {
+    const b = new Body(fig, { slant: 14 }), half = 0.41, T = bend(b, { feet: { x: 0.15, z: 0, yaw: 12 }, hip: 0.79, lean: 82, neck: [-9, -9, -9] }, 0.45, log);
+    const end = press(b, trunk(b), T.point(0.13).addScaledVector(T.front, 0.25), T.front.clone().negate(), 0.016), near = V(-half, end.y, end.z), low = V(-half, 0.3, T.s.z + 0.005);
+    return row(b, log, {
+      far: low, out: DOWN, path: (v, at) => ({ p: curve(at, V(-half, lerp(at.y, near.y, 0.5), T.s.z), near, v), axis: OVER }), twist: -90, wrist: [0, 6],
+      pole: [V(-1, 0, -0.1), V(-1, 1, 0)], protraction: [10, -14], elevation: [2, -3], rhythm: tempo(FROM_TOP), levels: PULL,
+      track: (_, v, p) => ({ bar: [round(p.y), round(p.z)] }), gear: () => [{ kind: 'barbell', plates: [10] }],
+      near: (res) => { atTop(b, log)(res); const part = b.patch('legs', /^(thigh|shin)/), k = res.extra.bar.map(([y, z], i) => toLine(b.surface(part, res.frames[i].world), V(-0.25, y, z), V(0.25, y, z)).gap - 0.014); log(`гриф до ног: самое близкое ${cm(Math.min(...k))} см, внизу он на ${cm(Math.min(...res.extra.bar.map(([y]) => y)))} см`); },
+    });
+  },
+
+  // Одна гантель перед бедром, другая рука висит вдоль тела: локоть ведёт и всё время выше кисти
+  'n237': (fig, log) => {
+    const b = new Girdle(fig, held(fig, log, 14)), front = b.patch('front', /^(thigh|pelvis|spine|scapula|clavicle)/);
+    dress(b, openHand(fig, LOOSE), ['l']);
+    b.setArm('l', { flexion: 1, abduction: 7, elbow: 14, supination: -95 });
+    for (let i = 0; i < 2; i++) stand(b, { feet: FEET, hip: 0.873, lean: 2, spine: 0, neck: [-1, -1, -1], load: [[0.14, V(-0.14, 0.95, 0.16)]] }, i ? log : null);
+    const skin = (y, gap) => press(b, front, V(0, y, 0.45), Z.clone().negate(), 0.058 / Math.cos(rad(30)) + gap, 0.28).z, low = V(-0.165, 0.78, skin(0.78, 0.004)), mid = V(-0.17, 0.98, skin(0.98, 0.03)), top = V(-0.175, 1.235, skin(1.235, 0.014)), side = (a) => V(-Math.cos(rad(a)), -Math.sin(rad(a)), 0);
+    b.arm.l.upward = 0;
+    return row(b, log, {
+      one: true, grips: 'r', far: low, out: DOWN, path: (v, at) => ({ p: curve(at, mid, top, v), axis: side(lerp(0, 14, v)) }), twist: -90, straight: 9, protraction: [0, 0], elevation: [-6, 9], body: (u) => { b.arm.r.upward = lerp(0, 12, u); },
+      pole: [V(-0.8, 0, -0.2), V(-0.9, 1, -0.1)], rhythm: tempo([{ id: 'top', dur: 1 }, { id: 'down', dur: 2.0 }, { id: 'touch', dur: 0.35 }, { id: 'up', dur: 1.4 }]), levels: only(UPRIGHT), gear: (frames) => dumbbells(12, { only: 'r' })(b, frames), near: atTop(b, log),
+    });
+  },
+
+  // Кисти на внутренних скосах EZ-грифа: хват узкий, поэтому локти поднимаются выше кистей и образуют букву «V»
+  'n1059': (fig, log) => {
+    const b = new Girdle(fig, { slant: 14 }), G = { x: 0.108, y: -0.026, slope: -0.448 }, front = b.patch('front', /^(thigh|pelvis|spine|scapula|clavicle)/);
+    for (let i = 0; i < 2; i++) stand(b, { feet: { ...FEET, x: 0.17 }, hip: 0.868, lean: 2, spine: 0, neck: [-1, -1, -1], load: [[0.25, V(0, 0.95, 0.14)]] }, i ? log : null);
+    const skin = (y, gap) => Math.max(...[y, y - G.y, y - 0.026].map((h) => press(b, front, V(0, h, 0.45), Z.clone().negate(), 0.014 + gap, 0.2).z)), at = (y, gap) => V(-G.x, y, skin(y, gap));
+    const low = at(0.78, 0.004), mid = at(1.0, 0.05), top = at(1.25, 0.022), axis = ezAxis(Y, G.slope).negate();
+    return row(b, log, {
+      far: low, out: DOWN, path: (v, far) => ({ p: curve(far, mid, top, v), axis }), twist: -45, straight: 7, protraction: [2, 2], elevation: [-6, 10], body: turning(b), wrist: [0, 4],
+      pole: [V(-0.8, 0, -0.2), V(-0.9, 1, -0.1)], rhythm: tempo(FROM_TOP), levels: UPRIGHT, track: (_, v, p) => ({ bar: ezBar(p, Y, G.y).map((k) => round(k)) }), gear: () => [{ kind: 'ezbar', plates: [5] }], near: atTop(b, log),
+    });
+  },
+
+  // Гриф от колен вверх разгоняют таз и ноги, руки включаются в самом конце
+  'n952': (fig, log) => hipPull(new Girdle(fig, { slant: 14 }), log, {
+    feet: FEET, levels: { gluteus_maximus: 1, deltoid_lateral: 0.9, trapezius_upper: 1, trapezius_middle: 0.8, quadriceps: 0.5, hamstring: 0.5, lower_back: 0.5, deltoid_anterior: 0.35, calves: 0.3, forearm: 0.3 }, gear: () => [{ kind: 'barbell', plates: [10] }],
+  }),
 };
