@@ -1,5 +1,5 @@
 // Жимы гирь: две гири, поворот кисти, в сторону, сидя на полу, «качели», по очереди, швунги; гало; маятник; лэндмайн.
-import { V, lerp, round, s5 } from './lib/kit.mjs';
+import { V, lerp, round, s5, tempo } from './lib/kit.mjs';
 import { Body } from './lib/body.mjs';
 import { stand } from './lib/base.mjs';
 import { dipped, drive } from './lib/overhead.mjs';
@@ -15,6 +15,7 @@ import { onLap } from './lib/yoga-floor.mjs';
 import { armText, handTo, longLeg, mat, sitDown } from './lib/yoga4.mjs';
 import { along, from, press, route, timed } from './lib/kbpress.mjs';
 import { overhead, ring, track } from './lib/kbpress-halo.mjs';
+import { burst, mine } from './lib/kbpress-mine.mjs';
 import { pendulum } from './lib/kbpress-sway.mjs';
 
 const FRONT = { deltoid_anterior: 1, deltoid_lateral: 0.8, triceps: 0.6, trapezius_upper: 0.35, serratus_anterior: 0.35 };
@@ -162,6 +163,37 @@ export const moves = {
       bell, half: 0.043, arm: [16, 105], lag: [4, 9], yaw: 48, chest: 24, hip: [0.795, 0.815], lean: [12, 1], neck: [-2, 0], feet: { x: 0.31, z: 0, yaw: 20 }, pivot: { yaw: -46, heel: 34, near: 8 }, sway: 0.13, load: 0.17,
       path, rhythm: { total: T, phases, u: (t) => 1 - Math.cos(path(t) * Math.PI / 2) }, gear: () => [{ kind: 'swingbell', kg: 12 }],
       levels: { deltoid_anterior: 1, deltoid_lateral: 0.8, obliques: 1, abs: 0.8, erector_spinae: 0.35, gluteus_maximus: 0.35, forearm: 0.3 },
+    });
+  },
+
+  // Присед с концом грифа у груди, вставая — выжать его по дуге вверх и вперёд; корпус подаётся за грифом
+  'n1506': (fig, log) => {
+    const slant = 14, b = new Body(fig, { ...gripFor(fig, 0.025, slant, log), slant }), G = { kind: 'landmine', x: 0, y: 0.06, z: 0, hold: 2.1, plates: [15] };
+    const rhythm = tempo([{ id: 'touch', dur: 0.2 }, { id: 'up', dur: 1.8 }, { id: 'top', dur: 0.4 }, { id: 'down', dur: 2.6 }]);
+    return mine(b, log, {
+      G, hands: { r: { from: 2.145, side: 0 }, l: { from: 2.055, side: 0 } }, rack: { up: -0.1, out: 0.232 }, feet: stance({ x: 0.2, yaw: 22, knee: 28 }), rhythm, pose: (t) => { const u = rhythm.u(t); return { knee: 1 - step(0, 0.62, u), arm: step(0.42, 1, u), heel: 0 }; },
+      body: { knee: [7, 122], lean: [14, 18, 16], over: [0.18, -0.01, 0.26], heel: 0, neck: [-5, -7, -8], turn: (_, e) => lerp(-5, -8, e) }, poles: (e) => V(-0.95, -1, -0.05).lerp(V(-0.9, -0.8, 0), e),
+      levels: { deltoid_anterior: 1, deltoid_lateral: 0.7, quadriceps: 0.9, gluteus_maximus: 0.9, pectoralis_major_clavicular: 0.5, triceps: 0.6, hamstring: 0.4, adductor_magnus: 0.35, serratus_anterior: 0.35, trapezius_upper: 0.35, abs: 0.35 },
+    });
+  },
+
+  // Насадка с двумя рукоятями: таз назад, рукояти у плеч — и взрывное разгибание ног, корпуса и рук до носков
+  'n407': (fig, log) => {
+    const slant = 12, half = 0.21, b = new Body(fig, { ...gripFor(fig, 0.0165, slant, log), slant }), G = { kind: 'landmine', x: 0, y: 0.06, z: 0, hold: 2.28, plates: [15] }, way = burst();
+    return mine(b, log, {
+      G, hands: { r: { from: G.hold, side: half }, l: { from: G.hold, side: half } }, rack: { up: -0.03, out: 0.21 }, feet: stance({ x: 0.16, yaw: 10, knee: 16 }), rhythm: way, pose: (t) => ({ knee: way.knee(t), arm: way.arm(t), heel: way.heel(t) }),
+      body: { knee: [16, 62, 5], lean: [14, 36, 22], over: [0.15, 0.02, 0.29], heel: 26, neck: [-6, -15, -12] }, poles: (e) => V(-0.35, -1, -0.6).lerp(V(-0.9, -0.8, 0), e), gear: () => [G, { kind: 'jamhandle', x: G.x, y: G.y, z: G.z, hold: G.hold, half }],
+      levels: { deltoid_anterior: 1, deltoid_lateral: 0.7, quadriceps: 0.9, gluteus_maximus: 0.9, pectoralis_major_clavicular: 0.5, triceps: 0.6, hamstring: 0.5, gastrocnemius_medial: 0.35, gastrocnemius_lateral: 0.35, serratus_anterior: 0.35, trapezius_upper: 0.35, abs: 0.35 },
+    });
+  },
+
+  // Одной рукой в широкой стойке: подсед, толчок ногами с поворотом корпуса за рукой
+  'n681': (fig, log) => {
+    const slant = 14, b = new Body(fig, { ...gripFor(fig, 0.025, slant, log), slant }), G = { kind: 'landmine', x: -0.1, y: 0.06, z: 0, hold: 2.14, plates: [15] }, way = burst({ arms: [0.18, 0.78], top: 1.2, back: 2.5 });
+    return mine(b, log, {
+      G, hands: { r: { from: G.hold, side: 0 } }, x: [-0.2, -0.135], rack: { up: 0, out: 0.25 }, feet: stance({ x: 0.29, yaw: 20, knee: 27 }), rhythm: way, pose: (t) => ({ knee: way.knee(t), arm: way.arm(t), heel: 0 }), rest: (o) => { Object.assign(o.arm.l, { protraction: 0, elevation: 0, hand: 0, deviation: 0 }); loose(o, 'l'); },
+      body: { knee: [14, 48, 5], lean: [9, 24, 14], over: [0.12, 0.02, 0.2], heel: 0, neck: [-3, -10, -8], turn: (k, e) => lerp(-8, 14, e) - 4 * k }, poles: (e) => V(-0.35, -1, -0.4).lerp(V(-1, -0.75, 0), e),
+      levels: { 'pectoralis_major_clavicular@r': 1, 'pectoralis_major_sternocostal@r': 0.8, 'deltoid_anterior@r': 1, 'deltoid_lateral@r': 0.6, 'triceps@r': 0.6, 'serratus_anterior@r': 0.35, quadriceps: 0.35, gluteus_maximus: 0.35, obliques: 0.35, abs: 0.3 },
     });
   },
 
