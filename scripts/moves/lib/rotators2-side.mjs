@@ -1,11 +1,11 @@
 // Лёжа на левом боку с гантелью в верхней руке: ноги согнуты и лежат одна на другой, плечо рабочей руки лежит вдоль бока. Голова — к +z, лицом к −x.
 import * as THREE from 'three';
 import { V, deg, lerp, rad, round } from './kit.mjs';
-import { Y, at, cm, facing, flip, flipQ, spin, xyz } from './body.mjs';
+import { Y, at, cm, facing, flip, flipQ, xyz } from './body.mjs';
 import { F, X0, floorText, legDown, lieOnArm, matGear, partOf, shellLeg, stacked } from './sidelying.mjs';
 import { bisect } from './bridges-floor.mjs';
 import { minimize } from './solve.mjs';
-import { dress, openHand } from './hands.mjs';
+import { openHand } from './hands.mjs';
 
 /**
  * Согнутые ноги: нижняя лежит на опоре, верхняя — на ней. ahead — куда смотрит линия «таз — голеностоп», bend — колени, foot — стопы.
@@ -113,4 +113,4 @@ export function overRoll(b, { ahead = 0, k = 0.7, thick = 0.06, r = 0.038, long 
 
 /** Поднять всё, что решено на коврике, на скамью с верхом top. */
 export const onto = (b, top) => { b.shift.y += top - F; };
-export { F, THREE, V, Y, deg, dress, lerp, matGear, rad, round, spin, stacked, partOf };
+export { F, matGear };

@@ -1,7 +1,7 @@
 // Маятник: корпус наклонён, свободная ладонь опирается на сиденье стула, расслабленная рука с гантелью качается по кругу от плеча.
 import * as THREE from 'three';
 import { V, lerp, rad, round, s5 } from './kit.mjs';
-import { Y, cm, xyz } from './body.mjs';
+import { cm, xyz } from './body.mjs';
 import { elbowOnly, square, stand } from './base.mjs';
 import { cycle } from './cycle.mjs';
 import { handOn } from './dbrows.mjs';
@@ -28,7 +28,7 @@ export function circles({ period = 1.6, around = 2.4, turn = 1.1 } = {}) {
 export function pendulum(b, log, { feet, hip, lean, spine, neck, over, seat = 0.481, palm, radius = 0.11, sway = 0.012, bend = 16, plan = circles(), levels, gear }) {
   stand(b, { feet, hip, lean, spine, neck, over }, log);
   Object.assign(b.arm.l, { protraction: 8, elevation: 4 }); Object.assign(b.arm.r, { protraction: 14, elevation: 6 });
-  const hold = handOn(b, log, { p: V(palm[0], seat, palm[1]), into: -0.1, pole: V(0.5, 0.2, -0.8), wrist: -70, spread: 5 });
+  const hold = handOn(b, log, { p: V(palm[0], seat, palm[1]), into: 0.12, pole: V(0.3, 0, -1), wrist: -70, spread: 5 });
   // рука висит: плечо чуть позади отвеса, предплечье чуть впереди, так что рукоять — точно под плечом
   const arm = () => { const h = b.hand('r'); return h.hold.clone().sub(h.shoulder); }, way = (q, back) => { const u = V(0, -Math.cos(back), -Math.sin(back)).applyQuaternion(q), m = square(u, V(0, 0, 1).applyQuaternion(q)); return { u, m, bend, twist: 0, wrist: 0 }; }, one = new THREE.Quaternion();
   let back = rad(9);
@@ -54,4 +54,3 @@ export function pendulum(b, log, { feet, hip, lean, spine, neck, over, seat = 0.
   log(`ошибка подбора до ${worst.toFixed(1)}, опорная ладонь сдвигается до ${(slip * 1000).toFixed(1)} мм`);
   return res;
 }
-export { Y };

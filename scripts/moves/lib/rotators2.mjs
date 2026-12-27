@@ -1,6 +1,6 @@
 // Ротация плеча: локоть согнут под прямым углом и стоит на месте, предплечье поворачивается вокруг плечевой кости. Лёгкая гантель — снаряд lightbell в src/body/gear/rotators2.ts.
-import { V, lerp, rad, round, tempo } from './kit.mjs';
-import { Body, SIDES, Y, cm, toLine } from './body.mjs';
+import { lerp, rad, tempo } from './kit.mjs';
+import { cm, toLine } from './body.mjs';
 import { elbowOnly, square } from './base.mjs';
 import { cycle } from './cycle.mjs';
 import { gripFor } from './grip.mjs';
@@ -67,4 +67,3 @@ export function report(b, log, { frames, tempo: rhythm }, { s = 'r', kg, floor =
   frames.forEach((f, i) => { if (i % 3) return; const g = around(b, s, f.world, kg, floor); if (g.body < body[0]) body = [g.body, f.t]; if (g.floor < low[0]) low = [g.floor, f.t]; });
   log(`  ${kg ? 'гантель' : 'кулак'} до тела ${cm(body[0])} см (${body[1].toFixed(1)} с), до опоры ${cm(low[0])} см (${low[1].toFixed(1)} с)`);
 }
-export { Body, SIDES, V, Y, cm, lerp, rad, round, square };

@@ -1,11 +1,10 @@
 // Лёжа грудью на ровной скамье с головой на согнутой левой руке и боком на наклонной скамье: рабочая рука — правая.
-import * as THREE from 'three';
-import { V, deg, lerp, rad, round } from './kit.mjs';
-import { SIDES, Y, at, cm, elbowTo, facing, flip, flipQ, spin, xyz } from './body.mjs';
-import { dress, openHand, planted } from './hands.mjs';
+import { V, lerp, rad } from './kit.mjs';
+import { SIDES, Y, at, facing, flip, flipQ, xyz } from './body.mjs';
+import { dress, openHand } from './hands.mjs';
 import { minimize } from './solve.mjs';
 import { bisect } from './bridges-floor.mjs';
-import { lay, touch } from './stretch-touch.mjs';
+import { lay } from './stretch-touch.mjs';
 import { footTurn } from './yoga-floor.mjs';
 
 const UPPER = 0.2708, FORE = 0.2476;
@@ -98,4 +97,3 @@ export function palmOnBelly(b, { up = 0.05, x = 0.03, pole = V(0.5, -0.25, 1), a
   const dir = (v) => v.clone().transformDirection(inv).transformDirection(m);
   return lay(b, 'l', { host: /^(spine|pelvis)/, hold: 'spine_01', to: V(x, y, z).applyMatrix4(inv).applyMatrix4(m), n: dir(V(0.1, 0, 1)), dir: dir(aim), pole: dir(pole), wrist, twist: -60, near: [0.2, 0.12, 0.12] }, log);
 }
-export { THREE, V, bisect, cm, deg, elbowTo, lay, lerp, planted, rad, round, spin, touch };
