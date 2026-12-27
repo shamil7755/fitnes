@@ -7,7 +7,7 @@ import { chains } from './lib/chainbench.mjs';
 import { stepped } from './lib/deads4-bands.mjs';
 
 /** Цикл начинается внизу: это кадр для картинки. */
-const FROM_LOW = [{ id: 'touch', dur: 0.4 }, { id: 'up', dur: 1.4 }, { id: 'top', dur: 0.4 }, { id: 'down', dur: 2.0 }];
+const FROM_LOW = [{ id: 'touch', dur: 0.5 }, { id: 'up', dur: 1.7 }, { id: 'top', dur: 0.5 }, { id: 'down', dur: 2.1 }];
 const BACK = { lower_back: 1, hamstring: 1, gluteus_maximus: 1 }, HELD = { ...BACK, trapezius: 0.35, forearm: 0.35 };
 /** Локти прямых рук смотрят назад и чуть в стороны. */
 const POLE = [V(-0.55, 0, -0.85), V(-0.45, 0, -0.9)];
