@@ -1,4 +1,4 @@
-// Беговые упражнения. Шаги считает lib/rundrill.mjs, спортивную ходьбу — lib/gait.mjs: человек остаётся в кадре, под ним едет земля.
+// Беговые упражнения, спортивная ходьба, многоскоки. Шаги считает lib/rundrill.mjs: человек остаётся в кадре, под ним едет земля.
 import { curve } from './lib/jumps-air.mjs';
 import { lerp } from './lib/kit.mjs';
 import { both, ease, paced, roll, runArms, runner, twist, wave } from './lib/rundrill.mjs';
