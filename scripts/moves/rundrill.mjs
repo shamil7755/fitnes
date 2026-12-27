@@ -19,8 +19,8 @@ export const moves = {
     return runner(fig, log, {
       T, cycles: 2, speed: 1.1, ground, from: 1.03, heed: 0.7, levels: { quadriceps: 1, hamstring: 1, calves: 0.6, soleus: 0.5, gluteal: 0.6, ...HIP(0.6), tibialis_anterior: 0.35, abs: 0.3 }, gear: road(5),
       steps: both(T, [
-        { on: 0, off: 0.21, ...roll(0, 0.21, { land: 18, low: 8, leave: 48, up: 0.13 }), knee: [20, null, 10], z: 0, swing: { keys: [[0.42, 9, 32, -34], [0.78, 23, 20, -33]] } },
-        { on: 0.43, off: 0.7, ...roll(0.43, 0.7, { land: 30, low: 5, leave: 46, down: 0.13, up: 0.2 }), knee: [16, null, null], z: -0.05, swing: { claw: 1, keys: [[0.18, 24, 78, -52], [0.4, 86, 104, -4], [0.62, 74, 26, 54], [0.79, 46, 13, 34], [0.9, 30, 27, 6]] } },
+        { on: 0, off: 0.21, ...roll(0, 0.21, { land: 18, low: 8, leave: 48, up: 0.13 }), knee: [20, null, 10], z: 0, swing: { claw: 1, give: 450, keys: [[0.42, 9, 32, -34], [0.7, 20, 17, -34], [0.88, 21, 11, -31]] } },
+        { on: 0.43, off: 0.7, ...roll(0.43, 0.7, { land: 30, low: 5, leave: 46, down: 0.085, up: 0.2 }), knee: [16, null, null], z: -0.05, swing: { claw: 1, keys: [[0.18, 24, 78, -52], [0.4, 86, 104, -4], [0.62, 74, 26, 54], [0.79, 46, 13, 34], [0.9, 30, 27, 6]] } },
       ]),
       trunk: twist(T, knee, { tilt: 2, turn: 4, back: 6 }), side: (t) => -0.014 * wave(t / T, 0.32 / T), arms: runArms(T, knee - 0.5, { mid: -8, amp: 34 }),
     });
@@ -31,8 +31,8 @@ export const moves = {
     return runner(fig, log, {
       T, cycles: 2, speed: 1.1, ground, from: 0.91, levels: { hamstring: 1, calves: 0.9, soleus: 0.8, quadriceps: 0.5, gluteal: 0.4, ...HIP(0.25) }, gear: road(5),
       steps: both(T, [
-        { on: 0, off: 0.2, ...roll(0, 0.2, { land: 18, low: 8, leave: 48, up: 0.13 }), knee: [20, null, 10], z: 0, swing: { keys: [[0.42, 9, 32, -34], [0.78, 23, 20, -33]] } },
-        { on: 0.41, off: 0.67, ...roll(0.41, 0.67, { land: 30, low: 5, leave: 46, down: 0.13, up: 0.2 }), knee: [16, null, null], z: -0.05, swing: { claw: 1, keys: [[0.2, -4, 84, -80], [0.46, 3, 149, -160], [0.74, 19, 88, -62], [0.86, 26, 48, -24], [0.94, 24.5, 29, -16]] } },
+        { on: 0, off: 0.2, ...roll(0, 0.2, { land: 18, low: 8, leave: 48, up: 0.13 }), knee: [20, null, 10], z: 0, swing: { claw: 1, give: 450, keys: [[0.42, 9, 32, -34], [0.7, 20, 17, -34], [0.88, 21, 11, -31]] } },
+        { on: 0.41, off: 0.67, ...roll(0.41, 0.67, { land: 30, low: 5, leave: 46, down: 0.085, up: 0.2 }), knee: [16, null, null], z: -0.05, swing: { claw: 1, keys: [[0.2, -4, 84, -80], [0.46, 3, 149, -160], [0.74, 19, 88, -62], [0.86, 26, 48, -24], [0.94, 24.5, 29, -16]] } },
       ]),
       trunk: twist(T, knee, { tilt: 3, turn: 3, back: 5 }), side: (t) => -0.014 * wave(t / T, 0.31 / T), arms: runArms(T, knee - 0.5, { mid: -10, amp: 26 }),
     });
@@ -106,7 +106,7 @@ export const moves = {
     const T = 70 / 60, knee = 0.6 / T;
     return runner(fig, log, {
       T, cycles: 2, speed: 3.6, ground, from: 23 / 60, levels: { gluteal: 1, quadriceps: 1, calves: 0.6, soleus: 0.6, hamstring: 0.6, ...HIP(0.5), tibialis_anterior: 0.35, abs: 0.3 }, gear: road(18, { length: 2.2 }),
-      steps: run(T, 0.205, { knee: [36, [[0.38, 60], [0.64, 50]], 12], drop: 0.03, swing: { keys: [[0.12, -26, 36, -64], [0.3, -20, 74, -94], [0.42, 2, 100, -96], [0.52, 40, 104, -60], [0.62, 72, 92, -18], [0.75, 77, 78, 2], [0.88, 58, 50, 6]] } }, { land: 22, low: 2, leave: 48, down: 0.09, up: 0.12 }),
+      steps: run(T, 0.205, { knee: [39, [[0.4, 61], [0.64, 55], [0.85, 38]], 12], drop: 0.03, swing: { keys: [[0.12, -26, 36, -64], [0.3, -20, 74, -94], [0.42, 2, 100, -96], [0.52, 40, 104, -60], [0.62, 72, 92, -18], [0.75, 77, 78, 2], [0.87, 59, 48, 4], [0.95, 46.5, 33, -13]], claw: 1, give: 500 } }, { land: 27, low: 2, leave: 48, down: 0.08, up: 0.12 }),
       trunk: twist(T, knee, { tilt: 6, turn: 7, back: 12 }), side: (t) => -0.012 * wave(t / T, 0.1 / T), arms: runArms(T, knee - 0.5, { mid: -2, amp: 48, bend: 10 }),
     });
   },
@@ -115,7 +115,7 @@ export const moves = {
     const T = 36 / 60, up = 0.32;
     return runner(fig, log, {
       T, cycles: 5, speed: 1.6, ground, from: 0.4, levels: { 'calves@r': 1, 'soleus@r': 0.9, 'quadriceps@r': 0.9, 'gluteal@r': 0.6, 'hamstring@r': 0.4, 'iliacus@l': 0.35, 'psoas_major@l': 0.35, 'tibialis_anterior@r': 0.35 }, gear: road(5),
-      steps: { r: [{ on: 0, off: 0.26, x: 0.045, ...roll(0, 0.26, { land: 20, low: 3, leave: 48, down: 0.09, up: 0.14 }), knee: [24, 52, 10], drop: 0.02, swing: { keys: [[0.26, -8, 42, -60], [0.52, 14, 56, -48], [0.78, 27, 38, -28]] } }], l: [] },
+      steps: { r: [{ on: 0, off: 0.26, x: 0.045, ...roll(0, 0.26, { land: 27, low: 3, leave: 48, down: 0.08, up: 0.14 }), knee: [28, 52, 10], drop: 0.02, swing: { claw: 1, give: 450, keys: [[0.26, -8, 42, -60], [0.52, 14, 56, -48], [0.74, 26, 36, -29], [0.88, 27, 24.5, -25]] } }], l: [] },
       loose: { l: (t) => ({ thigh: 22 + 20 * wave(t / T, up / T), knee: 96 - 8 * wave(t / T, up / T), a: -52 + 16 * wave(t / T, up / T), x: -0.09 }) },
       trunk: (t) => ({ tilt: 7 - 3 * wave(t / T, up / T), turn: 4 * wave(t / T, up / T), list: -3, back: 0, bend: 0.8, look: 4, spine: 4 - 4 * wave(t / T, up / T) }), side: () => -0.055,
       arms: (t, s) => { const w = wave(t / T, up / T); return { flexion: -4 + 34 * w, abduction: 16, rotation: -14, elbow: 84 + 8 * w, supination: -86, hand: 0, deviation: 0, protraction: 4 * w, elevation: -1 + 2 * w }; },
@@ -138,8 +138,8 @@ export const moves = {
     const T = 5.6, slow = 3.3, fast = 6.6, speed = curve([[0, slow, 0], [0.45, 3.7], [1.2, 5.2], [2, 6.4], [2.4, fast, 0], [3.1, 6.1], [4.1, 4.7], [5, 3.55], [T, slow, 0]]);
     const lean = curve([[0, 0.25], [0.5, 1, 0], [1.4, 0.8], [2.2, 0.4], [2.8, 0, 0], [4.9, 0, 0]], T), drive = curve([[0, 0.25], [0.6, 0.9], [1.4, 1, 0], [2.2, 0.9], [2.9, 0.12], [3.4, 0, 0], [4.9, 0, 0]], T); // наклон и сила маха: на второй половине их нет, скорость держится сама
     const M = paced(T, speed, (v) => 0.352 - (v - slow) * 0.027), at = (t) => (speed(t) - slow) / (fast - slow);
-    const steps = M.on.map((on) => { const v = speed(on + 0.08), k = at(on + 0.08), off = on + 0.74 / v + 0.008, high = at(on + 0.35) * lerp(0.45, 1, drive(on + 0.35));
-      return { on, off, x: lerp(0.062, 0.05, k), ...roll(on, off, { land: lerp(-6, 13, k), low: lerp(0, 4, k), leave: 48, down: lerp(0.075, 0.06, k), up: lerp(0.13, 0.085, k) }), knee: [lerp(28, 32, k), lerp(46, 49, k), 13], drop: lerp(0.015, 0, k), swing: { keys: swing(high), claw: 1, give: lerp(120, 300, k) } }; });
+    const steps = M.on.map((on) => { const v = speed(on + 0.08), k = at(on + 0.08), off = on + 0.56 / v + 0.01, high = at(on + 0.35) * lerp(0.45, 1, drive(on + 0.35));
+      return { on, off, x: lerp(0.062, 0.05, k), ...roll(on, off, { land: lerp(-4, 10, k), low: lerp(0, 4, k), leave: 48, down: 0.07, up: lerp(0.13, 0.085, k) }), knee: [25, null, 20], drop: lerp(0.015, 0, k), swing: { keys: swing(high, lerp(-4, 10, at(on + 0.6))), claw: 1, give: 400 } }; });
     return runner(fig, log, {
       T, way: M.way, ground, from: 2.02, levels: { quadriceps: 1, hamstring: 1, gluteal: 0.6, calves: 0.6, soleus: 0.6, ...HIP(0.4), tibialis_anterior: 0.35 }, gear: (loop) => road(Math.round(loop / 0.33), { length: 2.2 })(loop),
       steps: { r: steps.filter((_, i) => i % 2 === 0), l: steps.filter((_, i) => i % 2) }, phases: [{ id: 'up', dur: 0.43 }, { id: 'down', dur: 3 }, { id: 'up', dur: 2.17 }],
@@ -153,20 +153,20 @@ export const moves = {
     const N = 5000, sum = [0]; for (let i = 1; i <= N; i++) sum.push(sum[i - 1] + ((speed((T * (i - 1)) / N) + speed((T * i) / N)) / 2) * (T / N));
     const way = (t) => { const x = Math.min(N, Math.max(0, (t / T) * N)), i = Math.min(N - 1, Math.floor(x)); return lerp(sum[i], sum[i + 1], x - i); };
     // касания по очереди, правая первая: бег, три коротких тормозящих шага, остановка (правая впереди), разгон
-    const jog = { heel: { land: -4, low: 0, leave: 48, down: 0.07, up: 0.12 }, knee: [28, 46, 13], keys: swing(0.25) };
-    const plan = [[0, 0.18, jog], [0.31, 0.49, jog], [0.62, 0.8, jog], [0.93, 1.11, { ...jog, keys: [...swing(0.25).slice(0, 4), [0.81, 46, 42, 2], [0.92, 44.5, 27, 12]] }], [1.24, 1.42, { ...jog, keys: [[0.2, -8, 62, -64], [0.45, 18, 74, -46], [0.7, 40, 56, -4], [0.87, 40, 32, 14]] }],
-      [1.55, 1.73, { z: 0.02, tall: [0.782, 0.774], heel: { land: -14, low: 0, leave: 34, down: 0.07, up: 0.11 }, keys: [[0.22, 14, 74, -50], [0.5, 33, 78, -24], [0.78, 44, 52, 8]] }],
-      [1.8, 2, { z: 0.105, tall: [0.767, 0.76], heel: { land: -14, low: 0, leave: 28, down: 0.07, up: 0.11 }, keys: [[0.25, 30, 84, -36], [0.5, 41, 84, -18], [0.78, 46, 66, 4]] }],
-      [2.05, 3.28, { z: -0.08, tall: [0.75], heel: { land: -10, low: 0, leave: 44, down: 0.08, up: 0.32 }, keys: [[0.25, 14, 74, -52], [0.52, 42, 88, -32], [0.78, 47, 68, -14]] }],
+    const jog = { heel: { land: 9, low: 0, leave: 48, down: 0.07, up: 0.11 }, knee: [26, null, 20], keys: swing(0.25, 7) };
+    const plan = [[0, 0.145, jog], [0.31, 0.455, jog], [0.62, 0.765, jog], [0.93, 1.075, { ...jog, keys: [...swing(0.25).slice(0, 4), [0.81, 46, 42, 2], [0.92, 44.5, 27, 12]] }], [1.24, 1.385, { ...jog, keys: [[0.2, -8, 62, -64], [0.45, 18, 74, -46], [0.7, 40, 56, -4], [0.87, 40, 32, 14]] }],
+      [1.52, 1.7, { z: 0, tall: [0.785, 0.774], heel: { land: -14, low: 0, leave: 34, down: 0.07, up: 0.11 }, keys: [[0.22, 14, 74, -50], [0.5, 33, 78, -24], [0.78, 44, 52, 8]] }],
+      [1.8, 2, { z: 0.075, tall: [0.75, 0.76], heel: { land: -14, low: 0, leave: 28, down: 0.07, up: 0.11 }, keys: [[0.25, 30, 84, -36], [0.5, 41, 84, -18], [0.78, 46, 66, 4]] }],
+      [2.05, 3.28, { z: -0.08, tall: [0.735], heel: { land: -10, low: 0, leave: 44, down: 0.08, up: 0.32 }, keys: [[0.25, 14, 74, -52], [0.52, 42, 88, -32], [0.78, 47, 68, -14]] }],
       [2.3, 3.67, { z: 0.17, tall: [null, 0.83], heel: { land: -8, low: 0, leave: 50, down: 0.08, up: 0.3 }, keys: [[0.2, -14, 62, -78], [0.46, 26, 98, -66], [0.72, 48, 82, -16]] }],
       [3.72, 3.93, { z: -0.2, tall: [0.822, 0.83], heel: { land: 15, low: 5, leave: 49, down: 0.09, up: 0.14 }, keys: swing(0.45, 9) }], [4, 4.19, { z: -0.145, tall: [0.822, 0.838], heel: { land: 13, low: 4, leave: 49, down: 0.08, up: 0.13 }, keys: swing(0.4, 4) }],
-      [4.28, 4.46, { z: -0.1, tall: [0.83, 0.845], heel: { land: 9, low: 2, leave: 48, down: 0.08, up: 0.12 }, keys: swing(0.35) }], [4.57, 4.75, { ...jog, heel: { ...jog.heel, land: 4 }, keys: swing(0.3) }], [4.87, 5.05, { ...jog, heel: { ...jog.heel, land: 0 } }]];
-    const steps = plan.map(([on, off, { heel, keys, ...p }]) => ({ on, off, x: 0.07, ...roll(on, off, heel), drop: 0.015, ...p, swing: { keys, clear: on > 1.2 && on < 2 ? 0.05 : 0.022, claw: 0.9, give: 120 } }));
+      [4.28, 4.46, { z: -0.1, tall: [0.83, 0.845], heel: { land: 9, low: 2, leave: 48, down: 0.08, up: 0.12 }, keys: swing(0.35) }], [4.57, 4.715, { ...jog, keys: swing(0.3, 7) }], [4.875, 5.02, jog]];
+    const steps = plan.map(([on, off, { heel, keys, ...p }]) => ({ on, off, x: 0.07, ...roll(on, off, heel), drop: 0.015, ...p, swing: { keys, clear: on > 1.2 && on < 2 ? 0.05 : 0.022, claw: 1, give: 400 } }));
     const beat = curve([...plan.map(([on], i) => [on, i / 2]), [T, 7]]), live = curve([[0, 1, 0], [1.5, 1, 0], [2.2, 0.35], [2.55, 0, 0], [3.05, 0, 0], [3.45, 1.25, 0], [4.3, 1.15], [T, 1, 0]]);
     const tilt = curve([[0, 5, 0], [1.35, 5, 0], [1.72, -2, 0], [2.15, 1], [2.55, 11, 0], [2.95, 12], [3.35, 21, 0], [3.8, 16], [4.4, 8], [T, 5, 0]]), spine = curve([[0, 2, 0], [1.4, 2, 0], [2.55, 8, 0], [3.35, 8, 0], [4.4, 3], [T, 2, 0]]);
     return runner(fig, log, {
       T, way, ground, from: 109 / 60, phases: [{ id: 'brake', dur: 0.7 }, { id: 'hold', dur: 0.65 }, { id: 'go', dur: 1.45 }, { id: 'run', dur: T - 3.2 }, { id: 'brake', dur: 0.4 }], levels: { quadriceps: 1, calves: 0.9, soleus: 0.8, gluteal: 0.6, hamstring: 0.6, tibialis_anterior: 0.4, ...HIP(0.35) }, gear: (loop) => road(Math.round(loop / 0.33), { length: 2.2 })(loop),
-      steps: { r: steps.filter((_, i) => i % 2 === 0), l: steps.filter((_, i) => i % 2) }, nodes: [[1.64, 0.76], [1.9, 0.745], [2.18, 0.738], [2.32, 0.738], [2.46, 0.745], [2.62, 0.76], [2.8, 0.775], [2.98, 0.781], [3.3, 0.788], [3.52, 0.802]].map(([t, y]) => ({ t, y })),
+      steps: { r: steps.filter((_, i) => i % 2 === 0), l: steps.filter((_, i) => i % 2) }, nodes: [[1.61, 0.757], [1.9, 0.745], [2.18, 0.738], [2.32, 0.738], [2.46, 0.745], [2.62, 0.76], [2.8, 0.775], [2.98, 0.781], [3.3, 0.788], [3.52, 0.802]].map(([t, y]) => ({ t, y })),
       trunk: (t) => { const f = wave(beat(t), 0.77), d = live(t); return { tilt: tilt(t), turn: 5 * d * f, list: 2 * d * f, back: -8 * d * f, look: 3, spine: spine(t) }; },
       side: (t) => -0.007 * live(t) * wave(beat(t), 0.13), arms: (t, s) => { const d = live(t); return runArms(1, 0.27, { mid: lerp(4, -12, Math.min(1, d)), amp: 32 * d, elbow: 88, out: lerp(19, 15, Math.min(1, d)) })(beat(t), s); },
     });
