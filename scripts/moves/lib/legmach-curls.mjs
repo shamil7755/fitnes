@@ -160,38 +160,33 @@ const proneLeft = (b, low, foot) => { b.leg.l = { thigh: { flexion: low.thigh, a
 const footAt = (fig, yaw, drop) => { const w = fig.pose({}).world, a = fig.joint(w, 'foot_r'), t = fig.joint(w, 'toes_r'), out = deg(Math.atan2(a.x - t.x, t.z - a.z)); return spin(V(1, 0, 0), drop).multiply(spin(Y, out - yaw)); };
 /**
  * Изометрическое разгибание сидя: голени скрещены, правая — позади и давит вперёд, левая её не пускает. u = 1 — усилие, 0 — стопы стоят на полу.
- * cross — на сколько голеностопы заходят за середину, bend — сгиб правого колена, drop — носки вниз, °. breathe(t) — едва заметное дыхание, 0…1.
+ * cross — на сколько голеностопы заходят за середину, out — колени наружу, °; slope — на сколько колени ниже таза, м; back — на сколько ° правая голень наклонена назад; drop — носки вниз, °. breathe(t) — едва заметное дыхание, 0…1.
  */
-export function legsCrossed(fig, log, { cross = 0.05, bend = 96, drop = 14, front = 0.2, spine, press = 0.003, breathe, rhythm, levels }) {
-  const b = new Body(fig), pole = V(-0.12, 0.1, 1), stand = { x: 0.11, yaw: 12 };
-  const down = () => b.steps({ ...stand, z: b.hips().z + 0.42 });
-  const { lean } = onSides(b, log, { front, spine, neck: (a) => a * 0.3, legs: down });
-  const w0 = b.world(), sole = b.joint('foot_r', w0), kz = b.joint('shin_r', w0).z;
-  const shin = { r: b.patch('shank r', /^(shin|foot|toes)(_ease\d)?_r/, (p) => p[1] < 0.4), l: b.patch('shank l', /^(shin|foot|toes)(_ease\d)?_l/, (p) => p[1] < 0.4) };
-  const leg = (s, p, yaw, dip) => { const q = footAt(fig, yaw, dip); return b.legTo(s, { p, q: s === 'r' ? q : flipQ(q), pole: s === 'r' ? pole : flip(pole) }); };
-  /** Зазор между голенями, м. */
-  const gap = () => { const w = b.world(); return nearest(b, shin.r, skinOf(b, shin.l, w, 0.05), w).gap; };
-  // скрещены: правый голеностоп — слева от середины, под заданным сгибом колена; левый стоит впереди ровно настолько, чтобы голени прижались
-  const R = V(cross, 0, 0), L = V(-cross, 0, 0), H = b.joint('thigh_r');
-  const put = (ahead) => { leg('r', R, -4, drop); leg('l', L.set(-cross, R.y + 0.012, R.z + ahead), -4, drop); };
-  { // место правого голеностопа: бедро лежит как лежало, голень наклонена назад
-    const k = b.joint('shin_r'), a = rad(bend - 90 - deg(Math.asin((k.y - H.y) / k.distanceTo(H)))); R.set(cross, k.y - 0.39 * Math.cos(a), k.z - 0.39 * Math.sin(a)); }
-  let lo = 0.05, hi = 0.3;
-  for (let i = 0; i < 16; i++) { const m = (lo + hi) / 2; put(m); if (gap() > -press) hi = m; else lo = m; }
-  const ahead = hi;
-  put(ahead);
-  const kr = b.leg.r.shin.flexion, kl = b.leg.l.shin.flexion, soles = b.patch('soles', /^(foot|toes)/);
-  log(`скрещены: правое колено ${kr.toFixed(0)}° у ${say(b.joint('shin_r'))}, левое ${kl.toFixed(0)}° у ${say(b.joint('shin_l'))}, голеностопы ${say(R)} и ${say(L)}, между голенями ${(gap() * 1000).toFixed(1)} мм, стопы над полом ${cm(b.gap(soles, Y, 0))} см`);
+export function legsCrossed(fig, log, { cross = 0.05, out = 8, slope = 0.035, back = 10, drop = 14, front = 0.09, spine, press = 0.003, breathe, rhythm, levels }) {
+  const b = new Body(fig), stand = { x: 0.13, yaw: 12, z: 0.43 };
+  onSides(b, log, { front, spine, neck: (a) => a * 0.3, legs: () => b.steps(stand) });
+  const w0 = b.world(), sole = b.joint('foot_r', w0), H = b.joint('thigh_r', w0), toes = V(-Math.sin(rad(stand.yaw)), 0, Math.cos(rad(stand.yaw)));
+  const shin = { r: b.patch('shank r', /^(shin|foot|toes)(_ease\d)?_r/, (p) => p[1] < 0.43), l: b.patch('shank l', /^(shin|foot|toes)(_ease\d)?_l/, (p) => p[1] < 0.43) }, soles = b.patch('soles', /^(foot|toes)/);
+  // бёдра почти ровные, правая голень уходит за середину и чуть назад
+  const long = Math.sqrt(0.4223 ** 2 - slope ** 2), K = H.clone().add(V(-long * Math.sin(rad(out)), -slope, long * Math.cos(rad(out)))), reach = Math.sqrt(0.3995 ** 2 - (cross - K.x) ** 2), pole = K.clone().sub(H);
+  const R = V(cross, K.y - reach * Math.cos(rad(back)), K.z - reach * Math.sin(rad(back))), L = V(-cross, R.y + 0.012, 0);
+  const leg = (s, p, yaw, dip, k = 1) => { const q = footAt(fig, yaw, dip), to = toes.clone().lerp(pole, k); return b.legTo(s, { p, q: s === 'r' ? q : flipQ(q), pole: s === 'r' ? to : flip(to) }); };
+  /** Зазор между голенями, м (минус — прижаты). */
+  const gap = () => { const w = b.world(); return nearest(b, shin.r, skinOf(b, shin.l, w, 0.06), w).gap; };
+  const put = (ahead) => { leg('r', R, -4, drop); leg('l', L.setZ(R.z + ahead), -4, drop); };
+  let lo = 0.06, hi = 0.26;
+  for (let i = 0; i < 16; i++) { const m = (lo + hi) / 2; put(m); if (gap() > 0) hi = m; else lo = m; }
+  put(hi - press); // мягкие ткани чуть прижаты
+  log(`скрещены: правое колено ${b.leg.r.shin.flexion.toFixed(0)}° у ${say(b.joint('shin_r'))}, левое ${b.leg.l.shin.flexion.toFixed(0)}° у ${say(b.joint('shin_l'))}, голеностопы ${say(R)} и ${say(L)}, между голенями ${(gap() * 1000).toFixed(1)} мм, стопы над полом ${cm(b.gap(soles, Y, 0))} см`);
   // путь на пол: левая сначала уходит вперёд, потом обе расходятся в стороны
-  const floor = { r: V(-stand.x, sole.y, sole.z), l: V(stand.x, sole.y, sole.z) }, Rx = R.clone(), Lx = L.clone(), arc = (u) => Math.sin(Math.PI * u), late = (u) => { const k = Math.min(1, Math.max(0, (u - 0.08) / 0.84)); return k * k * (3 - 2 * k); };
+  const floor = { r: V(-stand.x, sole.y, sole.z), l: V(stand.x, sole.y, sole.z) }, Lx = L.clone(), arc = (u) => Math.sin(Math.PI * u), late = (u) => { const k = Math.min(1, Math.max(0, (u - 0.06) / 0.88)); return k * k * (3 - 2 * k); };
   const pose = (u, t = 0) => {
-    const k = late(u), air = 0.05 * arc(u);
-    leg('r', floor.r.clone().lerp(Rx, u).setX(lerp(-stand.x, cross, k)).add(V(0, air * 0.4, -0.02 * arc(u))), lerp(stand.yaw, -4, u), drop * u);
-    leg('l', floor.l.clone().lerp(Lx, u).setX(lerp(stand.x, -cross, k)).add(V(0, air, 0.15 * arc(u))), lerp(stand.yaw, -4, u), drop * u - 10 * arc(u));
-    const a = breathe ? breathe(t) : 0;
-    b.spine = { flexion: spine.map((v, i) => v - [0, 0.1, 0.25, 0.35, 0.3][i] * a) };
+    const k = late(u), a = arc(u), air = breathe ? breathe(t) : 0;
+    leg('r', floor.r.clone().lerp(R, u).setX(lerp(-stand.x, cross, k)).add(V(0, 0.02 * a, -0.02 * a)), lerp(stand.yaw, -4, u), drop * u, u);
+    leg('l', floor.l.clone().lerp(Lx, u).setX(lerp(stand.x, -cross, k)).add(V(0, 0.05 * a, 0.15 * a)), lerp(stand.yaw, -4, u), drop * u - 10 * a, u);
+    b.spine = { flexion: spine.map((v, i) => v - [0, 0.1, 0.25, 0.35, 0.3][i] * air) };
   };
-  for (const u of [0.85, 0.7, 0.5, 0.3, 0.15]) { pose(u); const w = b.world(); log(`${u}: между ногами ${(nearest(b, shin.r, skinOf(b, shin.l, w, 0.05), w).gap * 1000).toFixed(0)} мм, стопы над полом ${cm(b.gap(soles, Y, 0))} см`); }
+  for (const u of [0.85, 0.7, 0.5, 0.3, 0.15, 0]) { pose(u); log(`${u}: между ногами ${(gap() * 1000).toFixed(0)} мм, стопы над полом ${cm(b.gap(soles, Y, 0))} см`); }
   pose(1);
-  return { b, lean, kz, res: cycle(b, log, { rhythm, levels, pose, gear: () => [bench(front)] }) };
+  return cycle(b, log, { rhythm, levels, pose, gear: () => [bench(front)] });
 }

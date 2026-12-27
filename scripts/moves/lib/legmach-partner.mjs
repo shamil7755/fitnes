@@ -32,7 +32,7 @@ const smooth = (t) => { const k = Math.min(1, Math.max(0, t)); return k * k * (3
  * Сетка правой кисти тела p с предплечьем до long м от запястья: последние fade м тают. frame — матрица, в чьих осях её записать; mirror — отразить (получится левая рука).
  * Вершин в фигуре слишком много, поэтому сетка упрощается до faces треугольников. Возвращает mesh для снаряда helperhand (src/body/gear/legmach.ts).
  */
-export function handMesh(p, frame, { long = 0.23, fade = 0.13, faces = 1700, mirror = false } = {}, log) {
+export function handMesh(p, frame, { long = 0.245, fade = 0.085, faces = 1700, mirror = false } = {}, log) {
   const { fig } = p, world = p.world(), { P } = fig.surface(world), own = fig.rig.joints.map((j) => /^(hand|index|middle|ring|little|thumb|radius|forearm).*_r$/.test(j.name));
   const wrist = fig.joint(world, 'hand_r'), up = fig.joint(world, 'forearm_r').sub(wrist).normalize(), v = V(0, 0, 0), id = new Map(), pos = [], far = [], idx = [];
   const take = (i) => { // вершина руки: её номер в новой сетке; совпадающие точки швов сливаются

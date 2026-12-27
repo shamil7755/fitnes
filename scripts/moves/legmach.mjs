@@ -49,7 +49,7 @@ export const moves = {
       feet: { x: 0.125, z: 0, y: top, yaw: 10 }, half, axle: [0.7, 0.04], arm, drop, from: top + 0.31,
       path: (low) => { const knee = corner(low, 40, 4, 1.2), lean = corner(46, 45, 0, 1.4); return (s) => ({ knee: knee(s), lean: lean(s) }); },
       over: [0.004, -0.006], share: 0.9, spine: [0, 0, 0, 0, 0], neck: [[-9, -1], [-9, 0], [-9, 0]], girdle: [[6, 0], [2, 1]],
-      rhythm: tempo([{ id: 'touch', dur: 0.4 }, { id: 'up', dur: 1.5 }, { id: 'top', dur: 0.4 }, { id: 'down', dur: 2.0 }]),
+      rhythm: tempo([{ id: 'touch', dur: 0.4 }, { id: 'up', dur: 1.65 }, { id: 'top', dur: 0.4 }, { id: 'down', dur: 2.0 }]),
       levels: { quadriceps: 1, gluteus_maximus: 1, hamstring: 0.6, lower_back: 0.5, trapezius: 0.45, forearm: 0.35, adductor_magnus: 0.35 },
       gear: ({ axle, from, mid }) => [{ kind: 'leverdead', top, z: round(mid), axle, arm, drop, half, r, from, plates: [20, 20] }],
     });
@@ -59,7 +59,7 @@ export const moves = {
   'n974': (fig, log) => standingCurl(fig, log, { z: 0.27, lean: 9, hand: [0.22, 0.27, 0.34, 55], levels: HAMS, rhythm: tempo([{ id: 'top', dur: 1.0 }, { id: 'down', dur: 2.0 }, { id: 'touch', dur: 0.3 }, { id: 'up', dur: 1.35 }]) }),
 
   // Петля за голенями тянет стопы вперёд к стойке у пола, руки держат скамью за бока
-  'n624': (fig, log) => bandCurl(fig, log, { bend: [7, 98], foot: [4, 10], thigh: 3, spine: [1, 1, 1, 0, 0], anchor: [0.1, 1.75], levels: { hamstring: 1, gastrocnemius: 0.35 }, rhythm: tempo([{ id: 'top', dur: 0.7 }, { id: 'down', dur: 2.0 }, { id: 'touch', dur: 0.3 }, { id: 'up', dur: 1.35 }]) }),
+  'n624': (fig, log) => bandCurl(fig, log, { bend: [7, 98], foot: [4, 10], thigh: 3, spine: [1, 1, 1, 0, 0], anchor: [0.1, 1.5], levels: { hamstring: 1, gastrocnemius: 0.35 }, rhythm: tempo([{ id: 'top', dur: 0.7 }, { id: 'down', dur: 2.0 }, { id: 'touch', dur: 0.3 }, { id: 'up', dur: 1.35 }]) }),
 
   // Рука партнёра лежит на пятке и давит навстречу всё движение; левая нога лежит прямо
   'n562': (fig, log) => partnerCurl(fig, log, { end: 104, levels: HAMS, rhythm: tempo([{ id: 'top', dur: 0.8 }, { id: 'down', dur: 2.2 }, { id: 'touch', dur: 0.4 }, { id: 'up', dur: 1.8 }]) }),
@@ -68,5 +68,5 @@ export const moves = {
   'n1630': (fig, log) => legsCrossed(fig, log, {
     spine: [1, 1, 1, 0, 0], breathe: (t) => breath(t, 4), rhythm: tempo([{ id: 'hold', dur: 4 }, { id: 'down', dur: 1.6 }, { id: 'touch', dur: 0.5 }, { id: 'up', dur: 1.6 }]),
     levels: { 'rectus_femoris@r': 1, 'vastus_lateralis@r': 1, 'vastus_medialis@r': 1, 'vastus_intermedius@r': 1, 'hamstring@l': 0.45 },
-  }).res,
+  }),
 };
