@@ -26,10 +26,10 @@ function sumo(fig, log, { plates = [25], rhythm = FROM_LOW, over = [0.02, 0.035]
 }
 
 export const moves = {
-  // Стопы широко, ноги почти прямые, таз далеко сзади: каждый повтор начинается от пола
+  // Стопы широко, ноги почти прямые, таз далеко сзади; блины до пола не доходят
   'n869': (fig, log) => pull(new Body(fig, { slant: 10 }), log, {
-    ...FLAT, feet: { x: 0.35, z: 0, yaw: 26 }, half: 0.19, floor: 0.225, path: (low) => (s) => ({ knee: lerp(low, 4, s), lean: lerp(82, 0, s) }),
-    share: 0.9, over: [0.01, 0.035], line: [0.03, 0.05], rhythm: tempo(FROM_LOW), levels: { ...HELD, abductors: 0.55 }, gear: () => [barbell(25)],
+    ...FLAT, feet: { x: 0.35, z: 0, yaw: 26 }, half: 0.19, path: (s) => ({ knee: lerp(11, 5, s), lean: lerp(87, 0, s) }),
+    share: 0.9, over: [0.01, 0.035], line: [0.03, 0.05], rhythm: tempo(FROM_LOW), levels: { ...HELD, abductors: 0.55 }, gear: () => [barbell(20)],
   }),
 
   // Ленты с верха рамы помогают у пола, где тяжелее всего
