@@ -1,12 +1,14 @@
 // Резинки: петля над коленями и на лодыжках, длинная лента в руках.
-import { V, tempo } from './lib/kit.mjs';
+import { V, lerp, tempo } from './lib/kit.mjs';
 import { Body } from './lib/body.mjs';
 import { cycle } from './lib/cycle.mjs';
 import { clasp } from './lib/bands-clasp.mjs';
 import { atChest } from './lib/lunges2-arms.mjs';
 import { lunges } from './lib/lunges2-step.mjs';
+import { legAlong, legDown, lieOnArm, matGear, palmAhead, ray } from './lib/sidelying.mjs';
 import { squatting, stance, tell } from './lib/squat-body.mjs';
 import { BACK, LOOSE, SQUAT, armsAhead, mix, quads } from './lib/squats2.mjs';
+import { aside, behind, legAway } from './lib/womband-stand.mjs';
 import { bandSkin, kneeLoop, kneesApart, loopOn, poses, pulses, thighOut } from './lib/womband.mjs';
 
 const GLUTES = { gluteus_maximus: 1, gluteus_medius: 0.9, gluteus_minimus: 0.8 };
@@ -80,4 +82,30 @@ export const moves = {
     bandSkin(b, res, log);
     return res;
   },
+
+  // Лёжа на левом боку: нижняя нога согнута и лежит, верхняя прямая поднимается и растягивает петлю
+  'n100481': (fig, log) => {
+    const b = new Body(fig), low = () => legDown(b, { ahead: 22, bend: 78 }), body = (u) => legAlong(b, 'r', { dir: ray(lerp(3, 0, u), lerp(-2, 34, u)), foot: 4 });
+    lieOnArm(b, { legs: () => { low(); body(0); } }, log);
+    const put = palmAhead(b, {}, log), loop = kneeLoop(b, { worlds: poses(b, body, [0, 0.5, 1]) });
+    const res = cycle(b, log, {
+      rhythm: tempo(OPEN), levels: { 'gluteus_medius@r': 1, 'gluteus_minimus@r': 1, 'gluteus_maximus@r': 0.35, 'tensor_fasciae_latae@r': 0.35 },
+      pose: (u) => { body(u); put(); return { tracks: loop.tracks(b.world()) }; }, gear: (_, tracks) => [matGear(0.12, 2), loop.gear(tracks, log)],
+    });
+    bandSkin(b, res, log);
+    return res;
+  },
+
+  // ---------- петля на лодыжках ----------
+  // Стоя на левой ноге, левая рука на спинке стула: прямая правая нога идёт в сторону, корпус отвесный
+  'n100491': (fig, log) => legAway(fig, log, {
+    end: (f) => aside(f, { a: 32 }), rhythm: tempo(OPEN),
+    levels: { 'gluteus_medius@r': 1, 'gluteus_minimus@r': 1, 'gluteus_maximus@r': 0.35, 'tensor_fasciae_latae@r': 0.35, 'gluteus_medius@l': 0.35 },
+  }),
+
+  // То же место: прямая правая нога идёт назад, поясница не прогибается
+  'n100492': (fig, log) => legAway(fig, log, {
+    end: (f) => behind(f, { a: 24 }), lean: 6, roll: 2, rhythm: tempo(OPEN),
+    levels: { 'gluteus_maximus@r': 1, 'hamstring@r': 0.5, 'gluteus_medius@r': 0.35, 'gluteus_medius@l': 0.35, lower_back: 0.25 },
+  }),
 };
