@@ -3,12 +3,11 @@ import { V, lerp, round, s5, tempo } from './lib/kit.mjs';
 import { SIDES, Y, cm, other, sign, taking, xyz } from './lib/body.mjs';
 import { alongside, matGear } from './lib/supine.mjs';
 import { fold } from './lib/pilmat1-lying.mjs';
-import { ring, strap } from './lib/bands-ring.mjs';
 import { tide } from './lib/breath-air.mjs';
 import { onBack } from './lib/breath-floor.mjs';
 import { handsReport, onSkin, skinReport } from './lib/breath-hands.mjs';
 import { drape, keep, legShell } from './lib/stretch2-skin.mjs';
-import { F, IN, OUT, STAND, TABLE, air, chinIn, fistsUp, handIn, handWay, laidArm, opener, overhead, quiet, slideArms, slider, spotOf, still, straightLeg } from './lib/matdead.mjs';
+import { F, IN, OUT, STAND, TABLE, air, chinIn, fistsUp, handIn, handWay, laidArm, opener, overhead, quiet, slideArms, slider, soleBand, spotOf, still, straightLeg } from './lib/matdead.mjs';
 
 /** Главный — пресс, помогают косые, глубокие мышцы живота и сгибатели бедра. */
 const CORE = { rectus_abdominis: 1, transversus_abdominis: 0.6, external_oblique: 0.5, internal_oblique: 0.5, iliacus: 0.45, psoas_major: 0.45, rectus_femoris: 0.35 };
@@ -29,7 +28,7 @@ export const moves = {
   'n100344': (fig, log) => {
     const UP = { thigh: 90, shin: 87, x: 0.085, point: 24, out: 0.06 }, LOW = { thigh: 7, shin: 4, x: 0.08, point: 26, out: 0.06 };
     const S = still(fig, { legs: (b) => SIDES.forEach((s) => air(b, s, UP)) }, log), arm = overhead(S.b), rhythm = taking(PAIR(1.8, 0.5, 1.6, 0.3), { sides: ['l', 'r'], first: 1 });
-    return quiet(S, log, { rhythm, breath: BREATH, levels: { ...CORE, rectus_femoris: 0.45, deltoid_anterior: 0.2 }, gear: () => [matGear(-0.02, { length: 1.95 })], limbs: (_, t) => { for (const s of SIDES) { const k = rhythm.u(t, s); arm(s, k); air(S.b, other(s), between(UP, LOW, k)); } } });
+    return quiet(S, log, { rhythm, breath: BREATH, levels: { ...CORE, rectus_femoris: 0.45 }, gear: () => [matGear(-0.02, { length: 1.95 })], limbs: (_, t) => { for (const s of SIDES) { const k = rhythm.u(t, s); arm(s, k); air(S.b, other(s), between(UP, LOW, k)); } } });
   },
 
   // Руки над плечами стоят, обе ноги вместе вытягиваются вперёд-вниз и возвращаются
@@ -37,43 +36,43 @@ export const moves = {
     const AWAY = { thigh: 33, shin: 28, x: 0.07, point: 32, out: 0.08 };
     const S = still(fig, { legs: (b) => SIDES.forEach((s) => air(b, s, { ...TABLE, x: 0.07 })) }, log), arm = overhead(S.b);
     const rhythm = tempo([{ id: 'top', dur: 0.6 }, { id: 'down', dur: 1.7 }, { id: 'touch', dur: 0.4 }, { id: 'up', dur: 1.7 }]);
-    return quiet(S, log, { rhythm, breath: BREATH, levels: { ...CORE, iliacus: 0.55, psoas_major: 0.55, rectus_femoris: 0.45, deltoid_anterior: 0.2 }, gear: () => [matGear(-0.06, { length: 1.86 })], limbs: (u) => { for (const s of SIDES) { arm(s, 0); air(S.b, s, between({ ...TABLE, x: 0.07 }, AWAY, u)); } } });
+    return quiet(S, log, { rhythm, breath: BREATH, levels: { ...CORE, iliacus: 0.55, psoas_major: 0.55, rectus_femoris: 0.45 }, gear: () => [matGear(-0.06, { length: 1.86 })], limbs: (u) => { for (const s of SIDES) { arm(s, 0); air(S.b, s, between({ ...TABLE, x: 0.07 }, AWAY, u)); } } });
   },
 
   // Ноги «столиком» неподвижны, руки по очереди уходят за голову
   'n100351': (fig, log) => {
     const S = still(fig, { legs: (b) => SIDES.forEach((s) => air(b, s, TABLE)) }, log), arm = overhead(S.b), rhythm = taking(PAIR(1.7, 0.5, 1.5, 0.3), { sides: ['r', 'l'], first: 1 });
-    return quiet(S, log, { rhythm, breath: BREATH, levels: { ...CORE, external_oblique: 0.45, internal_oblique: 0.45, iliacus: 0.35, psoas_major: 0.35, rectus_femoris: 0.3, serratus_anterior: 0.4, deltoid_anterior: 0.35, latissimus_dorsi: 0.3 }, gear: () => [matGear(-0.2, { length: 1.84 })], limbs: (_, t) => { for (const s of SIDES) { arm(s, rhythm.u(t, s)); air(S.b, s, TABLE); } } });
+    return quiet(S, log, { rhythm, breath: BREATH, levels: { ...CORE, external_oblique: 0.45, internal_oblique: 0.45, iliacus: 0.35, psoas_major: 0.35, rectus_femoris: 0.3, serratus_anterior: 0.4, deltoid_anterior: 0.35 }, gear: () => [matGear(-0.2, { length: 1.84 })], limbs: (_, t) => { for (const s of SIDES) { arm(s, rhythm.u(t, s)); air(S.b, s, TABLE); } } });
   },
 
   // Рука и нога одной стороны опускаются вместе: другая половина не даёт корпусу повернуться
   'n100346': (fig, log) => {
     const LOW = { thigh: 5, shin: 3, x: 0.078, point: 28, out: 0.1 };
     const S = still(fig, { legs: (b) => SIDES.forEach((s) => air(b, s, TABLE)) }, log), arm = overhead(S.b), rhythm = taking(PAIR(1.7, 0.5, 1.5, 0.3), { sides: ['r', 'l'], first: 1 });
-    return quiet(S, log, { rhythm, breath: BREATH, levels: { ...CORE, external_oblique: 0.8, internal_oblique: 0.8, deltoid_anterior: 0.2 }, gear: () => [matGear(-0.02, { length: 1.95 })], limbs: (_, t) => { for (const s of SIDES) { const k = rhythm.u(t, s); arm(s, k); air(S.b, s, between(TABLE, LOW, k)); } } });
+    return quiet(S, log, { rhythm, breath: BREATH, levels: { ...CORE, external_oblique: 0.8, internal_oblique: 0.8 }, gear: () => [matGear(-0.02, { length: 1.95 })], limbs: (_, t) => { for (const s of SIDES) { const k = rhythm.u(t, s); arm(s, k); air(S.b, s, between(TABLE, LOW, k)); } } });
   },
 
   // Стопы на полу, руки вверх: одна пятка уезжает по коврику, пока нога не выпрямится, и возвращается
   'n100350': (fig, log) => {
     const S = still(fig, { legs: bent }, log), arm = overhead(S.b), slide = slider(S.b, {}, log), rhythm = taking(PAIR(2, 0.5, 2, 0.35), { sides: ['r', 'l'], first: 1 });
-    return quiet(S, log, { rhythm, breath: BREATH, levels: { ...CORE, rectus_femoris: 0.3, hamstring: 0.3, deltoid_anterior: 0.2 }, gear: () => [matGear(-0.02, { length: 1.86 })], limbs: (_, t) => { for (const s of SIDES) { arm(s, 0); slide(s, rhythm.u(t, s)); } } });
+    return quiet(S, log, { rhythm, breath: BREATH, levels: { ...CORE, rectus_femoris: 0.3 }, gear: () => [matGear(-0.02, { length: 1.86 })], limbs: (_, t) => { for (const s of SIDES) { arm(s, 0); slide(s, rhythm.u(t, s)); } } });
   },
 
   // Лента огибает обе подошвы, концы — в кулаках над плечами: одна нога вытягивается вперёд и растягивает её, другая стоит «столиком»
   'n100345': (fig, log) => {
     const HOLD = { ...TABLE, point: 4, x: 0.09 }, AWAY = { thigh: 15, shin: 10, x: 0.085, point: 6, out: 0.1 };
     const S = still(fig, { legs: (b) => SIDES.forEach((s) => air(b, s, HOLD)) }, log), { b } = S, fists = fistsUp(b, {}, log);
-    const soles = SIDES.map((s) => ring(b, s, 'foot', { above: 0.045, reach: 0.034 })), belt = strap('sole', [{ fist: 'r' }, ...soles, { fist: 'l' }], { width: 0.042, thick: 0.0035, loop: false, tight: 1.06 });
+    const belt = soleBand(b, {}, log);
     const rhythm = taking(PAIR(1.7, 0.5, 1.6, 0.35), { sides: ['r', 'l'], first: 1 });
     const limbs = (_, t) => {
       for (const s of SIDES) air(b, s, between(HOLD, AWAY, rhythm.u(t, s)));
-      const w = b.world(), out = {}, tracks = belt.tracks(w), foot = { r: tracks.soleB, l: tracks.soleC };
-      for (const s of SIDES) out[s] = fists(s, V(foot[s][0] + sign(s) * 0.045, foot[s][1], foot[s][2])).p;
+      const w = b.world(), out = {};
+      for (const s of SIDES) out[s] = fists(s, belt.edge(s, w)).p;
       return { at: out, tracks: belt.tracks(b.world()) };
     };
     for (const s of SIDES) { limbs(0, 0); fists(s, V(sign(s) * 0.13, 0.3, 0.8), 200); }
     for (const t of [0, 1, 2.1, 3]) { limbs(0, t); log(`${t} с: кулак ${xyz(b.hand('r').hold)}, ${b.text('r')} | ${b.text('l')}; стопы ${xyz(b.joint('foot_r'))} | ${xyz(b.joint('foot_l'))}`); }
-    return quiet(S, log, { rhythm, breath: BREATH, grips: 'rl', levels: { ...CORE, rectus_femoris: 0.5, vastus_lateralis: 0.4, vastus_medialis: 0.4, latissimus_dorsi: 0.3, triceps: 0.25, forearm: 0.2 }, gear: (frames, tracks) => { belt.drift(frames, log); return [matGear(-0.02, { length: 1.9 }), belt.gear(tracks, log)]; }, limbs });
+    return quiet(S, log, { rhythm, breath: BREATH, grips: 'rl', levels: { ...CORE, rectus_femoris: 0.5, vastus_lateralis: 0.4, vastus_medialis: 0.4 }, gear: (_, tracks) => [matGear(-0.02, { length: 1.9 }), ...belt.gear(tracks, log)], limbs });
   },
 
   // Руки и колени поднимаются в позу и держатся неподвижно, дыхание ровное; потом стопы и ладони возвращаются на коврик
@@ -90,7 +89,7 @@ export const moves = {
       for (const s of SIDES) { Object.assign(b.arm[s], { protraction: 3 * arms, elevation: 0 }); handWay(b, s, down[s], up[s], arms, { lift: 0.02, out: 0.2 }); }
     };
     const wave = rhythm.total / 3, breath = tide([[0, ...OUT], ...[0, 1, 2].flatMap((i) => [[wave * (i + 0.45), 0.25, 0.38], [wave * (i + 1), ...OUT]])]);
-    return quiet(S, log, { rhythm, breath, levels: { ...CORE, transversus_abdominis: 0.8, deltoid_anterior: 0.2 }, gear: () => [matGear(-0.1, { length: 1.8 })], limbs });
+    return quiet(S, log, { rhythm, breath, levels: { ...CORE, transversus_abdominis: 0.8 }, gear: () => [matGear(-0.1, { length: 1.8 })], limbs });
   },
 
   // ---------- руки вдоль тела, работают ноги ----------
@@ -104,7 +103,7 @@ export const moves = {
   // Стопы на полу, руки вдоль тела: пятка скользит по коврику вперёд и обратно, таз неподвижен
   'n100368': (fig, log) => {
     const S = still(fig, { legs: bent, want: { loin: 4, ribs: 0 } }, log), arms = alongside(S.b, F, {}, log), slide = slider(S.b, {}, log), rhythm = taking(PAIR(2, 0.5, 2, 0.35), { sides: ['r', 'l'], first: 1 });
-    return quiet(S, log, { rhythm, breath: BREATH, levels: { ...CORE, rectus_femoris: 0.3, hamstring: 0.35 }, gear: () => [matGear(-0.02, { length: 1.86 })], limbs: (_, t) => { for (const s of SIDES) slide(s, rhythm.u(t, s)); arms(); } });
+    return quiet(S, log, { rhythm, breath: BREATH, levels: { ...CORE, rectus_femoris: 0.3 }, gear: () => [matGear(-0.02, { length: 1.86 })], limbs: (_, t) => { for (const s of SIDES) slide(s, rhythm.u(t, s)); arms(); } });
   },
 
   // Стопы на полу: одно колено медленно раскрывается в сторону, стопа перекатывается на наружный край, таз не поворачивается
@@ -133,7 +132,7 @@ export const moves = {
     };
     const S = { b, air: L.air };
     for (const t of [0, 5.3, 5.7, 6.1, 6.3, 6.5, 6.7, 7.3, 7.9, 8, 8.1, 8.2, 8.4, 9]) { const { r } = limbs(0, t); log(`${t} с: колено ${xyz(b.joint('shin_r'))}, запястье ${xyz(b.joint('hand_r'))}, локоть ${r.bend.toFixed(0)}°, скрутка ${r.supination.toFixed(0)}°, не достаёт ${r.miss.toFixed(1)}; кисть в бедре ${handIn(b, 'r', /^(thigh|shin)(_ease\d)?_r$/).toFixed(0)}, в туловище ${handIn(b, 'r', /^(pelvis|spine|scapula)/).toFixed(0)} мм`); }
-    return quiet(S, log, { rhythm, breath: tide([[0, ...OUT], [1.5, 0.15, 0.35], [3.6, ...OUT], [5, 0.1, 0.25], [6.6, ...OUT], [8, 0.35, 0.4], [rhythm.total, ...OUT]]), levels: { ...CORE, iliacus: 0, psoas_major: 0, rectus_femoris: 0, 'iliacus@r': 0.6, 'psoas_major@r': 0.6, 'rectus_femoris@r': 0.5, 'triceps@r': 0.2, 'latissimus_dorsi@r': 0.2 }, gear: () => [matGear(-0.1, { length: 1.74 })], limbs });
+    return quiet(S, log, { rhythm, breath: tide([[0, ...OUT], [1.5, 0.15, 0.35], [3.6, ...OUT], [5, 0.1, 0.25], [6.6, ...OUT], [8, 0.35, 0.4], [rhythm.total, ...OUT]]), levels: { ...CORE, iliacus: 0, psoas_major: 0, rectus_femoris: 0, 'iliacus@r': 0.6, 'psoas_major@r': 0.6, 'rectus_femoris@r': 0.5 }, gear: () => [matGear(-0.1, { length: 1.74 })], limbs });
   },
 
   // Левая нога согнута, правая прямая поднимается до уровня её колена и медленно опускается

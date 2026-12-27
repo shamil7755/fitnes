@@ -1,7 +1,7 @@
 // Пакет matdead: лёжа на спине, поясница прижата, туловище неподвижно — двигаются только ноги и руки, живот и рёбра видно дышат.
 // Голова — к −z, лицом вверх; верх коврика — F; тазобедренные суставы — в z = 0. Углы — в градусах, длины — в метрах.
 import * as THREE from 'three';
-import { V, deg, lerp, rad, s5 } from './kit.mjs';
+import { V, deg, lerp, rad, round, s5 } from './kit.mjs';
 import { Body, SIDES, X, Y, along, at, cm, elbowTo, facing, sign, spin, xyz } from './body.mjs';
 import { armTo } from './flow-limbs.mjs';
 import { side, sideQ, twoHands } from './deadbug-prone.mjs';
@@ -15,6 +15,7 @@ import { F } from './situps-floor.mjs';
 import { cycle } from './cycle.mjs';
 import { floorReport } from './pilates-supine.mjs';
 import { air, backOf, lieDown } from './supine.mjs';
+import { ring, strap } from './bands-ring.mjs';
 import { root } from './solve.mjs';
 
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v)), turnOf = (m) => new THREE.Quaternion().setFromRotationMatrix(m);
@@ -82,6 +83,32 @@ export function fistsUp(b, { r = 0.009, spot = [0.055, 0.562, 0.03], pole = V(-0
     return { p, ...e };
   };
 }
+
+/**
+ * Лента обмотана вокруг обеих стоп, концы — в кулаках: от кулака к наружному краю подошвы, поперёк неё, от внутреннего края — ко второй стопе. Вокруг каждой стопы — виток (снаряд footwrap): без него лента соскочила бы.
+ * above — от сустава пальцев к пятке, м. tracks(world) — места подошв, edge(s, world) — откуда лента уходит к кулаку, gear(tracks, log) — снаряды.
+ */
+export function soleBand(b, { above = 0.04, width = 0.042, thick = 0.0035, squeeze = 0.55, out = 0.003, tight = 1.06 } = {}, log) {
+  const rest = b.fig.pose({}).world, own = Object.fromEntries(SIDES.map((s) => {
+    const o = ring(b, s, 'foot', { above, reach: 0.034 }), row = o.skin.r[(o.skin.r.length - 1) / 2], pts = row.map((v, i) => { const a = (i / row.length) * 2 * Math.PI; return V(Math.sin(a) * v, 0, Math.cos(a) * v).multiplyScalar(1e-3); });
+    // в осях витка: down — к подошве, x — к левому боку человека; края подошвы — самые дальние точки сечения наискось вниз
+    const down = V(0, -1, 0).applyQuaternion(new THREE.Quaternion(...o.pose(rest).slice(3)).normalize().invert()).setY(0).normalize(), left = V(1, 0, 0).applyQuaternion(new THREE.Quaternion(...o.pose(rest).slice(3)).normalize().invert()).setY(0), wide = left.addScaledVector(down, -left.dot(down)).normalize();
+    const corner = (k) => { const d = wide.clone().multiplyScalar(0.6 * k).addScaledVector(down, 0.8), top = Math.max(...pts.map((p) => p.dot(d))), near = pts.filter((p) => p.dot(d) > top - 0.002), c = near.reduce((p, q) => p.add(q), V(0, 0, 0)).divideScalar(near.length); return c.addScaledVector(d, top - c.dot(d)).addScaledVector(wide, k * out).addScaledVector(down, -0.002); };
+    const [A, B] = [corner(-1), corner(1)], x = B.clone().sub(A), half = x.length() / 2, along = V(0, 1, 0); // ось z опоры — вдоль стопы: поперёк ленты
+    const local = new THREE.Matrix4().makeBasis(x.normalize(), along.clone().cross(x), along).setPosition(A.add(B).multiplyScalar(0.5)), back = seven(local.clone().invert());
+    log?.(`подошва ${s}: край до края ${cm(half * 2)} см`);
+    return [s, { o, local, half, back }];
+  }));
+  const place = (s, world) => { const v = own[s].o.pose(world); return new THREE.Matrix4().compose(V(...v), new THREE.Quaternion(...v.slice(3)).normalize(), V(1, 1, 1)).multiply(own[s].local); };
+  const track = { r: 'soleR', l: 'soleL' }, belt = strap('belt', [{ fist: 'r' }, ...SIDES.map((s) => ({ track: track[s], half: round(own[s].half), squeeze })), { fist: 'l' }], { width, thick, loop: false, tight });
+  return {
+    tracks: (world) => Object.fromEntries(SIDES.map((s) => [track[s], seven(place(s, world))])),
+    edge: (s, world = b.world()) => V(sign(s) * own[s].half, 0, 0).applyMatrix4(place(s, world)),
+    gear: (tracks, log) => [belt.gear(tracks, log), ...SIDES.map((s) => ({ kind: 'footwrap', track: track[s], at: own[s].back, skin: own[s].o.skin, width: round(width + 0.003), thick: 0.0045, lift: 0.003 }))],
+  };
+}
+/** Место и поворот матрицы семью числами. */
+const seven = (m) => { const p = V(0, 0, 0), q = new THREE.Quaternion(); m.decompose(p, q, V(0, 0, 0)); return [...p.toArray().map((v) => round(v)), ...q.toArray().map((v) => round(v, 1e5))]; };
 
 /**
  * Ладонь лежит на теле (spot — из onSkin), локоть — на коврике, даже если кисть высоко на груди. Наклон плеча ищется делением пополам: у restingArm с floor он у высоко лежащей кисти теряется.
