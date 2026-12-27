@@ -48,7 +48,7 @@ export const crunches: Moves = {
     views: [
       { name: 'Общий вид', view: { az: 60, el: 16 } },
       { name: 'Сбоку', view: { az: 90, el: 6 } },
-      { name: 'От ног', view: { az: 14, el: 30 } },
+      { name: 'Сверху', view: { az: 20, el: 60 } },
     ],
     beats: LIFT,
     works: ['Пресс', 'Косые мышцы живота'],

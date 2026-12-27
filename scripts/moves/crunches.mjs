@@ -329,7 +329,7 @@ export const moves = {
     log(`верхнее колено поднято на ${phi.toFixed(1)}°, колени: зазор ${(gap(phi) * 1000).toFixed(0)} мм, бёдра ${(stacked(b, partOf(b, 'бедро r'), partOf(b, 'бедро l')) * 1000).toFixed(0)} мм`);
     const pose = (u) => ({ r: S.put(u) });
     for (const u of [0, 0.5, 1]) { const { r } = pose(u); log(`u ${u}: плечи ${say(b.joint('upper_arm_l'))} | ${say(b.joint('upper_arm_r'))}, локоть ${say(b.joint('forearm_r'))}, нижняя рука: сгиб ${r[1].bend.toFixed(0)}, скрутка ${r[1].supination.toFixed(0)}, не достаёт ${r[1].miss.toFixed(0)}, запястье ${wristOf(b, 'l').map((v) => v.toFixed(0)).join('/')}; ${floorText(b)}`); }
-    return otherSide(fig, cycle(b, log, { rhythm: fromTop(1, 2, 0.3, 1.4), pose, levels: { 'external_oblique@r': 1, 'internal_oblique@r': 1, 'quadratus_lumborum@r': 0.5, rectus_abdominis: 0.5 }, gear: () => [sideMat(0.05, 2)] }));
+    return otherSide(fig, cycle(b, log, { rhythm: fromTop(1, 2, 0.3, 1.4), pose, levels: { 'external_oblique@r': 1, 'internal_oblique@r': 1, 'quadratus_lumborum@r': 0.35, rectus_abdominis: 0.5 }, gear: () => [sideMat(0.05, 2)] }));
   },
 
   // На левом боку, ноги прямые: корпус и обе ноги поднимаются навстречу друг другу, на коврике остаются таз и нижняя рука
@@ -353,7 +353,7 @@ export const moves = {
     log(`нижняя нога на коврике под ${low.toFixed(1)}°, верхняя круче на ${list.map((v) => v.toFixed(1)).join(' ')}°`);
     const pose = (u) => ({ r: S.put(u) });
     for (const u of [0, 0.5, 1]) { const { r } = pose(u); log(`u ${u}: плечи ${say(b.joint('upper_arm_l'))} | ${say(b.joint('upper_arm_r'))}, локоть ${say(b.joint('forearm_r'))}, колени ${say(b.joint('shin_r'))} | ${say(b.joint('shin_l'))}, стопы ${say(b.joint('foot_r'))} | ${say(b.joint('foot_l'))}, ноги: голени ${(stacked(b, SHIN('r'), SHIN('l')) * 1000).toFixed(0)}, бёдра ${(stacked(b, partOf(b, 'бедро r'), partOf(b, 'бедро l')) * 1000).toFixed(0)} мм, нижняя рука: сгиб ${r[1].bend.toFixed(0)}, запястье ${wristOf(b, 'l').map((v) => v.toFixed(0)).join('/')}; ${floorText(b)}`); }
-    return cycle(b, log, { rhythm: fromTop(0.7, 2, 0.3, 1.5), pose, levels: { 'external_oblique@r': 1, 'internal_oblique@r': 1, rectus_abdominis: 0.5, 'quadratus_lumborum@r': 0.5, 'gluteus_medius@r': 0.35, 'adductor_magnus@l': 0.3, 'adductor_longus@l': 0.3 }, gear: () => [sideMat(0.05, 2)] });
+    return cycle(b, log, { rhythm: fromTop(0.7, 2, 0.3, 1.5), pose, levels: { 'external_oblique@r': 1, 'internal_oblique@r': 1, rectus_abdominis: 0.5, 'quadratus_lumborum@r': 0.35, 'gluteus_medius@r': 0.35, 'adductor_magnus@l': 0.3, 'adductor_longus@l': 0.3 }, gear: () => [sideMat(0.05, 2)] });
   },
 
   // ---------- сидя ----------
