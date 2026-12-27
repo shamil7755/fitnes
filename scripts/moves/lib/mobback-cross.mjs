@@ -21,7 +21,7 @@ export function footOf(fig, shin, axis, point) {
 
 /**
  * Правая нога в воздухе — по углам от таза: flex — бедро вперёд (назад — минус), out — в сторону, spin — бедро повёрнуто наружу вокруг себя (голень при согнутом колене уходит к другой ноге),
- * knee — сгиб колена, point — насколько вытянут носок, °. Таз может быть повёрнут как угодно.
+ * knee — сгиб колена, point — насколько вытянут носок, toes — пальцы поджаты (отогнуты — минус), °. Таз может быть повёрнут как угодно.
  */
 export function swingLeg(b, { flex, out, spin: turn, knee, point, toes = 10 }) {
   const M = b.world()[b.rig.joints[b.id('thigh_r')].parent], Q = turnOf(M), [f, a, r, k] = [flex, out, turn, knee].map(rad), H = b.joint('thigh_r');
@@ -114,12 +114,12 @@ export function scorpion(fig, log, { keys, x = 0.19, sole = 62, bend = 3, knee =
     if (s === 'l') { reflect(b); mirrored = true; }
   };
   put(flat, {}, 1);
-  const rest = { spin: 0, ...anglesOf(b) }, K = { plank: { body: flat, leg: rest }, ...Object.fromEntries(Object.entries(keys).map(([n, { leg, ...body }]) => [n, { body: { ...flat, ...body }, leg }])) };
+  const rest = { spin: 0, toes: -seen.ar, ...anglesOf(b) }, K = { plank: { body: flat, leg: rest }, ...Object.fromEntries(Object.entries(keys).map(([n, { leg, ...body }]) => [n, { body: { ...flat, ...body }, leg: { toes: 10, ...leg } }])) };
   log(`нога в планке: ${JSON.stringify(rest, (_, v) => (typeof v === 'number' ? +v.toFixed(1) : v))}`);
   /** Нога из планки к груди: сначала сгибается колено, бедро чуть уходит в сторону — так колено и носок проходят над полом. */
   const drive = (k) => {
     const [a, c] = [K.plank.leg, K.knee.leg], s = Math.sin(Math.PI * k) ** 2;
-    return { flex: lerp(a.flex, c.flex, k ** 1.4), knee: lerp(a.knee, c.knee, Math.sin((Math.PI / 2) * k) ** 1.1), out: lerp(a.out, c.out, k) + 14 * s, spin: lerp(a.spin, c.spin, k), point: lerp(a.point, c.point, k) + 14 * s };
+    return { flex: lerp(a.flex, c.flex, k ** 1.4), knee: lerp(a.knee, c.knee, Math.sin((Math.PI / 2) * k) ** 1.1), out: lerp(a.out, c.out, k) + 14 * s, spin: lerp(a.spin, c.spin, k), point: lerp(a.point, c.point, k) + 14 * s, toes: lerp(a.toes, c.toes, k) };
   };
   /** Положение по долям пути: k — [таз приподнялся, колено к груди, нога вверх, поворот], back — [корпус, нога] назад в планку. */
   const mix = (k, back = [0, 0]) => {
