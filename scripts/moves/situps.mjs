@@ -10,6 +10,7 @@ import { gripPlate, turned } from './lib/situps-plate.mjs';
 import { glide as curve, nearest, rolling, cushion, skinOf } from './lib/pilates2-mat.mjs';
 import { minimize, root } from './lib/solve.mjs';
 import { dress, openHand, planted } from './lib/hands.mjs';
+import { CLAMP } from './lib/legmach-curls.mjs';
 import { F, fromTop, ground, longHand, mix, rise, share, sum, swing, toward } from './lib/situps-floor.mjs';
 
 const HIPS = { iliacus: 0.5, psoas_major: 0.5, rectus_femoris: 0.45 };
@@ -188,10 +189,10 @@ export const moves = {
 
   // Сидя на краю скамьи, руки держат её за бока: колени идут к груди, корпус — им навстречу
   'seated-knee-tuck': (fig, log) => {
-    const TOP = 0.43, W = 0.29, b = new Body(fig), H = openHand(fig, { spread: 0, curl: [76, 55, 18], thumb: { thumb_01: { flexion: 5, abduction: 30, rotation: 10 }, thumb_02: { flexion: 25 }, thumb_03: { flexion: 25 } } }), seat = b.patch('sit', /^(pelvis|thigh)/, (p) => p[1] > 0.7 && p[1] < 1);
+    const TOP = 0.43, W = 0.29, b = new Body(fig), H = { ...openHand(fig, { spread: 0 }), fingers: CLAMP }, seat = b.patch('sit', /^(pelvis|thigh)/, (p) => p[1] > 0.7 && p[1] < 1);
     dress(b, H);
     // ладонь прижата к боку подушки, пальцы загнуты под неё, большой палец сверху
-    const q = H.turn(V(-1, 0, 0), V(0.06, -1, 0.12)), p = V(-W / 2 - H.lift + 0.002, TOP + 0.022, -0.27);
+    const q = H.turn(V(-1, 0, 0), V(0.06, -1, 0.12)), p = V(-W / 2 - H.lift + 0.002, TOP + 0.036, -0.27);
     const body = (u) => {
       b.pitch = lerp(-54, -52, u); b.spine = { flexion: mix([2, 2, 1, 0, 0], [6, 8, 8, 7, 5], u) }; b.neck = { flexion: lerp(5, 3, u) };
       for (const s of SIDES) Object.assign(b.arm[s], { elevation: lerp(0, -6, u), protraction: lerp(-6, 0, u) });
