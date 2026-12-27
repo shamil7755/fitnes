@@ -158,7 +158,7 @@ export const moves = {
       const u = { r: rhythm.u(t, 'r'), l: rhythm.u(t, 'l') }, x = u.r + u.l, s = u.r - u.l;
       for (const k of SIDES) b.arm[k].elevation = -7 * u[k] + 3 * u[k === 'r' ? 'l' : 'r'];
       c.put(x, s);
-      return { r: SIDES.map((k) => reachTo(b, k, blendHand(low[k], high(k, u[k] > 1e-6), x, V(0, 0.045, 0)), V(-1, lerp(-0.25, 0.4, x), -0.1))) };
+      return { r: SIDES.map((k) => reachTo(b, k, blendHand(low[k], high(k, u[k] > 1e-6), x, V(0, 0.045, 0)), V(-1, lerp(-0.25, -0.7, x), -0.1))) };
     };
     for (const t of [0, 1.4, 2.4, 3.2, 3.8]) { const { r } = pose(0, t), w = b.world(), tip = (k) => say(b.joint('middle_03_' + k, w)); log(`${t} с: корпус под ${lean(b).toFixed(0)}°, пальцы ${tip('r')} | ${tip('l')}, пятка ${say(fig.anchor(w, 'heel_r'))}, сгиб ${r.map((x) => x.bend.toFixed(0))}, скрутка ${r.map((x) => x.supination.toFixed(0))}, не достаёт ${r.map((x) => x.miss.toFixed(0))}, ${liftsText(b, F)}`); }
     return report(b, cycle(b, log, { rhythm, pose, levels: SIDE, gear: () => [matGear(-0.14, { length: 1.6, width: 0.86 })] }), log);
