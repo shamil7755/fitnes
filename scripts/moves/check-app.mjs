@@ -53,8 +53,10 @@ for (let i = 0, still = 0; i < 60 && still < 4; i++) {
   if (!still && i > 5 && await search.inputValue() !== name) await search.fill(name);
   await p.waitForTimeout(500);
 }
-if (!await seen() && await search.inputValue() !== name) { await search.fill(name); await row.locator(PIC).waitFor({ timeout: 20000 }).catch(() => {}); }
+const find = async () => { if (!await seen() && await search.inputValue() !== name) { await search.fill(name); await row.locator(PIC).waitFor({ timeout: 20000 }).catch(() => {}); } };
+await find();
 await p.waitForTimeout(900);
+await find(); // на занятом компьютере каталог раскладывается дольше, и строка уходит из первых шестидесяти уже после двух секунд
 await shot('1-list');
 ok('картинки в списке загрузились', await p.evaluate(() => { const all = [...document.querySelectorAll('.ex-pic img')]; return all.length > 0 && all.every((i) => i.complete && i.naturalWidth === (i.className ? 288 : i.src.includes('/stills/') ? 800 : 600)); }));
 ok('у этого упражнения есть картинка', await row.locator(PIC).count() === 1);
