@@ -1,6 +1,8 @@
 // Слайдеры и скалолазы: планки, в которых стопы едут по полу на дисках, выкат с колен, скалолазы и отжимания с движением ног. Помощники — lib/matslide*.mjs.
 import { between, ease, legsSlide, onDiscs, rollOut, saw, upDown } from './lib/matslide.mjs';
+import { V, climb } from './lib/matslide-air.mjs';
 
+const CLIMB = [['up', 1.0], ['top', 0.35], ['down', 1.0], ['touch', 0.25]];
 const CORE = { rectus_abdominis: 1, external_oblique: 0.55, internal_oblique: 0.55, transversus_abdominis: 0.55 };
 
 export const moves = {
@@ -55,5 +57,19 @@ export const moves = {
     time: [['down', 2.2], ['touch', 0.5], ['up', 1.8], ['top', 0.4]], first: 2.45,
     way: ({ id, x }) => (id === 'touch' ? [1, 1] : id === 'top' ? [0, 0] : id === 'down' ? [ease(x, 0, 1), ease(x, 0, 1)] : [1 - ease(x, 0.05, 1), 1 - ease(x, 0, 0.96)]),
     levels: { ...CORE, latissimus_dorsi: 0.5, serratus_anterior: 0.35, deltoid_anterior: 0.35, triceps_long: 0.3 },
+  }),
+
+  // ---------- скалолазы на коврике ----------
+  // Колено выходит наружу, к локтю той же стороны; стороны меняются
+  'n100397': (fig, log) => climb(fig, log, {
+    body: { pitch: 3, yaw: 0, side: 0, spine: [1, 1, 1, 1, 0], neck: 1, blades: 3 }, free: { past: [0.09, 0, -0.02], shin: V(0.1, -0.2, -0.97), point: 25 }, via: { thigh: V(-0.8, -0.55, -0.1), shin: V(0, 0.8, -1) }, late: 1.2, soon: 0.8, clear: 0.04,
+    time: CLIMB, first: 1.17,
+    levels: { ...CORE, external_oblique: 0.8, internal_oblique: 0.8, deltoid_anterior: 0.5, quadriceps: 0.45, iliacus: 0.35, psoas_major: 0.35, serratus_anterior: 0.35 },
+  }),
+  // На предплечьях: колено к груди, таз не поднимается, нога проносится чуть в стороне
+  'n100398': (fig, log) => climb(fig, log, {
+    low: true, body: { pitch: 0.5, spine: [4, 4, 4, 2, 1], neck: 2, blades: 6 }, free: { thigh: V(-0.07, -0.56, 0.826), shin: V(0, -0.05, -1), point: 60 }, via: { thigh: V(-1, -0.1, 0), shin: V(0, 0.5, -1) }, late: 1.2, soon: 0.8, clear: 0.03,
+    time: [['up', 1.1], ['top', 0.3], ['down', 1.1], ['touch', 0.2]], first: 1.25,
+    levels: { ...CORE, deltoid_anterior: 0.5, quadriceps: 0.45, iliacus: 0.35, psoas_major: 0.35, serratus_anterior: 0.35 },
   }),
 };
