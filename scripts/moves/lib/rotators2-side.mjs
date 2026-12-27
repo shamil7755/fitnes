@@ -95,7 +95,7 @@ export function armOnSide(b, { ahead = 0, lift = null, soft = 0.004 } = {}, log)
 
 /**
  * Свёрнутое полотенце между верхней рукой и боком, поперёк руки: k — место от плеча (0) до локтя (1), thick — толщина зажатого валика, long — длина.
- * Сначала рука приподнимается ровно настолько. Возвращает { u, roll }: направление плеча и снаряд towelroll.
+ * Сначала рука приподнимается ровно настолько. Возвращает { u, roll }: направление плеча и снаряд elbowroll.
  */
 export function overRoll(b, { ahead = 0, k = 0.7, thick = 0.06, r = 0.038, long = 0.26, shift = 0 } = {}, log) {
   const arm = b.patch('низ руки', /^(upper_arm|forearm)(_ease\d)?_r$/), trunk = b.patch('бок под рукой', /^(spine|pelvis)/), dir = (a) => V(-Math.sin(rad(ahead)) * Math.cos(rad(a)), Math.sin(rad(a)), -Math.cos(rad(ahead)) * Math.cos(rad(a)));
@@ -108,7 +108,7 @@ export function overRoll(b, { ahead = 0, k = 0.7, thick = 0.06, r = 0.038, long 
   for (let i = 0; i < 14; i++) { const a = (lo + hi) / 2, g = look(a); if (g.low - g.top > thick) hi = a; else lo = a; }
   const { c, low, top } = look(hi);
   log?.(`полотенце: рука поднята на ${hi.toFixed(1)}°, между рукой и боком ${cm(low - top)} см, середина ${cm(c.x)} ${cm((low + top) / 2)} ${cm(c.z)}`);
-  return { u: dir(hi), roll: { kind: 'towelroll', at: [round(c.x + shift), round((low + top) / 2), round(c.z)], q: [0, 0, 0, 1], r, long, flat: round((low - top + 0.008) / 2 / r, 1e3) } };
+  return { u: dir(hi), roll: { kind: 'elbowroll', at: [round(c.x + shift), round((low + top) / 2), round(c.z)], q: [0, 0, 0, 1], r, long, flat: round((low - top + 0.008) / 2 / r, 1e3) } };
 }
 
 /** Поднять всё, что решено на коврике, на скамью с верхом top. */
