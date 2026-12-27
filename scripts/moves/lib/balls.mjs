@@ -182,7 +182,9 @@ export const mixFingers = (A, B, k) => Object.fromEntries(Object.keys({ ...A, ..
 export function look(b, p, { share = 1, yaw = 62, up = 42, down = 40 } = {}) {
   b.neck = {};
   const w = b.world(), head = b.joint('head', w), chest = new THREE.Quaternion().setFromRotationMatrix(w[b.id('spine_05')]).invert(), d = p.clone().sub(head).applyQuaternion(chest);
-  const cap = (x, m) => m * Math.tanh(x / m), a = cap(deg(Math.atan2(d.x, d.z)) * share, yaw), e = deg(Math.atan2(-d.y, Math.hypot(d.x, d.z))) * share;
+  // цель почти над макушкой или под подбородком: «вправо» и «влево» там меняются местами за один кадр — голова только запрокидывается, а не поворачивается
+  const cap = (x, m) => m * Math.tanh(x / m), tall = deg(Math.atan2(Math.abs(d.y), Math.hypot(d.x, d.z))), side = 1 - soft((tall - 62) / 20);
+  const a = cap(deg(Math.atan2(d.x, d.z)) * share, yaw) * side, e = deg(Math.atan2(-d.y, Math.hypot(d.x, d.z))) * share;
   b.neck = { rotation: a / 3, flexion: (e > 0 ? cap(e, down) : cap(e, up)) / 3 };
 }
 
@@ -204,7 +206,8 @@ export function player(fig, log, spec) {
   const b = new Body(fig, body), R = rolling(fig), J = (n) => fig.rig.joints[fig.rig.index.get(n)].offset, l1 = J('shin_r').length(), l2 = J('foot_r').length(), full = l1 + l2;
   start?.(b);
   const lost = { mm: 0, t: 0 }, warn = (mm, t, s) => { if (mm > lost.mm) Object.assign(lost, { mm, t, s }); };
-  const trunk = (t) => { posture(t, b); b.hipsAt(hips(t)); };
+  // взгляд (look) зависит от того, где стоит тело: корпус — на место — и ещё раз корпус, иначе голова смотрит из прошлого кадра
+  const trunk = (t) => { posture(t, b); b.hipsAt(hips(t)); posture(t, b); };
   const hipOf = (t, s) => { trunk(t); return b.joint('thigh_' + s); };
   const memo = new Map(), hip = (t, s) => { const k = `${s}${t.toFixed(6)}`; if (!memo.has(k)) memo.set(k, hipOf(t, s)); return memo.get(k); };
   const headOf = (f, t) => (typeof f.h === 'function' ? f.h(t) : f.h ?? 0);
