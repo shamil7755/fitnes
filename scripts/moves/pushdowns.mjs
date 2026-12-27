@@ -9,6 +9,7 @@ import { cycle } from './lib/cycle.mjs';
 import { elbows, toThighs } from './lib/elbow.mjs';
 import { angleAxis, angleEnd, knot, onWaist, rope, singleEnd } from './lib/pushdowns.mjs';
 import { dress, openHand, planted } from './lib/hands.mjs';
+import { edgeFingers } from './lib/pushrings-bench.mjs';
 import { span } from './lib/hang.mjs';
 import { root } from './lib/solve.mjs';
 import { STANCE } from './biceps.mjs';
@@ -123,10 +124,10 @@ export const moves = {
 
   // Как обратные отжимания от скамьи, но пятки лежат на второй скамье, а на бёдрах — блин
   'weighted-bench-dips': (fig, log) => {
-    const seat = 0.43, kg = 10, b = new Body(fig), H = openHand(fig, { spread: 1, curl: [58, 45, 20] }, log);
+    const seat = 0.43, kg = 10, b = new Body(fig), H = openHand(fig, { spread: 1 }, log);
     const tip = rad(24), n = V(0, Math.cos(tip), Math.sin(tip)), ahead = V(0, -Math.sin(tip), Math.cos(tip)), q = H.turn(n, ahead.clone().add(V(-0.1, 0, 0)));
     const p = V(-0.2, seat - 0.024, -0.024).addScaledVector(n, 0.024 - 0.004 + H.lift).addScaledVector(ahead, -0.045), pole = V(-0.12, 0.1, -1), long = 0.8192;
-    dress(b, H);
+    dress(b, { fingers: edgeFingers(fig, H.fingers, { p, q }, { seat, edge: 0.024, thick: 0.075, curl: [42, 28] }, log) });
     b.spine = { flexion: [1, 1, 1, 0, 0] };
     const heel = b.heelOn('r', { x: 0.1, z: 0.97, y: seat, yaw: 6, up: 76 });
     const body = (y, k) => { // таз на высоте y, корпус у самой скамьи, взгляд прямо
