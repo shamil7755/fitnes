@@ -1,4 +1,4 @@
-import { LIFT, LOWER, type MoveInfo, type Moves } from './types';
+import { LIFT, type MoveInfo, type Moves } from './types';
 
 /** Подъём с остановкой наверху: пауза подписана отдельно. */
 const PAUSE: MoveInfo['beats'] = [{ text: 'Вверх — выдох', phases: ['up'] }, { text: 'Задержка наверху', phases: ['top'] }, { text: 'Вниз — вдох', phases: ['down', 'touch'] }];
@@ -254,7 +254,7 @@ export const crunches: Moves = {
       { name: 'Сбоку', view: { az: 90, el: 5 } },
       { name: 'Спереди', view: { az: 20, el: 14 } },
     ],
-    beats: LOWER,
+    beats: [{ text: 'Медленно вниз — вдох', phases: ['down', 'touch'] }, { text: 'Вверх — выдох', phases: ['up'] }],
     works: ['Пресс', 'Косые мышцы живота и передняя часть бёдер'],
     tips: [
       'Сядьте на наклонную скамью и заведите ноги под валики: лёжа голова будет ниже ног. Руки скрестите на груди.',
