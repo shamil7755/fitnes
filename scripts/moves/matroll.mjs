@@ -7,13 +7,19 @@ import { cycle } from './lib/cycle.mjs';
 import { getup } from './lib/dbpress-getup.mjs';
 import { openHand } from './lib/hands.mjs';
 import { gripFor } from './lib/grip.mjs';
+import { stay as sitting } from './lib/hamstretch.mjs';
+import { shinBox } from './lib/hipmob-floor.mjs';
 import { mat } from './lib/deadbug-prone.mjs';
 import { tell } from './lib/squat-body.mjs';
 import { LOOSE, mix } from './lib/squats2.mjs';
 import { bisect } from './lib/still-glutes.mjs';
 import { advancedTuck, archer, lowSit, spiderPush } from './lib/matroll-hands.mjs';
+import { crossRise, floorRise } from './lib/matroll-rise.mjs';
+import { logRoll, squatRoll } from './lib/matroll-roll.mjs';
 import { forearmStand } from './lib/matroll-stand.mjs';
 import { crabWalk, gorilla } from './lib/matroll-walk.mjs';
+
+const RISE = { quadriceps: 1, gluteus_maximus: 1, gluteus_medius: 0.6, adductor_magnus: 0.5, adductor_longus: 0.5, hamstring: 0.35, abs: 0.35, erector_spinae: 0.35, calves: 0.3 };
 
 export const moves = {
   'n100676': advancedTuck,
@@ -27,6 +33,29 @@ export const moves = {
 
   // «Горилла»: ладони между коленями прыгают вперёд, за ними — стопы
   'n100700': (fig, log) => gorilla(fig, log, { levels: { quadriceps: 1, gluteus_maximus: 1, gluteus_medius: 0.6, deltoid_anterior: 0.6, deltoid_lateral: 0.4, triceps: 0.35, calves: 0.35, hamstring: 0.3, abs: 0.35, erector_spinae: 0.3, serratus_anterior: 0.35 } }),
+
+  // Встать из положения «по-турецки», не касаясь руками ни пола, ни ног: голени остаются скрещёнными
+  'n100458': (fig, log) => crossRise(fig, log, { grip: LOOSE, levels: RISE, gear: () => [mat(0.2, 1.3, 1)] }),
+
+  // Встать из положения сидя с прямыми ногами: стопы ставятся к тазу, вес — на них, руки вытянуты вперёд
+  'n100457': (fig, log) => floorRise(fig, log, { grip: LOOSE, levels: RISE, gear: () => [mat(0.35, 1.6, 0.9)] }),
+
+  // «Бревно»: прямое тело переворачивается со спины на живот и обратно — через правый бок, потом через левый
+  'n100455': (fig, log) => logRoll(fig, log, { levels: { obliques: 1, abs: 0.9, erector_spinae: 0.8, gluteus_maximus: 0.4, gluteus_medius: 0.4, latissimus_dorsi: 0.35, deltoid_anterior: 0.3 }, gear: () => [mat(0, 2.4, 1.8)] }),
+
+  // Перекат из глубокого приседа на круглую спину и обратно; руки вытянуты вперёд и не помогают
+  'n100472': (fig, log) => squatRoll(fig, log, { grip: LOOSE, levels: { abs: 1, quadriceps: 0.8, gluteus_maximus: 0.6, iliacus: 0.5, psoas_major: 0.5, obliques: 0.5, hamstring: 0.3 }, gear: () => [mat(-0.12, 1.75, 0.9)] }),
+
+  // Сидя 90/90: правая нога согнута перед собой, левая — в стороне; спина вытягивается вверх, пальцы опираются о коврик по бокам
+  'n100471': (fig, log) => {
+    const M = shinBox(fig, {
+      T: { pitch: [-7, 8], roll: [-9, -8], spine: [[6, 7, 7, 6, 4], [-1, -2, -2, -2, 0]], side: [[2, 2.5, 2.5, 1, 0], [2, 2.5, 2.5, 1, 0]], neck: [[2, 2, 2], [0, 0, 0]], protraction: [6, -5], elevation: [2, -1] },
+      front: { thigh: 26, knee: 98, turn: -1, ankle: 62, sink: 0.014 }, back: { thigh: 74, knee: 96, turn: 1, ankle: 62, sink: 0.008 },
+      tips: { r: [[0.35, 0.02, 30], [0.35, 0.02, 30]], l: [[0.25, -0.1, 60], [0.25, -0.1, 60]] }, rise: 72, bend: [34, 8], poles: [V(-0.7, 0, -0.7), V(-0.7, 0, -0.7)],
+    }, log), { b } = M, rhythm = sitting({ hold: 4, out: 1.7, rest: 0.4, back: 2.1, more: 0.9, give: 0, near: 1 });
+    M.show();
+    return cycle(b, log, { rhythm, pose: (u, t) => { M.body(u, rhythm.breath(t)); M.hands(u); }, levels: { 'gluteus_maximus@r': 1, 'piriformis@r': 1, 'deep_hip_rotators@r': 0.8, 'gluteus_medius@r': 0.6, 'adductor_longus@l': 0.5, 'adductor_brevis@l': 0.5, 'adductor_magnus@l': 0.5, erector_spinae: 0.35 }, gear: () => [mat(0.12, 1.3, 1.38)] });
+  },
 
   // Турецкий подъём с пустой рукой: ладонь раскрыта, взгляд — на неё; на картинке — на колене и ладони
   'n100456': (fig, log) => getup(fig, log, {
