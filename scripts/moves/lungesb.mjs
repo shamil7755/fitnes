@@ -1,6 +1,13 @@
 // Выпады и зашагивания: в движении, назад с платформы, в сторону, с опорой, на петлях, в машине Смита; русский твист с касанием пола.
-import { onWaist } from './lib/lunges2-arms.mjs';
+import { V, round } from './lib/kit.mjs';
+import { Body, Y, along, at, cm, elbowTo } from './lib/body.mjs';
+import { otherSide } from './lib/crunches.mjs';
+import { gripFor } from './lib/grip.mjs';
+import { legLevels } from './lib/lunge-kit.mjs';
+import { atChest, onWaist } from './lib/lunges2-arms.mjs';
 import { walking } from './lib/lunges2-walk.mjs';
+import { barOnBack } from './lib/squat-body.mjs';
+import { railJump, sideLunge, splitSquat } from './lib/lungesb-split.mjs';
 import { barred, edgeRow, stepping, withRod } from './lib/lungesb-step.mjs';
 
 const LEGS = { quads: 1, glute: 0.9, medius: 0.4, hams: 0.4, inner: 0.35, calf: 0.3 };
@@ -46,5 +53,62 @@ export const moves = {
     });
     edgeRow(b, res.frames, log, { top, back: box.at[1] - box.depth / 2 });
     return withRod(res, rod);
+  },
+
+  // Широкий шаг в сторону: правая нога сгибается и держит вес, левая остаётся прямой, обе стопы на полу целиком
+  'n1108': (fig, log) => {
+    const { b, hands } = atChest(fig, log, { down: 0.1, ahead: 0.28 });
+    return otherSide(fig, sideLunge(fig, log, {
+      b, set: hands.set, T: { hip: 0.47, knee: 112, straight: 7, lean: [2, 36], yaw: 14 },
+      rhythm: [{ id: 'touch', dur: 0.3 }, { id: 'up', dur: 2.2 }, { id: 'top', dur: 0.35 }, { id: 'down', dur: 2.3 }],
+      levels: { ...legLevels({ quads: 1, glute: 0.9, medius: 0.4, hams: 0.4, inner: 0.9 }, 'l'), 'abductors@r': 0.5 },
+    }));
+  },
+  // Правая нога впереди, левая рука держится за стойку только для равновесия
+  'n1640': (fig, log) => {
+    const { b, hands } = onWaist(fig, log), post = { kind: 'post', x: 0.46, z: 0, r: 0.026, height: 1.35 }, P = V(-post.x, 1.04, 0), pole = V(-0.5, -1, -0.35);
+    let waist, held, off = 0;
+    // считается слева направо: впереди левая, держится правая рука; готовое отражается
+    const set = (first) => {
+      if (waist) b.arm.r = { ...waist };
+      hands.set(first); waist = { ...b.arm.r };
+      if (first) { b.grasp({ ...gripFor(fig, post.r + 0.0025, 8, log), slant: 8 }, ['r']); return; }
+      if (!held) { P.z = round(b.joint('upper_arm_r').z + 0.3); b.aimAt('r', P.clone().add(V(0.06, 0, -0.05)), pole, 0); } else b.arm.r = { ...held };
+      const r = b.reach('r', (h) => [at(h.hold, P, 3000), along(h.dir, Y.clone().negate(), 40), elbowTo(h, pole, 30)], { iters: held ? 40 : 200 });
+      held = { ...b.arm.r }; off = Math.max(off, r.error);
+    };
+    const res = splitSquat(fig, log, {
+      b, set, T: { hip: 0.5, heel: 60, shin: 0.085, lean: [2, 4], gap: 0.03, up: 48, open: 22 }, drift: -0.045,
+      rhythm: [{ id: 'touch', dur: 0.4 }, { id: 'up', dur: 1.4 }, { id: 'top', dur: 0.4 }, { id: 'down', dur: 2.0 }], levels: legLevels({ quads: 1, glute: 0.9, medius: 0.35, hams: 0.4, inner: 0.35 }, 'l'),
+      gear: () => [{ ...post, z: P.z }],
+    });
+    log(`стойка у z ${cm(P.z)}, рука: ошибка до ${off.toFixed(2)}, ${b.text('r')}`);
+    return otherSide(fig, res);
+  },
+  // Гриф ходит по отвесным направляющим над тазом; обе стопы на полу, задняя на носке
+  'n1391': (fig, log) => {
+    const b = new Body(fig, { slant: 18 }), half = 0.32;
+    b.spine = { flexion: [0, 0, -1, -1, -1] }; b.neck = { flexion: -2 }; b.pitch = 6; b.hipsAt(V(0, 0.87, 0));
+    const bar = barOnBack(b, { half }, log);
+    let z;
+    const res = splitSquat(fig, log, {
+      b, T: { hip: 0.5, heel: 60, shin: 0.07, lean: [5, 9], spine: [-0.6, -1], neck: [-3, -2], gap: 0.03, up: 46, open: 20 }, keep: () => bar(),
+      rhythm: [{ id: 'touch', dur: 0.3 }, { id: 'up', dur: 1.4 }, { id: 'top', dur: 0.4 }, { id: 'down', dur: 2.1 }], levels: legLevels({ quads: 1, glute: 0.9, medius: 0.3, hams: 0.45, inner: 0.35 }, 'l'),
+      track: () => { const p = bar(); z ??= round(p.z); return { at: { r: V(-half, p.y, p.z) }, tracks: { bar: [round(p.y), z] } }; },
+      gear: (frames) => [{ kind: 'smith', z, half: 0.6, height: 2.1, plates: [15], stop: round(Math.min(...frames.map((f) => bar(f.world).y)) - 0.14) }],
+    });
+    log(`гриф ходит в z ${cm(z)}, вбок от направляющих до ${(Math.max(...res.frames.map((f) => Math.abs(bar(f.world).z - z))) * 1000).toFixed(2)} мм`);
+    return otherSide(fig, res);
+  },
+  // Гриф на направляющих лежит на верху спины; толчок, в воздухе ноги меняются местами, мягкое приземление в выпад
+  'n439': (fig, log) => {
+    const b = new Body(fig, { slant: 18 }), half = 0.32, plates = [5];
+    b.spine = { flexion: [0, 0, -1, -1, -1] }; b.neck = { flexion: -2 }; b.pitch = 6; b.hipsAt(V(0, 0.87, 0));
+    const bar = barOnBack(b, { half }, log);
+    return railJump(fig, log, {
+      b, bar, share: 30 / 72, frames: 39, air: 11, start: 9, lift: 0.17, knee: 27, T: { hip: 0.47, heel: 62, shin: 0.08, lean: [6, 10], gap: 0.055 },
+      levels: legLevels({ quads: 1, glute: 0.9, medius: 0.4, hams: 0.5, calf: 0.7 }),
+      gear: (path) => [{ kind: 'smith', z: round(path[0].z), half: 0.6, height: 2.1, plates, stop: round(Math.min(...path.map((p) => p.y)) - 0.14) }],
+    });
   },
 };
