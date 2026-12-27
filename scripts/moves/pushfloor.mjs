@@ -1,7 +1,9 @@
 // Отжимания с пола: со сдвигом в стороны, на одной руке, на трёх точках, узко и широко, на пальцах, с отрывом рук, «часы», русские, индийские, с поворотом, одними лопатками.
-import { MAT, Prone, V, ahead, clock, cm, ease, elbow, film, fingertips, inner, lerp, level, mirrored, palm, placed, press, stride } from './lib/pushfloor.mjs';
+import { MAT, Prone, SPINE, V, ahead, clock, cm, ease, elbow, film, fingertips, inner, lerp, level, mirrored, palm, placed, press, stride } from './lib/pushfloor.mjs';
 import { round } from './lib/kit.mjs';
+import { between, near, stand, tune, wave } from './lib/pushfloor-flow.mjs';
 import { hop } from './lib/pushfloor-hop.mjs';
+import { armPart, lowest } from './lib/prone.mjs';
 import { mat } from './lib/pushups.mjs';
 import { backHand } from './lib/still-chest.mjs';
 
@@ -169,6 +171,62 @@ export const moves = {
     return hop(fig, log, {
       hand: H, spot: placed(H, 0.27, 1.142), fps: 15, frames: [5, 9, 2, 8, 4], how: { straight: elbow(36), bent: elbow(45, 0.75) }, swing: -30, center, limp: [9, 0, 0],
       levels: { ...WORK, triceps: 0.6, deltoid_anterior: 0.6, abs: 0.3, obliques: 0.25 }, gear: () => [{ kind: 'clockmat', r: 1.06, thick: MAT, z: center }],
+    });
+  },
+
+  // «Собака мордой вниз» → нырок грудью у пола → прогиб на прямых руках → планка → обычное отжимание → снова «собака»
+  'n1137': (fig, log) => {
+    const H = palm(fig, log, 8), b = new Prone(fig, { hand: H, feet: { x: 0.15 } }), spot = placed(H, 0.25, 1.142), how = { straight: elbow(30), bent: elbow(28, 0.45) };
+    const dog = { line: 100, elbow: 6, phi: 44, spine: [1, 2, 2, 0, -2], neck: [6, 6, 4], blades: 4 }, plank = { line: 1.5, elbow: 7, phi: 68, spine: SPINE, neck: [-4, -4, -4], blades: 8 };
+    return wave(b, log, {
+      spot, how, levels: { chest: 1, deltoid_anterior: 0.9, triceps: 0.5, erector_spinae: 0.3, abs: 0.25 },
+      phases: [['dog', 0.3], ['dive', 1.9], ['cobra', 0.6], ['plank', 0.8], ['down', 1.1], ['touch', 0.2], ['up', 0.9], ['back', 1.1], ['dog', 0.2]],
+      keys: [
+        { id: 'собака', t: 0, ...dog }, { t: 0.3, ...dog },
+        { id: 'нырок', t: 0.95, line: 62, elbow: 78, phi: 50, neck: [0, 0, 0], blades: -4 },
+        { id: 'низ', t: 1.45, line: 26, elbow: 108, phi: 58, spine: [-2, -3, -3, -3, -3], neck: [-9, -9, -8], blades: -10 },
+        { id: 'прогиб', t: 2.3, line: -26, elbow: 8, phi: 74, spine: [-9, -9, -8, -6, -4], neck: [-9, -9, -8], blades: 0 }, { t: 2.65, line: -26, elbow: 8, phi: 74, spine: [-9, -9, -8, -6, -4], neck: [-9, -9, -8], blades: 0 },
+        { id: 'планка', t: 3.6, ...plank }, { id: 'внизу', t: 4.75, line: 1.5, elbow: 102, phi: 52, spine: SPINE, neck: [-4, -4, -4], blades: -13 }, { t: 4.9, line: 1.5, elbow: 102, phi: 52, spine: SPINE, neck: [-4, -4, -4], blades: -13 },
+        { id: 'вверху', t: 5.75, ...plank }, { id: 'снова собака', t: 6.95, ...dog },
+      ],
+      gear: () => [{ kind: 'mat', width: 0.9, length: 1.95, thick: MAT, z: 0.78 }],
+    });
+  },
+
+  // Отжался вниз → тело ушло назад, предплечья легли на пол, колени чуть согнулись → вперёд у самого пола → вверх
+  'n1626': (fig, log) => {
+    const H = palm(fig, log, 8), b = new Prone(fig, { hand: H, feet: { x: 0.1 } }), spot = placed(H, 0.24, 1.29);
+    const under = (o) => lowest(o, armPart(o, 'r')) - o.floor;
+    const top = { line: 1.5, knee: 3, elbow: 7, tuck: 28, phi: 70, spine: SPINE, neck: [-4, -4, -4], blades: 8 };
+    const low = tune(b, { ...top, id: 'внизу', elbow: 112, tuck: 16, phi: 61, blades: -13 }, ['elbow'], (o) => [(o.gapOf() - 0.05) * 100], spot);
+    // предплечье лежит на коврике, локоть — за ладонью, колено — в 10 см от пола: по этим трём условиям находятся излом в тазу, сгиб коленей и направление локтей
+    const rest = tune(b, { ...top, id: 'на предплечьях', line: 37, knee: 48, elbow: 106, tuck: 2, phi: 52, spine: [2, 2, 1, 0, 0], neck: [-9, -8, -7], blades: -2 }, ['line', 'knee', 'tuck'], (o) => [(under(o) + 0.004) * 100, (o.joint('shin_r').y - 0.1) * 100, (o.joint('forearm_r').x + 0.255) * 100], spot);
+    log(`внизу локоть ${low.elbow.toFixed(0)}°; на предплечьях излом ${rest.line.toFixed(0)}°, колени ${rest.knee.toFixed(0)}°, локти на ${rest.tuck.toFixed(0)}°`);
+    // по пути вперёд и назад локти поднимаются и опускаются ровно: без промежуточных поз предплечья сначала проваливались бы в пол
+    const h = [rest, low].map((k) => { near(b, k, spot); return b.joint('forearm_r').y; }), way = [0.22, 0.5, 0.78].map((x) => ({ ...tune(b, { ...between(rest, low, x), id: `доля ${x}` }, ['elbow'], (o) => [(o.joint('forearm_r').y - lerp(...h, x)) * 100], spot), x }));
+    return wave(b, log, {
+      spot, levels: WORK, watch: (o) => `предплечье над ковриком ${cm(under(o))}`,
+      phases: [['rest', 0.25], ['forward', 0.9], ['up', 1.2], ['top', 0.4], ['down', 1.7], ['touch', 0.2], ['back', 0.9], ['rest', 0.25]],
+      keys: [{ ...rest, t: 0 }, { ...rest, t: 0.25 }, ...way.map(({ x, ...k }) => ({ ...k, t: 0.25 + 0.9 * x })), { ...low, t: 1.15 }, { ...top, id: 'вверху', t: 2.35 }, { ...top, t: 2.75 }, { ...low, t: 4.45 }, { ...low, t: 4.65 }, ...way.map(({ x, ...k }) => ({ ...k, t: 5.55 - 0.9 * x })).reverse(), { ...rest, t: 5.55 }],
+      gear: (o) => [mat(o, { from: -0.12 })],
+    });
+  },
+
+  // Подошвы упираются в стену: отжался вниз → откатился назад в низкий присед, колени над самым полом → бросок вперёд в упор
+  'n1679': (fig, log) => {
+    const H = palm(fig, log, 8), b = new Prone(fig, { hand: H, feet: { x: 0.1 } }), spot = placed(H, 0.24, 1.18), foot = /^(foot|toes)_r/, KNEE = 0.1;
+    const behind = (from, to) => { const P = b.surface(b.patch('стопа r', foot)); let z = Infinity; for (let i = 0; i < P.length; i += 3) if (P[i + 1] > from && P[i + 1] < to) z = Math.min(z, P[i + 2]); return z; };
+    const top = { line: 1.5, knee: 3, elbow: 7, tuck: 32, phi: 80, spine: SPINE, neck: [-4, -4, -4], blades: 8 };
+    // подушечка стопы — у плинтуса, пятка — у самой стены: плинтус толще стены на 14 мм
+    const { phi } = tune(b, { ...top, id: 'стопы у стены' }, ['phi'], () => [(behind(0.17, 0.4) - behind(0.02, 0.07) + 0.014) * 100], spot), wall = behind(0.17, 0.4);
+    const plank = { ...top, phi }, low = tune(b, { ...plank, id: 'внизу', elbow: 102, tuck: 36, blades: -13 }, ['elbow'], (o) => [(o.gapOf() - 0.045) * 100], spot);
+    const back = tune(b, { ...plank, id: 'присед', line: 76, knee: 121, elbow: 11, tuck: 24, spine: [3, 4, 4, 2, 1], neck: [-10, -9, -8], blades: 4 }, ['line'], (o) => [(o.joint('shin_r').y - KNEE) * 100], spot);
+    log(`подошвы под углом ${phi.toFixed(1)}°, стена на ${cm(wall)}; внизу локоть ${low.elbow.toFixed(0)}°; в приседе излом ${back.line.toFixed(0)}°`);
+    return wave(b, log, {
+      spot, fps: 30, levels: { ...WORK, quadriceps: 0.35, abs: 0.35 }, watch: (o) => `голень над ковриком ${cm(o.gap(o.patch('голень r', /^(shin|patella)_r/), V(0, 1, 0), o.floor))}`,
+      phases: [['low', 0.25], ['forward', 0.6], ['top', 0.3], ['down', 1.5], ['touch', 0.15], ['back', 1.2], ['low', 0.2]],
+      keys: [{ ...back, t: 0 }, { ...back, t: 0.25 }, { ...plank, id: 'упор', t: 0.85 }, { ...plank, t: 1.15 }, { ...low, t: 2.65 }, { ...low, t: 2.8 }, { ...back, t: 4 }],
+      gear: (o) => { stand(o, plank, spot); return [{ kind: 'wall', z: round(wall - 0.001), turn: 180, width: 1.05, height: 0.95 }, mat(o, { from: wall + 0.014 })]; },
     });
   },
 };

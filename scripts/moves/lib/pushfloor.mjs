@@ -55,7 +55,7 @@ export function fingertips(fig, log, { yaw = 8, tilt = 9, lift = 0.093, spread =
 export const elbow = (tuck, up = 0) => V(-Math.sin(rad(tuck)), up, -Math.cos(rad(tuck)));
 
 /** Решить f(x) = 0 методом Ньютона с численными производными; h — шаги по неизвестным. */
-function newton(x, f, h, tol = 1e-6) {
+export function newton(x, f, h, tol = 1e-6) {
   let r = f(x), size = Math.hypot(...r);
   const n = x.length;
   for (let it = 0; it < 30 && size > tol; it++) {
