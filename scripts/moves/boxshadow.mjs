@@ -12,6 +12,8 @@ import { apart, clock, gloveAt, gloves, headShape, rival, toWorld } from './lib/
 const HANDLE = 0.0135;
 /** Боец с лёгкими гантелями в кулаках. */
 const armed = (fig, log) => new Body(fig, { ...gripFor(fig, HANDLE, 8, log), slant: 8 });
+/** Стойка с гантелями: кулаки чуть дальше друг от друга и от лица, чтобы гантели не касались ни подбородка, ни друг друга. */
+const loaded = (b) => pose(stance(b), { arms: { l: { at: [0.13, -0.125, 0.25] }, r: { at: [-0.106, -0.112, 0.2] } } });
 const bells = (b, frames) => SIDES.map((hand) => ({ kind: 'lightbell', kg: 1, r: HANDLE, spin: b.upright(hand, frames[0].world), hand }));
 /** Место и поворот сустава из его матрицы: точка — в p, поворот — четыре числа. */
 const gripQ = (m, p) => { const q = new THREE.Quaternion(); m.decompose(p, q, V(1, 1, 1)); return q.toArray().map((v) => round(v, 1e5)); };
@@ -34,8 +36,8 @@ const parts = (b) => ({ голова: skin(b, 'голова', /^(head|neck)/), �
 export const moves = {
   // Прямые с гантелями по килограмму: спокойный темп, локоть в конце удара остаётся согнутым; цикл начинается с кросса
   'n100733': (fig, log) => {
-    const b = armed(fig, log), S = stance(b), T = 4.4;
-    const jab = pose(JAB, { arms: { l: { at: [0.02, -0.1, 0.605], up: 4, twist: -105 } } }), cross = pose(CROSS, { arms: { r: { at: [-0.03, -0.1, 0.555], up: 4, twist: -105 } } });
+    const b = armed(fig, log), S = loaded(b), T = 4.4;
+    const jab = pose(JAB, { arms: { l: { at: [0.02, -0.1, 0.605], up: 4, twist: -105 } } }), cross = pose(CROSS, { arms: { r: { at: [-0.04, -0.1, 0.555], up: 4, twist: -105 }, l: { at: [0.135, -0.122, 0.18] } } });
     return bout(b, log, {
       T, base: S, levels: { deltoid_anterior: 1, deltoid_lateral: 0.8, triceps: 0.8, obliques: 0.35, abs: 0.3, chest: 0.3, forearm: 0.3, quadriceps: 0.25, calves: 0.25 }, grips: 'rl', gear: (frames) => bells(b, frames),
       phases: beats([['top', 0.14], ['down', 0.86], ['touch', 0.35], ['up', 0.9], ['top', 0.12], ['down', 0.78], ['touch', 0.2], ['up', 1.05]]),
@@ -104,8 +106,8 @@ export const moves = {
 
   // Руки с гантелями у лица: держим, опускаем вдоль тела и поднимаем снова
   'n100795': (fig, log) => {
-    const b = armed(fig, log), S = stance(b), T = 7.2, w = (2 * Math.PI) / 3.6;
-    const DOWN = { pitch: 2, hip: 0.85, look: [0, -0.02, 1], arms: { l: { at: [0.215, -0.62, 0.04], pole: [0.5, 0, -1], twist: 20, dev: 0, pro: 0, up: 0 }, r: { at: [-0.225, -0.62, 0.0], pole: [-0.5, 0, -1], twist: 20, dev: 0, pro: 0, up: 0 } } };
+    const b = armed(fig, log), S = loaded(b), T = 7.2, w = (2 * Math.PI) / 3.6;
+    const DOWN = { pitch: 2, hip: 0.85, look: [0, -0.02, 1], arms: { l: { at: [0.262, -0.612, 0.045], pole: [0.5, 0, -1], twist: 20, dev: 0, pro: 0, up: 0 }, r: { at: [-0.24, -0.615, 0.0], pole: [-0.5, 0, -1], twist: 20, dev: 0, pro: 0, up: 0 } } };
     const MID = { arms: { l: { at: [0.2, -0.42, 0.24], pole: [0.6, -0.7, -0.4] }, r: { at: [-0.2, -0.42, 0.2], pole: [-0.6, -0.7, -0.4] } } };
     return bout(b, log, {
       T, base: S, levels: { deltoid_anterior: 1, deltoid_lateral: 0.9, trapezius: 0.8, biceps: 0.35, forearm: 0.3, quadriceps: 0.2, calves: 0.25 }, grips: 'rl', gear: (frames) => bells(b, frames),
