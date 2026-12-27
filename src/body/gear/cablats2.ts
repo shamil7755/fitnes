@@ -1,3 +1,5 @@
+import * as THREE from 'three';
+import { curlseat, type CurlSeat } from './freecurls';
 import type { Kit } from './kit';
 
 // Снаряды: пуловеры и тяги на блоке.
@@ -6,6 +8,8 @@ import type { Kit } from './kit';
 export interface CabRiser { kind: 'cabriser'; base: number; high: number; width: number; length: number; z: number }
 /** Сиденье с подушкой-упором для груди: стоит перед блочной стойкой. seat — верх сиденья, pad — подушка: [середина по высоте, z стороны, к которой прижата грудь, высота]. */
 export interface CabChest { kind: 'cabchest'; seat: number; pad: [number, number, number] }
+/** Скамья с почти отвесной спинкой, развёрнутая к человеку: на сиденье садятся верхом и прижимаются к спинке грудью. Размеры — в её осях: z места сгиба берётся с обратным знаком. */
+export interface CabUpright extends Omit<CurlSeat, 'kind'> { kind: 'cabupright' }
 
 const POST = 0.07;
 
@@ -42,6 +46,13 @@ export function cabchest(k: Kit, g: CabChest) {
   for (const z of [rear, front]) { box(group, F, 0.56, 0.055, POST, 0, 0.034, z); feet(group, [[-0.275, 0, z], [0.275, 0, z]], 0.05, 0.082); }
 }
 
+export function cabupright(k: Kit, g: CabUpright) {
+  const group = new THREE.Group();
+  group.rotation.y = Math.PI;
+  k.group.add(group);
+  curlseat({ ...k, group }, { ...g, kind: 'curlseat' });
+}
+
 /** Всё, что собирает этот файл: вид снаряда → сборка. */
-export type Cablats2Gear = CabRiser | CabChest;
-export const CABLATS2 = { cabriser, cabchest };
+export type Cablats2Gear = CabRiser | CabChest | CabUpright;
+export const CABLATS2 = { cabriser, cabchest, cabupright };

@@ -21,6 +21,21 @@ function hookRope(post, grips) {
     return Math.sqrt(p.addScaledVector(x, OFF).addScaledVector(y, END).distanceToSquared(w) - WHEEL ** 2);
   })));
 }
+/** Стойка onecable лицом к человеку, ролик напротив рабочего плеча: то же, что onColumn, но её можно сдвинуть вбок. */
+export const facing = (post) => ({ wheel: wheelAt(post), gear: (b, frames) => ({ kind: 'onecable', ...post, rope: hookRope(post, frames.map((f) => b.grip('r', f.world))) }) });
+
+/**
+ * Сесть верхом на скамью лицом к её почти отвесной спинке и прижаться к ней грудью: спинка подводится к груди. bench — размеры curlseat, lean — наклон корпуса, sink — насколько грудь вдавлена.
+ */
+export function astride(b, log, bench, { lean = 16, spine = [0, 0, -1, -1, 0], neck = [-4, -4, -4], feet = { x: 0.38, z: 0.28, yaw: 40 }, sink = 0.012 } = {}) {
+  sit(b, { top: bench.top, z: 0, lean, spine, neck, feet, seat: [-0.2, 0.08] }, log);
+  const a = bench.tilt * Math.PI / 180, P = b.surface(b.patch('front', /^(spine|clavicle|pelvis)/, (p, n) => n[2] > 0.2 && Math.abs(p[0]) < bench.width / 2 - 0.01)), top = bench.top + bench.back * Math.sin(a);
+  let z = -Infinity;
+  for (let i = 0; i < P.length; i += 3) if (P[i + 1] > bench.top + 0.03 && P[i + 1] < top) z = Math.max(z, P[i + 2] - (P[i + 1] - bench.top) / Math.tan(a));
+  z = round(z - sink);
+  log(`спинка: сгиб z ${cm(z)}, верх ${cm(top)} см, плечи ${b.joint('upper_arm_r').toArray().map(cm).join(' ')}`);
+  return { ...bench, kind: 'cabupright', z: -z };
+}
 
 /**
  * Сидя боком к блоку, рукоять в обеих руках перед грудью: правая держит её в кулаке, левая накрывает кулак. Руки не двигаются относительно груди — поворачивается корпус:

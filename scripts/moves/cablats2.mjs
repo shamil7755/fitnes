@@ -13,15 +13,15 @@ import { bent, rests } from './lib/still-rows.mjs';
 import { Girdle, shrug } from './lib/traps-shrug.mjs';
 import { LATS, MAT, R, fromTop, halfKneel, held, onColumn, onLeg, right, toWheel } from './lib/cablats1.mjs';
 import { LOW, PRONE, SEAT, STRAIGHT, against, arcDown, atLow, barOn, endAt, fromFar, oneRow, prone } from './lib/cablats2.mjs';
-import { bandFace, trunkTurn } from './lib/cablats2-more.mjs';
+import { astride, bandFace, facing, trunkTurn } from './lib/cablats2-more.mjs';
 
 const REAR = { ...LATS, rhomboids: 0.65, trapezius_middle: 0.65, deltoid_posterior: 0.6 };
 
 export const moves = {
   // Широкий гриф, корпус наклонён: прямые руки ведут его по дуге от уровня глаз к бёдрам
   'n801': (fig, log) => {
-    const b = stand(new Body(fig, held(fig, log, R, 24)), { feet: { x: 0.125, z: 0, yaw: 8 }, hip: 0.855, lean: 30, spine: [0, 0, -1, -1, 0], neck: [-6, -6, -6] }, log);
-    return arcDown(b, log, { C: { kind: 'column', z: 1.02, pulley: 1.98, hold: 'bar', r: R, width: 1.06 }, from: 106, to: -19, side: [-0.39, -0.39], bend: [19, 18], half: 0.4, elevation: [4, -4], near: toThighs(b, log, 0.1, 1) });
+    const b = stand(new Body(fig, held(fig, log, R, 17)), { feet: { x: 0.125, z: 0, yaw: 8 }, hip: 0.855, lean: 30, spine: [0, 0, -1, -1, 0], neck: [-6, -6, -6] }, log);
+    return arcDown(b, log, { C: { kind: 'column', z: 1.02, pulley: 1.98, hold: 'bar', r: R, width: 1.06 }, from: 106, to: -19, side: [-0.33, -0.33], bend: [19, 18], half: 0.37, elevation: [4, -4], near: toThighs(b, log, 0.1, 1) });
   },
 
   // Стопы на шаг одна от другой, корпус наклонён почти наполовину: канат идёт из-над головы вдоль тела к бёдрам
@@ -125,16 +125,15 @@ export const moves = {
     });
   },
 
-  // Спина у почти отвесной спинки лицом к стойке: долгое растяжение, медленная тяга к нижним рёбрам
+  // Верхом на скамье, грудь прижата к почти отвесной спинке, ролик напротив правого плеча: долгое растяжение, медленная тяга к нижним рёбрам
   'n1404': (fig, log) => {
-    const bench = { top: 0.42, width: 0.27, thick: 0.07, tilt: 80, back: 0.8, seat: 0.36, rise: 4 };
-    const b = onBench(new Body(fig, held(fig, log, R, 10)), { bench, sink: { hips: 0.01, back: 0.004, head: 0.004, seat: 0.008 }, spine: [-1, -1, 0, 0, 0], head: 0, feet: { x: 0.2, z: 0.5, yaw: 12 } }, log);
-    const pose = (u) => { b.spine.rotation = [0.7, 1.4, 2, 2, 1.4].map((v) => lerp(v, -v * 0.15, u)); b.neck.rotation = lerp(-2.5, 0, u); };
+    const b = new Body(fig, held(fig, log, R, 10)), G = astride(b, log, { top: 0.43, width: 0.27, thick: 0.07, tilt: 80, back: 0.56, seat: 0.36, rise: 0 });
+    const pose = (u) => { b.spine.rotation = [0.4, 0.8, 1.2, 1.2, 0.8].map((v) => lerp(v, -v * 0.3, u)); b.neck.rotation = lerp(-1.5, 0.5, u); };
     pose(0.5);
-    const hand = onLeg(b, 0.42, log), S = onColumn({ z: 1.26, pulley: 1.25, r: R });
+    const hand = onLeg(b, 0.78, log, { dir: V(0.35, -0.1, 1), wrist: -20 }), S = facing({ at: [-0.2, 1.34], turn: 180, pulley: 1.25, r: R, side: 'r', picked: 4 });
     return oneRow(b, log, {
       S, near: (sh) => endAt(S.wheel, sh, V(-0.24, -0.78, -0.62), -10), turn: [30, 90], body: (u) => { pose(u); hand(30); },
-      pole: [V(-0.9, -0.8, 0), V(-0.35, -1, -0.5)], protraction: [18, -14], elevation: [8, -8], rhythm: fromTop({ up: 2.0, top: 0.5, down: 2.8, touch: 1.2 }), gear: [{ ...inclineGear(b, bench), kind: 'curlseat' }],
+      pole: [V(-0.9, -0.8, 0), V(-0.35, -1, -0.5)], protraction: [18, -14], elevation: [8, -8], rhythm: fromTop({ up: 2.0, top: 0.5, down: 2.8, touch: 1.2 }), gear: [G],
     });
   },
 
