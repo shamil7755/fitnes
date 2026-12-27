@@ -58,7 +58,7 @@ export function flipping(b, log, { r: R, width: W, top, angle, off, total, body,
   const n = Math.round(total * fps), own = Array.from({ length: n }, (_, i) => (first + i / fps) % total), miss = { mm: 0, t: 0 };
   // грудь на покрышке: таз чуть сдвигается вдоль z, чтобы она касалась
   const chest = b.patch('flipChest', /^(spine_0[345]|scapula|clavicle)/, (p, q) => q[2] > 0.1), torso = b.patch('flipTorso', /^(pelvis|spine|scapula|clavicle|neck|head)/), P0 = V();
-  const nearest = (part, place, w) => { const P = b.surface(part, w); let m = Infinity; for (let i = 0; i < P.length; i += 9) m = Math.min(m, T.far(place, P0.set(P[i], P[i + 1], P[i + 2]))); return m; };
+  const nearest = (part, place, w, skip = 3) => { const P = b.surface(part, w); let m = Infinity; for (let i = 0; i < P.length; i += skip * 3) m = Math.min(m, T.far(place, P0.set(P[i], P[i + 1], P[i + 2]))); return m; };
   const shin = b.joint('shin_r').distanceTo(b.joint('foot_r')), thigh = b.joint('thigh_r').distanceTo(b.joint('shin_r'));
   let glued = () => 0;
   const trunkAt = (t, dz = glued(t)) => { const [y, z, lean] = trunk(t), g = G(t); b.pitch = lean; b.spine = { flexion: S(t) }; b.neck = { flexion: N(t) }; for (const s of SIDES) b.arm[s] = { ...b.arm[s], protraction: g[0], elevation: g[1] }; b.hipsAt(V(0, y + top, z + dz)); };
@@ -120,12 +120,12 @@ export function flipping(b, log, { r: R, width: W, top, angle, off, total, body,
   const span = (i, a, c) => { const d = (x) => ((own[x] - own[a]) % total + total) % total; return d(i) / d(c); };
   const blend = (A, B, k) => { mixArm(b, 'r', A.a, B.a, k); return { a: armOf(b, 'r'), f: mixFingers(A.f, B.f, k) }; };
   // дуга из A в B в сторону M: дальше всего к M посередине
-  const arc = (A, M, B, k) => blend(blend(A, M, k), blend(M, B, k), k), posed = (i, m) => { pose(i); return { a: free(b, 'r', { ...m, protraction: 0, elevation: 0 }), f: rest.fingers }; };
+  const ease = (k) => k * k * (3 - 2 * k), arc = (A, M, B, k) => blend(blend(A, M, k), blend(M, B, k), k), posed = (i, m) => { pose(i); return { a: free(b, 'r', { ...m, protraction: 0, elevation: 0 }), f: rest.fingers }; };
   own.forEach((t, i) => {
     if (arm[i]) return;
     const s = ((t % total) + total) % total;
     pose(i);
-    if (s > own[H.last] && s < own[U.first]) arm[i] = { late: () => arc(arm[H.last], posed(i, over), arm[U.first], s5(span(i, H.last, U.first))) };
+    if (s > own[H.last] && s < own[U.first]) arm[i] = { late: () => arc(arm[H.last], posed(i, over), arm[U.first], ease(span(i, H.last, U.first))) };
     else { const R0 = relaxed(i), k = span(i, U.last, H.first), a = rest.at[0], c = rest.at[1]; arm[i] = { late: () => (k < a ? blend(arm[U.last], R0, s5(k / a)) : k > c ? blend(R0, arm[H.first], s5((k - c) / (1 - c))) : R0) }; }
   });
   for (let i = 0; i < n; i++) if (arm[i].late) { pose(i); arm[i] = arm[i].late(); }
