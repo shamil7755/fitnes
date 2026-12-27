@@ -46,6 +46,12 @@ await step('без интернета открывается, подход на 
   await page.locator('[data-tour=tab-exercises]').tap();
   await see('Все упражнения');
 });
+await step('советы по технике открываются без интернета', async () => {
+  await page.locator('[data-tour=ex-search]').fill('приседания со штангой');
+  await page.locator('[data-tour=gr-pop] .item').first().tap();
+  await page.locator('[data-tour=card-move]').tap();
+  await page.locator('.move-tips li').nth(4).waitFor({ timeout: 20000 });
+});
 await step('ошибок на странице нет', async () => { if (errors.length) throw new Error('есть ошибки'); });
 // Без сервера браузер иногда закрывается долго — ждать его незачем.
 await Promise.race([browser.close(), new Promise((ok) => setTimeout(ok, 5000))]);

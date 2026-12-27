@@ -1,7 +1,7 @@
 // Итог тренировки, чтобы отправить другу: картинкой в цветах темы или текстом.
 import { PAIR_ASPECT } from './body/groupShots';
 import { groupLink } from './body/MusclePicture';
-import { moveOf, movePicture } from './body/moves';
+import { moveOf, movePicture } from './body/shows';
 import { stillOf, stillPicture } from './body/stills';
 import { rpeText } from './components/Sets';
 import { iconGroup } from './data/catalog';

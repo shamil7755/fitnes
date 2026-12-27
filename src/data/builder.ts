@@ -7,8 +7,7 @@ import { trackOf } from './kind';
 import { POPULAR } from './popular';
 import { some } from './say';
 import { TWINS } from './twins';
-import { moveOf } from '../body/moves';
-import { stillOf } from '../body/stills';
+import { known } from './known';
 
 // ── Ответы ──
 
@@ -115,8 +114,8 @@ const memo = new Map<string, string[][]>();
 export function needs(e: Exercise): string[][] {
   if (e.custom) return [];
   if (e.catalogId !== undefined && OWN[e.catalogId]) return OWN[e.catalogId];
-  const key = e.name + e.equipment, known = memo.get(key);
-  if (known) return known;
+  const key = e.name + e.equipment, had = memo.get(key);
+  if (had) return had;
   const n = e.name.toLowerCase().replace(/ё/g, 'е'), out: string[][] = [], add = (...x: string[]) => { out.push(x); }, light = ['dumbbells', 'bottles', ...(PACK.test(n) ? ['backpack'] : [])];
   let weight = false;
   for (const k of e.equipment.toLowerCase().replace(/ё/g, 'е').split(', ')) {
@@ -226,7 +225,7 @@ export function offers(all: Exercise[], id: string, a: Answers): Exercise[] {
     if (!style && id !== 'neck' && at === undefined && NOT_STRENGTH.test(n)) return [];
     // Сначала популярные по порядку, затем свои, классика и вариации. Лежать не на чем — упражнения на полу ниже.
     let score = at ?? (e.custom ? 100 : (e.catalogId ?? 0) < 880 ? 200 : 300);
-    if (!e.custom && !moveOf(e) && !stillOf(e)) score += 500;
+    if (!e.custom && !known(e)) score += 500;
     if (a.level === 'novice' && !style && HARD.test(n)) score += 60;
     if (!soft && (e.equipment === 'Коврик' || /лежа|мостик|скручив|супермен/.test(n))) score += 15;
     if (instead(e, a)) score += 4;

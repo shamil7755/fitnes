@@ -3,7 +3,7 @@ import { useLiveQuery } from 'dexie-react-hooks';
 import { db, type Exercise } from '../data/db';
 import { GROUPS, groupById, iconGroup, musclesOf } from '../data/catalog';
 import { GroupPicture, MusclePair } from '../body/MusclePicture';
-import { moveOf, movePicture } from '../body/moves';
+import { moveOf, movePicture } from '../body/shows';
 import { stillOf, stillPicture } from '../body/stills';
 import { Bar, Icon, useAgain, useNav } from '../nav';
 import { click } from '../sound';
