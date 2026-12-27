@@ -109,6 +109,7 @@ Object.assign(OWN, {
   1258: [['step', 'bench']], 483: [RAISED], 203: [RAISED], 854: [SEAT, ['barbell', 'dumbbells', 'backpack']], 100492: [['mini', 'band'], HOLD_ON], 37: [['band', 'tube'], ANCHOR], 30: [['band', 'tube'], ANCHOR],
   118: [['cable'], ['bench']], 705: [['smith'], ['bench']], 708: [['smith'], ['bench']], 1159: [['cable'], SEAT], 133: [['cable'], SEAT], 659: [['cable'], SEAT],
   100695: [HOLD_ON], 416: [HOLD_ON], 326: [['band', 'tube'], ANCHOR], 38: [['band', 'tube'], ANCHOR], 1207: [['band', 'tube'], ANCHOR], 100493: [['mini', 'band'], ANCHOR], 1289: [['band', 'tube'], ANCHOR], 100494: [['cuffs'], SEAT], 100719: [['mini', 'band'], SEAT],
+  729: [['barbell'], RAISED, ['band']],
 } satisfies typeof OWN);
 const memo = new Map<string, string[][]>();
 export function needs(e: Exercise): string[][] {
