@@ -22,12 +22,12 @@ const between = (A, C, k) => Object.fromEntries(Object.keys(C).map((n) => [n, Ar
  * Планш в продвинутой группировке: с носков — в обычную группировку, оттуда таз уходит назад на уровень плеч, спина становится плоской, колени отходят от груди.
  * Центр тяжести всё время над ладонями, поэтому плечи при этом уходят ещё дальше вперёд.
  */
-export function advancedTuck(fig, log) {
-  const T = { half: 0.19, bend: 3, load: 0.075, toe: { x: 0.07, z: -0.39, yaw: 6 }, phi: 66 };
+export function advancedTuck(fig, log, { half = 0.19, apart = 3, side = -0.012 } = {}) {
+  const T = { half, bend: 3, load: 0.075, toe: { x: 0.09, z: -0.45, yaw: 10 }, phi: 66 };
   const H = palm(fig, log, 22, { spread: 7, curl: [2, 4, 5] }), b = new OnHands(fig, { hand: H, floor: F }), spot = placed(H, T.half, 0, F), pole = V(-0.6, 0.25, -1), how = { straight: pole, bent: pole };
   // f — куда от таза смотрит голеностоп (° от продолжения корпуса к животу), len — как далеко он
-  const LOW = { a: 7, pitch: 70, spine: [10, 9, 7, 4, 1], neck: [-9, -11, -11], f: 60, len: 0.34, blade: [10, 0] };
-  const TUCK = { a: 36, pitch: 66, spine: [12, 12, 11, 6, 2], neck: [-12, -14, -15], f: 59, len: 0.232, blade: [18, -4] };
+  const LOW = { a: 7, pitch: 74, spine: [10, 9, 7, 4, 1], neck: [-10, -12, -12], f: 58, len: 0.36, blade: [10, 0] };
+  const TUCK = { a: 36, pitch: 66, spine: [12, 12, 11, 6, 2], neck: [-12, -14, -15], f: 54, len: 0.25, blade: [18, -4] };
   const FLAT = { a: 43, pitch: 85, spine: [0, 2, 3, 3, 1], neck: [-13, -16, -17], f: 61, len: 0.285, blade: [17, -5] };
   const soles = Object.fromEntries(SIDES.map((s) => [s, b.sole(s, T.toe, T.phi)]));
   let legs;
@@ -35,7 +35,7 @@ export function advancedTuck(fig, log) {
     b.blades(...c.blade);
     const body = (at) => b.body({ at, pitch: c.pitch, spine: c.spine, neck: c.neck });
     body(overHands(b, spot, c.a, T.bend, body));
-    legs = SIDES.map((s) => b.ankleTo(s, { ...soles[s], p: b.fromPolar(s, { f: c.f, len: c.len, side: -0.03 }).lerp(soles[s].p, w) }, { w, foot: -34 }));
+    legs = SIDES.map((s) => b.ankleTo(s, { ...soles[s], p: b.fromPolar(s, { f: c.f, len: c.len, side }).lerp(soles[s].p, w) }, { w, foot: -34, axis: X.clone().applyQuaternion(b.turn().multiply(spin(Y, s === 'r' ? -apart : apart))) })); // колени чуть врозь: бёдра не вдавлены друг в друга
     b.props(spot, how);
   };
   for (const c of [TUCK, FLAT]) c.a = root((a) => { c.a = a; place(c, 0); return (b.com().z - T.load) * 100; }, c.a, c.a + 1, 1e-3, 12);

@@ -111,9 +111,9 @@ export function route({ seat = 0.6, lean = 1.05, rise = 1.8, top = 0.5, down = 2
 }
 
 /** Из положения «по-турецки»: голени скрещены, правая впереди; стопы стоят на наружных краях и, пока таз поднимается, перекатываются на всю подошву. Вниз — тем же путём. */
-export function crossRise(fig, log, { levels, gear, grip }) {
-  const b = new Upright(fig, { grip }), foot = edgeFoot(fig), FEET = { r: { x: -0.1, z: 0.385, yaw: 10 }, l: { x: -0.1, z: 0.2, yaw: 2 } }, over = [0.28, 0.32];
-  const bend = [6, 6, 5, 4, 2], flat = [0, 0, 0, 0, 0], pole = (k) => track([[0, [-1, 0.36, 0.1], 0], [1, [-1, 0.5, 0.2]], [1.35, [-1, 0.9, 0.4], 0], [1.6, [-0.72, 0.45, 0.7]], [2, [-0.42, 0, 1], 0]]);
+export function crossRise(fig, log, { levels, gear, grip, over = [0.25, 0.31], bend = [6, 6, 5, 4, 2], left = [-1, 0.1, -0.1], legz = [0.4, 0.22] }) {
+  const b = new Upright(fig, { grip }), foot = edgeFoot(fig), FEET = { r: { x: -0.1, z: legz[0], yaw: 10 }, l: { x: -0.1, z: legz[1], yaw: 2 } };
+  const flat = [0, 0, 0, 0, 0], pole = (k) => track([[0, [-1, 0.36, 0.1], 0], [1, k === 'l' ? left : [-1, 0.5, 0.2]], [1.35, [-1, 0.9, 0.4], 0], [1.6, [-0.72, 0.45, 0.7]], [2, [-0.42, 0, 1], 0]]);
   const pitch = cached((P) => track([[0, 3, 0], [1, P], [1.25, P + 3, 0], [2, 3, 0]])), roll = track([[0, 50, 0], [1, 47], [1.5, 28], [2, 0, 0]]), K = {
     spine: track([[0, flat, 0], [1, bend], [1.25, bend, 0], [2, flat, 0]]), neck: track([[0, [-1, -1, -1], 0], [1, [-9, -9, -9]], [1.3, [-10, -10, -10], 0], [2, [-1, -1, -1], 0]]), twist: track([[0, 0, 0], [1, 4], [2, 33, 0]]), hip: track([[0, 0, 0], [1.2, 0, 0], [2, -5, 0]]),
     up: track([[0, 60, 0], [1, 92], [1.3, 92, 0], [2, 24, 0]]), blade: track([[0, 2, 0], [1, 10], [1.3, 10, 0], [2, 0, 0]]), roll: { r: roll, l: roll }, pole: { r: pole('r'), l: pole('l') },
@@ -131,12 +131,12 @@ export function crossRise(fig, log, { levels, gear, grip }) {
 }
 
 /** Из положения сидя с прямыми ногами: стопы по одной ставятся близко к тазу (правая, потом левая), вес уходит на них — и только тогда таз отрывается. Вниз — тем же путём. */
-export function floorRise(fig, log, { levels, gear, grip }) {
-  const b = new Upright(fig, { grip }), stand = { x: 0.15, z: 0.275, yaw: 18 }, over = [0.255, 0.32], sole = b.patch('стопа', /^(foot|toes)_r$/), hold = footing(fig).place;
-  const heel = b.heelOn('r', { x: 0.1, z: 0, y: F, yaw: 8, up: 76 }), long = { p: heel.p.clone().add(V(0, 0, 0.817 - heel.p.z)), q: heel.q }, flat = hold('r', { ...stand, floor: F });
+export function floorRise(fig, log, { levels, gear, grip, stand = { x: 0.2, z: 0.29, yaw: 30 }, over = [0.255, 0.32], out = 0.75 }) {
+  const b = new Upright(fig, { grip }), sole = b.patch('стопа', /^(foot|toes)_r$/), hold = footing(fig).place;
+  const heel = b.heelOn('r', { x: 0.1, z: 0, y: F, yaw: 8, up: 76 }), long = { p: heel.p.clone().add(V(0, 0, 0.8163 - heel.p.z)), q: heel.q }, flat = hold('r', { ...stand, floor: F });
   const bend = [6, 6, 5, 4, 2], none = [0, 0, 0, 0, 0], pitch = cached((P) => track([[-1, 6, 0], [-0.5, -3], [0, 4], [1, P], [1.25, P + 3, 0], [2, 3, 0]])), K = {
     spine: track([[-1, [1, 1, 1, 1, 0], 0], [-0.5, [4, 5, 4, 3, 1]], [0, [4, 4, 4, 3, 1]], [1, bend], [1.25, bend, 0], [2, none, 0]]), neck: track([[-1, [-1, -1, -1], 0], [0, [-3, -3, -3]], [1, [-9, -9, -9]], [1.3, [-10, -10, -10], 0], [2, [-1, -1, -1], 0]]),
-    up: track([[-1, 72, 0], [0, 90], [1, 94], [1.3, 92, 0], [2, 24, 0]]), blade: track([[-1, 2, 0], [0, 7], [1, 10], [1.3, 10, 0], [2, 0, 0]]), pole: track([[-1, [-0.35, 1, 0.6], 0], [0, [-0.5, 1, 0.7]], [1.3, [-0.5, 0.8, 1], 0], [2, [-0.36, 0, 1], 0]]),
+    up: track([[-1, 72, 0], [0, 90], [1, 94], [1.3, 92, 0], [2, 24, 0]]), blade: track([[-1, 2, 0], [0, 7], [1, 10], [1.3, 10, 0], [2, 0, 0]]), pole: track([[-1, [-0.35, 1, 0.6], 0], [0, [-out, 1, 0.7]], [1.3, [-out, 0.8, 1], 0], [2, [-0.36, 0, 1], 0]]),
   };
   /** Правая стопа на пути от вытянутой ноги (0) к месту у таза (1): поднимается, переносится и мягко ставится. */
   const carried = (e) => {

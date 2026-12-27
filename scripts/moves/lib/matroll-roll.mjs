@@ -20,7 +20,7 @@ const F = 0.012, deg = (a) => (a * 180) / Math.PI;
  * До нуля стопы стоят, дальше спина катится по коврику без скольжения, а стопы отрываются и к возвращению приходят ровно на своё место. Руки вытянуты вперёд и пола не касаются.
  */
 export function squatRoll(fig, log, { levels, gear, grip }) {
-  const LOW = -0.55, T = { squat: 146, sit: 142, x: 0.13, yaw: 14, over: 0.045, tip: [2, -36, -150], thigh: 116, knee: 126 };
+  const LOW = -0.55, T = { squat: 146, sit: 142, x: 0.13, yaw: 14, over: 0.045, tip: [2, -36, -150], thigh: 109, knee: 129 };
   const b = new Body(fig, { grip }), bed = cushion(b, { part: b.patch('спина', /^(pelvis|spine|scapula|clavicle|thigh|neck|head|upper_arm)/, (p, n) => n[2] < 0.5 && p[1] > 0.6), top: F, volume: 1.2e-5 }), place = footing(fig).place, L = bones(fig, 'leg', 'r');
   const slope = T.tip[2] - T.tip[1], low = curve([[LOW, T.tip[0], 0], [0, T.tip[1], slope]]), five = (v) => Array(5).fill(v), three = (v) => Array(3).fill(v);
   const round = track([[LOW, 10, 0], [0, 15], [1, 17.6, 0]]), neck = track([[LOW, -5, 0], [0, 6], [1, 13, 0]]), up = track([[LOW, 86, 0], [0, 92], [1, 158, 0]]), blade = track([[LOW, 12, 0], [1, 6, 0]]), wide = track([[LOW, 4, 0], [-0.15, 10], [0.3, 19], [1, 21, 0]]), crook = track([[LOW, 12, 0], [0.3, 20], [1, 22, 0]]), knees = track([[LOW, -0.3, 0], [0, -0.24], [0.4, -0.05], [1, -0.02, 0]]);
@@ -100,7 +100,7 @@ export function logRoll(fig, log, { levels, gear }) {
   // лёжа на спине руки уходят чуть за голову, на животе — чуть вперёд: и там и там кисти остаются близко к коврику
   const ARMS = [-0.02, 0.16].map((z) => { stretch(b, 'r', { line: V(0.1, 1, z), m: V(0.2, 0, -1), bend: 3, twist: 0 }); b.rebase('r'); return ({ ...b.arm.r, quat: b.arm.r.quat.clone() }); });
   const reach = (k) => { b.arm.r = { ...ARMS[0], quat: ARMS[0].quat.clone().slerp(ARMS[1].quat, k), elbow: lerp(ARMS[0].elbow, ARMS[1].elbow, k), supination: lerp(ARMS[0].supination, ARMS[1].supination, k) }; b.mirror('r', ['arm']); };
-  const base = Object.fromEntries(SIDES.map((s) => [s, b.rig.compose(b.id('thigh_' + s), { flexion: 0, abduction: -2.6, rotation: 0 })]));
+  const base = Object.fromEntries(SIDES.map((s) => [s, b.rig.compose(b.id('thigh_' + s), { flexion: 0, abduction: -1.5, rotation: 0 })]));
   const set = ({ a, x = 0, y, lift, drop, nod }) => {
     Object.assign(b, { pitch: 90 - lift, twist: 180 - a }); b.neck = { flexion: [nod, nod, nod] }; reach(ease(a, 60, 170));
     const T = b.turn(), R = T.clone().invert().multiply(spin(X, drop)).multiply(T); // ноги целиком опускаются к полу или поднимаются: поворот вокруг поперечной линии
@@ -123,7 +123,7 @@ export function logRoll(fig, log, { levels, gear }) {
   for (let i = 0; i <= N; i++) list.push((p = solve((180 * i) / N, p)));
   const KEYS = 12, at = table(KEYS, (k) => { const i = Math.round(k * KEYS), j = Math.round((i * N) / KEYS); return ['y', 'lift', 'drop', 'nod'].map((n) => list[j][n]); });
   const shape = (a, x = 0) => { const [y, lift, drop, nod] = at(a / 180); set({ a, x, y, lift, drop, nod }); };
-  const M = 180, xs = sideways(b, trunk, (i) => shape(i), M), mid = (xs[M] + xs[0]) / 2, X0 = (a) => { const i = Math.min(M - 1, Math.floor(a)), f = a - i; return xs[i] + (xs[i + 1] - xs[i]) * f; };
+  const M = 180, xs = sideways(b, trunk, (i) => shape(i), M), X0 = (a) => { const i = Math.min(M - 1, Math.floor(a)), f = a - i; return xs[i] + (xs[i + 1] - xs[i]) * f; };
   for (let a = 0; a <= 180; a += 15) {
     shape(a, X0(a)); const W = b.world(), g = (q) => cm(b.gap(q, Y, F, W));
     log(`${a}°: ось на ${cm(b.shift.y)} см, корпус поднят на ${(90 - b.pitch).toFixed(1)}°, ноги ${at(a / 180)[2].toFixed(1)}°, сдвиг ${cm(X0(a))}; над ковриком: таз ${g(b.patch('таз и бёдра'))}, плечи ${g(b.patch('плечевой пояс'))}, стопы ${g(legs)}, руки ${g(arms)}, голова ${g(face)}; таз ${xyz(b.hips(W))}, кисти ${xyz(b.joint('hand_r', W))} | ${xyz(b.joint('hand_l', W))}, голеностопы ${xyz(b.joint('foot_r', W))} | ${xyz(b.joint('foot_l', W))}`);

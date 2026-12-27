@@ -50,7 +50,7 @@ export const moves = {
   'n100471': (fig, log) => {
     const M = shinBox(fig, {
       T: { pitch: [-7, 8], roll: [-9, -8], spine: [[6, 7, 7, 6, 4], [-1, -2, -2, -2, 0]], side: [[2, 2.5, 2.5, 1, 0], [2, 2.5, 2.5, 1, 0]], neck: [[2, 2, 2], [0, 0, 0]], protraction: [6, -5], elevation: [2, -1] },
-      front: { thigh: 26, knee: 98, turn: -1, ankle: 62, sink: 0.014 }, back: { thigh: 74, knee: 96, turn: 1, ankle: 62, sink: 0.008 },
+      front: { thigh: 26, knee: 98, turn: -1, ankle: 62, sink: 0.009 }, back: { thigh: 74, knee: 96, turn: 1, ankle: 62, sink: 0.008 },
       tips: { r: [[0.35, 0.02, 30], [0.35, 0.02, 30]], l: [[0.25, -0.1, 60], [0.25, -0.1, 60]] }, rise: 72, bend: [34, 8], poles: [V(-0.7, 0, -0.7), V(-0.7, 0, -0.7)],
     }, log), { b } = M, rhythm = sitting({ hold: 4, out: 1.7, rest: 0.4, back: 2.1, more: 0.9, give: 0, near: 1 });
     M.show();
