@@ -27,14 +27,20 @@ export function palmsOn(b, { x, z, top = F, yaw = 6, pole = V(-0.8, 0, -0.6), sp
 }
 
 /**
- * Обе кисти стоят на кончиках пальцев, а ладони подняты на rise(u) °: 0 — лежат целиком. tip — где кончики пальцев правой руки { x, z }, yaw — пальцы наружу, °.
- * body(u) ставит всё, кроме рук. Возвращает arms(u); нижняя точка кисти всё время на опоре top.
+ * Правая кисть стоит кончиками пальцев на опоре top, ладонь поднята на a ° (0 — лежит целиком); at — где кончики пальцев, yaw — пальцы наружу, °.
+ * Высота запястья всегда такая, что самая низкая точка кисти касается опоры: кончики пальцев вдавлены на миллиметр, мягкая ладонь — на семь. Возвращает armTo.
  */
-export function onFingertips(b, body, { tip, yaw = 6, rise, top = F, pole = V(-0.6, 0, -0.8), n = 8, straight = 3 }) {
-  const H = openHand(b.fig, { spread: 4 }), low = b.patch('кисть r низ', /^(hand|index|middle|ring|little|thumb)\w*_r$/), T = V(-tip.x, top, tip.z);
-  const put = (u, d) => { const a = rise(u), t = onTips(H, T, yaw, a); b.fingers.r = b.fingers.l = fingers(H.fingers, LONG, Math.min(1, a / 50)); t.p.y -= d; const r = armTo(b, 'r', { ...t, pole }, { straight }); b.mirror('r', ['arm']); return r; };
-  const drop = table(n, (u) => { body(u); put(u, 0); return [b.gap(low, Y, top) + 0.001]; });
-  return (u) => put(u, drop(u)[0]);
+export function tipArm(b, H, { at, yaw = 6, a, top = F, pole = V(-0.6, 0, -0.8), straight = 3 }) {
+  const low = b.patch('кисть r низ', /^(hand|index|middle|ring|little|thumb)\w*_r$/), t = onTips(H, at, yaw, a), go = () => armTo(b, 'r', { ...t, pole }, { straight });
+  b.fingers.r = fingers(H.fingers, LONG, Math.min(1, a / 50)); go();
+  t.p.y = top - 0.001 - 0.006 * Math.max(0, 1 - a / 25) ** 2 - (b.gap(low, Y, 0) - b.joint('hand_r').y); // от того, достаёт ли рука, это не зависит
+  return go();
+}
+
+/** Обе кисти на кончиках пальцев: rise(u) — на сколько ° подняты ладони, tip — { x, z } кончиков пальцев правой руки, остальное — см. tipArm. Возвращает arms(u). */
+export function onFingertips(b, { tip, rise, top = F, ...how }) {
+  const H = openHand(b.fig, { spread: 4 }), at = V(-tip.x, top, tip.z);
+  return (u) => { const r = tipArm(b, H, { at, a: rise(u), top, ...how }); b.fingers.l = b.fingers.r; b.mirror('r', ['arm']); return r; };
 }
 
 /**
@@ -70,12 +76,13 @@ export function upTheWall(b, { out, bend = 5, toe = V(0.35, 0.12, -1) }, log) {
   return { wall, legs: (u) => { lift = off(u)[0]; return legs(u); } };
 }
 
-/** Лёжа на спине: прямые руки лежат на коврике в стороны ладонями вверх; angle — на сколько ° кисти ниже плеч. Ставится один раз: корпус не двигается. */
-export function armsOut(b, angle, log) {
+/** Лёжа на спине: прямые руки лежат в стороны ладонями вверх, кисти уже за краем коврика; angle — на сколько ° кисти ниже плеч. Ставится один раз: корпус не двигается. */
+export function armsOut(b, angle, log, drop = 21) {
   const H = openHand(b.fig, { spread: 2, curl: [14, 18, 12] });
   for (const s of SIDES) {
     b.fingers[s] = H.fingers;
-    const S = b.joint('upper_arm_' + s), a = rad(angle), y = F + 0.028, L = Math.sqrt(0.502 ** 2 - (S.y - y) ** 2), d = V(-Math.cos(a), 0, Math.sin(a)), q = H.turn(V(0, -1, 0), d), D = s === 'r' ? d : flip(d);
+    const S = b.joint('upper_arm_' + s), a = rad(angle), y = 0.03, L = Math.sqrt(0.516 ** 2 - (S.y - y) ** 2), d = V(-Math.cos(a), 0, Math.sin(a)), D = s === 'r' ? d : flip(d);
+    const e = rad(drop), q = H.turn(V(0, -Math.cos(e), 0).addScaledVector(d, -Math.sin(e)), d.clone().multiplyScalar(Math.cos(e)).addScaledVector(Y, -Math.sin(e))); // кисть расслаблена: пальцы лежат тыльной стороной на полу
     palmTo(b, s, { p: V(S.x, y, S.z).addScaledVector(D, L), q: s === 'r' ? q : flipQ(q), pole: V(0, -1, 0.2), wrist: 0, twists: [0, 40, 80], lim: { elbow: [-6, 60], supination: [-120, 60] } }, log);
   }
 }

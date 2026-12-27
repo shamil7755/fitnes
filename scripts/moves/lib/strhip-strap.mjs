@@ -35,7 +35,7 @@ function wrapFoot(b, { above, reach = 0.034 }) {
 export function proneStrap(fig, { lie: c, thigh, knee, point = 34, fist, elbow, above = 0.075, width = 0.038, thick = 0.0028, tail = 0.14 }, log) {
   const b = new Body(fig), { grip, offset } = gripFor(fig, 0.009, 0, log), put = prone(b, { apart: 0.085 });
   b.grasp({ grip, offset });
-  const chest = b.patch('грудь спереди', /^(spine_0[2345]|clavicle|scapula)/, (p, n) => n[2] > 0.2), skin = b.patch('колено r снизу', /^(shin(_ease\d)?|thigh_ease2)_r$/);
+  const chest = b.patch('грудь спереди', /^(spine_0[2345]|clavicle|scapula)/, (p, n) => n[2] > 0.2), skin = b.patch('колено r снизу', /^(shin(_ease\d)?|thigh_ease2)_r$/), front = b.patch('бедро r целиком', /^thigh(_ease\d)?_r$/);
   for (let i = 0; i < 3; i++) { sinkHips(b, put, c, 0.006); c.pitch = bisect((p) => { c.pitch = p; put(c); return b.gap(chest, Y, F) + 0.008; }, 76, 98); put(c); }
   let l;
   const leg = (u) => {
@@ -43,7 +43,7 @@ export function proneStrap(fig, { lie: c, thigh, knee, point = 34, fist, elbow, 
     l = b.legTo('r', { p: A, q: foot(point), toes: foot(point - 6), pole: K.clone().sub(h.clone().add(A).multiplyScalar(0.5)) });
   };
   const body = (u, air = 0) => { put({ ...c, spine: c.spine.map((v, i) => v - (i > 1 ? 0.35 * air : 0)) }); leg(u); };
-  thigh[0] = bisect((e) => { thigh[0] = e; body(0); return b.gap(skin, Y, F) + 0.004; }, -14, 6); // сначала колено лежит на коврике
+  thigh[0] = bisect((e) => { thigh[0] = e; body(0); return Math.min(b.gap(skin, Y, F) + 0.004, b.gap(front, Y, F) + 0.015); }, -14, 6); // сначала бедро и колено лежат на коврике
   body(1);
   const wrap = wrapFoot(b, { above }), S = b.joint('upper_arm_r'), end = V(-fist.x, fist.y, S.z + fist.z[1]);
   const L = wrap.mid().distanceTo(end);
