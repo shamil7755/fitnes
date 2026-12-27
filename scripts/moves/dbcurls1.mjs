@@ -68,7 +68,7 @@ export const moves = {
   // Корпус развёрнут от работающей руки: плечо повёрнуто наружу
   'n1419': (fig, log) => scott(fig, log, {
     yaw: 14, turn: 4, dx: -0.05, lean: 13, look: -4, feet: { r: { x: 0.2, z: 0.33, yaw: 4 }, l: { x: 0.22, z: 0.27, yaw: 28 } },
-    free: { x: 0.19, along: 0.12 }, rhythm: tempo(CURL),
+    free: { x: 0.18, along: 0.11, into: 0.6, down: 0.8, pole: V(1, 0.4, 0.05) }, rhythm: tempo(CURL),
   }),
 
   // Стоя за спинкой наклонной скамьи
