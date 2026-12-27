@@ -1,0 +1,85 @@
+// Резинки: петля над коленями и на лодыжках, длинная лента в руках.
+import { V, tempo } from './lib/kit.mjs';
+import { Body } from './lib/body.mjs';
+import { cycle } from './lib/cycle.mjs';
+import { clasp } from './lib/bands-clasp.mjs';
+import { atChest } from './lib/lunges2-arms.mjs';
+import { lunges } from './lib/lunges2-step.mjs';
+import { squatting, stance, tell } from './lib/squat-body.mjs';
+import { BACK, LOOSE, SQUAT, armsAhead, mix, quads } from './lib/squats2.mjs';
+import { kneeLoop, kneesApart, loopOn, pulses, thighOut } from './lib/womband.mjs';
+
+const GLUTES = { gluteus_maximus: 1, gluteus_medius: 0.9, gluteus_minimus: 0.8 };
+/** Стопы на ширине плеч, колени разведены чуть сильнее носков. */
+const WIDTH = stance({ x: 0.2, yaw: 16, knee: 28 });
+/** Поочерёдный шаг назад: внизу и стоя — короткие остановки. */
+const STEP = [{ id: 'touch', dur: 0.2 }, { id: 'up', dur: 2.1 }, { id: 'top', dur: 0.2 }, { id: 'down', dur: 2.3, next: true }];
+/** Шаг назад на носок, как в обычном выпаде назад, но короче и мельче: петля не пускает бёдра далеко. */
+const BACKWARD = {
+  air: [0.09, 0.63], tilt: [[0, 0], [0.1, 14], [0.34, 34], [0.63, 43], [1, 55]], lift: 0.055, peak: 0.42, soft: 1.4,
+  y: (low) => [[0, 0.872], [0.3, 0.84], [0.56, 0.73], [1, low]],
+  push: (c0, c1) => ({ x: [[0.05, 0.09], [0.5, 0.09], [0.74, 0]], z: [[0, c0], [0.08, 0.1], [0.38, 0.1], [0.5, -0.45], [0.6, -0.45], [0.78, c1]] }),
+};
+/** Усилие с остановкой: начинается с самого сильного натяжения. */
+const OPEN = [{ id: 'top', dur: 0.6 }, { id: 'down', dur: 1.9 }, { id: 'touch', dur: 0.3 }, { id: 'up', dur: 1.3 }];
+
+export const moves = {
+  // ---------- петля над коленями ----------
+  // Стопы на ширине плеч, таз идёт назад и вниз, руки поднимаются вперёд
+  'n100490': (fig, log) => {
+    const b = new Body(fig, { grip: LOOSE }), feet = WIDTH, lean = [34, 3];
+    b.spine = BACK; b.hipsAt(V(0, 0.87, 0)); b.steps(feet);
+    const arms = (u) => { b.pitch = mix(lean, u); armsAhead(b, { up: mix([86, 4], u), side: mix([2, 8], u), bend: mix([10, 14], u), twist: mix([-45, -8], u), protraction: mix([10, 0], u) }); };
+    const body = squatting(b, { feet, lean, knee: [116, 8], neck: [-7, -1], extra: arms });
+    body(0.4);
+    const loop = kneeLoop(b);
+    for (const u of [1, 0.5, 0]) { body(u); tell(b, log, `u ${u}`, feet); }
+    const res = cycle(b, log, {
+      rhythm: tempo(SQUAT), levels: { ...quads(0.9), ...GLUTES, adductor_magnus: 0.4, lower_back: 0.3, hamstring: 0.3 },
+      pose: (u) => { body(u); return { tracks: loop.tracks(b.world()) }; }, gear: (_, tracks) => [loop.gear(tracks, log)],
+    });
+    loop.drift(res.frames, log);
+    return res;
+  },
+
+  // Та же стойка: таз ходит на 5–10 см у самой нижней точки, ноги не выпрямляются
+  'n100528': (fig, log) => {
+    const b = new Body(fig), feet = WIDTH;
+    b.spine = BACK; b.hipsAt(V(0, 0.6, 0)); b.pitch = 32; b.steps(feet);
+    clasp(b, { p: b.joint('upper_arm_r').setX(0).add(V(0, -0.13, 0.27)) }, log);
+    const body = squatting(b, { feet, lean: [33, 31], knee: [117, 105], neck: [-6, -6] });
+    body(0.5);
+    const loop = kneeLoop(b);
+    for (const u of [1, 0]) { body(u); tell(b, log, `u ${u}`, feet); }
+    const res = cycle(b, log, {
+      rhythm: pulses(4, 16 / 15), levels: { ...quads(1), ...GLUTES, adductor_magnus: 0.4, lower_back: 0.3 },
+      pose: (u) => { body(u); return { tracks: loop.tracks(b.world()) }; }, gear: (_, tracks) => [loop.gear(tracks, log)],
+    });
+    loop.drift(res.frames, log);
+    return res;
+  },
+
+  // Шаг назад: колено передней ноги над стопой, руки сложены перед грудью, ноги меняются
+  'n100496': (fig, log) => {
+    const { b, hands } = atChest(fig, log);
+    const res = lunges(fig, log, { b, hands, dir: -1, rhythm: STEP, levels: { quads: 1, glute: 1, medius: 0.8, hams: 0.45, inner: 0.3, calf: 0.3 }, T: { x: 0.115, hip: 0.42, heel: 55, shin: 0.07, lean: [2, 8], gap: 0.09 }, go: BACKWARD, check: true });
+    return loopOn(b, res, { at: 12, tight: 1.1 }, log);
+  },
+
+  // Сидя на краю стула: стопы стоят на месте, колени расходятся в стороны
+  'n100719': (fig, log) => {
+    const b = new Body(fig), CHAIR = { kind: 'stretchchair', x: 0, z: -0.4, height: 0.94, half: 0.225, r: 0.016, turn: 0 };
+    b.pitch = 4; b.spine = { flexion: [-1, -1, 0, 0, 0] }; b.neck = { flexion: [-1, 0, 0] };
+    const body = kneesApart(b, { top: 0.481, seat: [-0.3, CHAIR.z + 0.48], feet: { x: 0.17, z: 0.4, yaw: 10 }, x: [0.125, 0.29] }, log);
+    body(0);
+    clasp(b, { p: b.joint('upper_arm_r').setX(0).add(V(0, -0.14, 0.27)) }, log);
+    const loop = kneeLoop(b, { above: 0.095 });
+    for (const u of [0, 0.5, 1]) { const l = body(u); log(`u ${u}: колени ${l.map((k) => k.knee.toFixed(0)).join(' и ')}°, не достаёт ${l.map((k) => k.miss.toFixed(1)).join(' ')}, бедро наружу ${thighOut(b).toFixed(0)}°, колено ${b.joint('shin_r').toArray().map((v) => (v * 100).toFixed(1)).join(' ')}`); }
+    const res = cycle(b, log, {
+      rhythm: tempo(OPEN), levels: { gluteus_medius: 1, gluteus_minimus: 0.9, gluteus_maximus: 0.8, tensor_fasciae_latae: 0.35, piriformis: 0.35 },
+      pose: (u) => { body(u); return { tracks: loop.tracks(b.world()) }; }, gear: (_, tracks) => [CHAIR, loop.gear(tracks, log)],
+    });
+    loop.drift(res.frames, log);
+    return res;
+  },
+};
