@@ -29,8 +29,8 @@ export function clockmat(k: Kit, g: ClockMat) {
   oval(disc, g.r - b, g.r - b);
   k.add(k.group, new THREE.ExtrudeGeometry(disc, { depth: g.thick - 2 * b, bevelSize: b, bevelThickness: b, bevelSegments: 2, curveSegments: 96 }).rotateX(-Math.PI / 2), k.mat('pad'), 0, b, g.z);
   for (let i = 0; i < 12; i++) {
-    const main = i % 3 === 0, long = main ? 0.13 : 0.07, a = i * 30 * DEG, far = g.r - 0.035 - long / 2;
-    const mark = k.box(k.group, k.mat('cord'), main ? 0.022 : 0.012, LINE, long, Math.sin(a) * far, g.thick + LINE / 2, g.z + Math.cos(a) * far, 0.0005);
+    const main = i % 3 === 0, long = main ? 0.15 : 0.08, a = i * 30 * DEG, far = g.r - 0.03 - long / 2;
+    const mark = k.box(k.group, k.mat('cord'), main ? 0.034 : 0.018, LINE, long, Math.sin(a) * far, g.thick + LINE / 2, g.z + Math.cos(a) * far, 0.0005);
     mark.rotation.y = a;
     mark.castShadow = false;
   }

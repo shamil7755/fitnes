@@ -1,6 +1,7 @@
 // Отжимания с пола: со сдвигом в стороны, на одной руке, на трёх точках, узко и широко, на пальцах, с отрывом рук, «часы», русские, индийские, с поворотом, одними лопатками.
 import { MAT, Prone, V, ahead, clock, cm, ease, elbow, film, fingertips, inner, lerp, level, mirrored, palm, placed, press, stride } from './lib/pushfloor.mjs';
 import { round } from './lib/kit.mjs';
+import { hop } from './lib/pushfloor-hop.mjs';
 import { mat } from './lib/pushups.mjs';
 import { backHand } from './lib/still-chest.mjs';
 
@@ -150,6 +151,24 @@ export const moves = {
       dur: time.total, phases: time.phases, levels: { chest: 1, deltoid_anterior: 0.45, serratus_anterior: 0.35, triceps: 0.2, abs: 0.2 },
       pose: (t) => { const k = time.k(t); pose(k.id === 'touch' ? 0 : k.id === 'top' ? 1 : k.id === 'up' ? ease(k.x, 0, 1) : 1 - ease(k.x, 0, 1)); },
       gear: () => { pose(1); return [mat(b, { from: -0.12 })]; },
+    });
+  },
+
+  // Толчок такой сильный, что ладони отрываются от пола; приземление — на согнутые руки и сразу вниз
+  'n1625': (fig, log) => {
+    const H = palm(fig, log, 8);
+    return hop(fig, log, {
+      hand: H, spot: placed(H, 0.29, 1.142), fps: 30, frames: [10, 16, 3, 14, 8], how: { straight: elbow(38), bent: elbow(45, 0.75) },
+      levels: { ...WORK, triceps: 0.6, deltoid_anterior: 0.6, abs: 0.3 }, gear: (b) => [mat(b, { from: -0.12 })],
+    });
+  },
+
+  // То же, но в полёте тело поворачивается на один час: двенадцать прыжков — полный круг
+  'n170': (fig, log) => {
+    const H = palm(fig, log, 8), center = 0.62;
+    return hop(fig, log, {
+      hand: H, spot: placed(H, 0.27, 1.142), fps: 15, frames: [5, 9, 2, 8, 4], how: { straight: elbow(36), bent: elbow(45, 0.75) }, swing: -30, center, limp: [9, 0, 0],
+      levels: { ...WORK, triceps: 0.6, deltoid_anterior: 0.6, abs: 0.3, obliques: 0.25 }, gear: () => [{ kind: 'clockmat', r: 1.06, thick: MAT, z: center }],
     });
   },
 };
