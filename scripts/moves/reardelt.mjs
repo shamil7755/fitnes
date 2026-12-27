@@ -37,7 +37,7 @@ function onFlat(fig, log, slant) {
 function onSlight(fig, log) {
   const b = new Body(fig, held(fig, log));
   b.setArms({ flexion: 75, abduction: 6, elbow: 14, supination: -80, protraction: 10 });
-  chestDown(b, { ...SLIGHT, rise: 0 }, { over: 0.03, neck: [-5, -5, -5] }, log);
+  chestDown(b, { ...SLIGHT, rise: 0 }, { over: 0.03, neck: [-1, -1, -1] }, log);
   return { b, bench: benchOf(SLIGHT), post: legOf(SLIGHT) };
 }
 /** Свободная рука держится за ножку скамьи. */
@@ -83,7 +83,7 @@ export const moves = {
   'n595': (fig, log) => {
     const S = { top: 0.41, width: 0.27, thick: 0.07, back: 0.72, seat: 0.36, rise: 4, tilt: 30 }, b = new Body(fig, held(fig, log)), T = inTrunk(S.tilt);
     b.setArms({ flexion: 60, abduction: 6, elbow: 14, supination: -90, protraction: 10 });
-    onDesk(b, S, { over: 0.05, neck: [-5, -5, -5], feet: { x: 0.4, yaw: 14, heel: 50, knee: 5 } }, log);
+    onDesk(b, S, { over: 0.05, neck: [-1, -1, -1], feet: { x: 0.4, yaw: 14, heel: 50, knee: 5 } }, log);
     const feet = T(0, -1, 0), way = rear({ low: T(0.12, 0, -1), out: T(1, 0.02, 0), axis: (k, d, go) => { const f = rad(lerp(0, 98, k)); return go.clone().multiplyScalar(Math.cos(f)).addScaledVector(feet, Math.sin(f)); } });
     return flies(b, log, { way, top: 0.6, up: 1.6, down: 2.2, begin: [-90, -45, 0, 45], gear: [deskGear(S)] });
   },
@@ -118,7 +118,7 @@ export const moves = {
 
   // Плечи расходятся точно в стороны, предплечья висят отвесно: наверху руки и корпус — как буква «Т»
   'n1201': (fig, log) => {
-    const b = new Body(fig, held(fig, log)), T = bend(b, { hip: 0.825, lean: 74 }, 0.35, log), far = V(-0.21, 0.4, T.s.z + 0.01), sh = b.joint('upper_arm_r');
+    const b = new Body(fig, held(fig, log)), T = bend(b, { hip: 0.81, lean: 80, neck: [-5, -5, -5] }, 0.35, log), far = V(-0.21, 0.4, T.s.z + 0.01), sh = b.joint('upper_arm_r');
     const near = V(-0.44, sh.y - 0.27, sh.z + 0.01);
     return row(b, log, {
       grips: 'r', far, out: DOWN, path: (v, at) => ({ p: curve(at, V(lerp(at.x, near.x, 0.42), lerp(at.y, near.y, 0.55), sh.z + 0.01), near, v), axis: OVER }), twist: -90,
@@ -128,7 +128,7 @@ export const moves = {
 
   // Локти высоко, кисти идут к вискам: гантели останавливаются по обе стороны от лица
   'n1410': (fig, log) => {
-    const b = new Body(fig, held(fig, log)), T = bend(b, { hip: 0.825, lean: 74 }, 0.3, log), far = V(-0.21, 0.4, T.s.z + 0.02), sh = b.joint('upper_arm_r');
+    const b = new Body(fig, held(fig, log)), T = bend(b, { hip: 0.81, lean: 80, neck: [-5, -5, -5] }, 0.3, log), far = V(-0.21, 0.4, T.s.z + 0.02), sh = b.joint('upper_arm_r');
     const near = V(sh.x - 0.115, sh.y - 0.035, sh.z + 0.28);
     return row(b, log, {
       grips: 'r', far, out: DOWN, path: (v, at) => ({ p: curve(at, V(-0.32, lerp(at.y, near.y, 0.5), sh.z + 0.12), near, v), axis: OVER }), twist: -90,
@@ -151,7 +151,7 @@ export const moves = {
 
   // Широкий хват, корпус параллелен полу: гриф идёт к верху груди, как в жиме лёжа наоборот
   'n55': (fig, log) => {
-    const b = new Body(fig, { slant: 14 }), half = 0.41, T = bend(b, { feet: { x: 0.15, z: 0, yaw: 12 }, hip: 0.79, lean: 82, neck: [-9, -9, -9] }, 0.45, log);
+    const b = new Body(fig, { slant: 14 }), half = 0.41, T = bend(b, { feet: { x: 0.15, z: 0, yaw: 12 }, hip: 0.79, lean: 82, neck: [-5, -5, -5] }, 0.45, log);
     const end = press(b, trunk(b), T.point(0.13).addScaledVector(T.front, 0.25), T.front.clone().negate(), 0.016), near = V(-half, end.y, end.z), low = V(-half, 0.3, T.s.z + 0.005);
     return row(b, log, {
       far: low, out: DOWN, path: (v, at) => ({ p: curve(at, V(-half, lerp(at.y, near.y, 0.5), T.s.z), near, v), axis: OVER }), twist: -90, wrist: [0, 6],
