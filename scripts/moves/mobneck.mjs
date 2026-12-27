@@ -8,6 +8,7 @@ import { MAT, allFours, breath, elbowBack, palmDown, shape, shinDown } from './l
 import { FLAT } from './lib/quadruped.mjs';
 import { lay, touch } from './lib/stretch-touch.mjs';
 import { STANCE } from './biceps.mjs';
+import { behindBar, pronePull, sleeper } from './lib/mobneck-shoulders.mjs';
 import { skull } from './lib/neck-skull.mjs';
 import { tangent } from './lib/neck-hands.mjs';
 import { behindBack, hold, loose, mix, onHead, stretch } from './lib/neck3.mjs';
@@ -92,4 +93,11 @@ export const moves = {
     for (const u of [0.5, 0, 0.25, 0.5, 0.75, 1]) { const r = pose(u, 6), h = b.hand('r'), f = h.wrist.clone().sub(h.elbow); log(`u ${u}: плечи впереди запястий на ${cm(h.shoulder.z - palm.p.z)} см, предплечье от отвеса ${(Math.atan2(-f.z, -f.y) * 180 / Math.PI).toFixed(0)}°, таз ${cm(b.hips().z)}, ошибка ${r.error.toFixed(1)}, доворот ${r.tilt.toFixed(0)}°, колено мимо ${r.legs.off.toFixed(1)} мм, ${b.text()}`); }
     return cycle(b, log, { rhythm, pose: (u) => { pose(u); }, levels: { flexor_carpi_radialis: 1, palmaris_longus: 1, flexor_carpi_ulnaris: 1, flexor_digitorum_superficialis: 1, extensor_digitorum: 0.5, extensor_carpi_radialis_longus: 0.5, extensor_carpi_ulnaris: 0.5, deltoid_anterior: 0.3 }, gear: () => [{ kind: 'mat', ...MAT, z: -0.12 }] });
   },
+
+  // Перекладина за спиной: прямые руки держат её, колени сгибаются, вес тела растягивает плечи спереди
+  'n1571': behindBar,
+  // На правом боку: левая ладонь мягко опускает правое предплечье к полу, локоть стоит на месте
+  'n1449': sleeper,
+  // На животе: прямые руки впереди, локти идут к рёбрам, лопатки сводятся
+  'n1262': pronePull,
 };
