@@ -1,13 +1,17 @@
 // Дыхание, изометрия, повороты таза.
 import { V, lerp, tempo } from './lib/kit.mjs';
-import { SIDES, Y } from './lib/body.mjs';
+import { Body, SIDES, Y, Z, cm } from './lib/body.mjs';
+import { stand } from './lib/base.mjs';
 import { cycle } from './lib/cycle.mjs';
 import { air as legUp, alongside } from './lib/supine.mjs';
+import { footTurn } from './lib/asana-pose.mjs';
 import { armTo } from './lib/flow-limbs.mjs';
 import { side, sideQ, twoHands } from './lib/deadbug-prone.mjs';
-import { armSpan } from './lib/yoga-floor.mjs';
-import { tide } from './lib/breath-air.mjs';
-import { F, bed, feet, onBack, wideArms } from './lib/breath-floor.mjs';
+import { planted } from './lib/hands.mjs';
+import { drape, into, keep, legShell } from './lib/stretch2-skin.mjs';
+import { armSpan, legSpan } from './lib/yoga-floor.mjs';
+import { BREATHING, breathe, lungs, tide } from './lib/breath-air.mjs';
+import { F, bed, feet, onBack, propped, wideArms } from './lib/breath-floor.mjs';
 import { handsReport, onSkin, restingArm, skinReport } from './lib/breath-hands.mjs';
 
 
@@ -108,6 +112,79 @@ export const moves = {
       pose: (u, t) => { L.trunk(u); const a = L.air(air(t)); arms(); return { tracks: { air: a } }; },
       levels: { transversus_abdominis: 1, internal_oblique: 0.8, external_oblique: 0.6, rectus_abdominis: 0.4, hamstring: 0.4 },
       gear: () => [...bed(wall - 0.76, 1.5), { kind: 'wall', z: wall, width: 1.15, height: 0.95 }],
+    });
+  },
+
+  // Стоя: одна ладонь на животе, другая на груди. На вдохе сначала поднимается живот, за ним расходятся рёбра; плечи на месте
+  'n1389': (fig, log) => {
+    const own = lungs(fig), b = new Body(own), soft = [0.2, 0.2, 0, -0.4, -0.6];
+    stand(b, { feet: { x: 0.105, z: 0, yaw: 9 }, hip: 0.8795, spine: [0.5, 0.5, 0, 0, 0], neck: [0, 0, 0] }, log);
+    breathe(own, [0.4, 0.4]);
+    const hands = { r: onSkin(b, 'r', { up: 0.135, turn: 16, dir: [1, 0.06], thumb: { flexion: -4, abduction: 20 } }, log), l: onSkin(b, 'l', { up: 0.325, turn: 16, dir: [1, 0.3], curl: [4, 8], thumb: { flexion: -4, abduction: 16 }, first: [2, 6, 2, 6, 2, 6, 2, 6, -10, 14, 4, 8, 8, 3, 0, 0] }, log) };
+    const put = { r: restingArm(b, 'r', hands.r, { pole: V(-1, -0.45, -0.5) }, log), l: restingArm(b, 'l', hands.l, { pole: V(1, -0.8, -0.1) }, log) }, arms = (iters) => SIDES.map((s) => put[s](iters));
+    const air = tide([[0, 1, 0.95], [0.5, 1, 0.95], [5.9, -0.25, -0.15], [6.4, -0.25, -0.15], [8.2, 0.6, 0.25], [10.2, 1, 0.95]]);
+    const pose = (_, t) => {
+      const a = air(t); // грудь раскрывается чуть-чуть, взгляд остаётся на месте
+      b.spine = { flexion: [0.5, 0.5, 0, 0, 0].map((v, i) => v + soft[i] * a[1] * 1.6) }; b.neck = { flexion: [0.3, 0.3, 0.3].map((v) => v * a[1]) };
+      breathe(own, a);
+      const r = arms();
+      return { tracks: { air: a }, r };
+    };
+    for (const t of [0, 3, 6, 8.2, 0]) { const { r } = pose(0, t); log(`${t} с: ошибка ${r.map((x) => x.error.toFixed(1)).join(' и ')}, довёрнуты на ${r.map((x) => x.tilt.toFixed(0)).join(' и ')}°`); skinReport(b, log, 'в теле'); }
+    handsReport(b, log);
+    return cycle(b, log, {
+      rhythm: tempo([{ id: 'touch', dur: 0.5 }, { id: 'up', dur: 5.4 }, { id: 'top', dur: 0.5 }, { id: 'down', dur: 3.8 }]), pose,
+      levels: { intercostals: 1, serratus_anterior: 0.4, rectus_abdominis: 0.4, external_oblique: 0.5, transversus_abdominis: 0.4 },
+      gear: () => [BREATHING],
+    });
+  },
+
+  // Лёжа, бёдра отвесно: ладони давят в бёдра над коленями, бёдра — в ладони. На усилии ничего не двигается, потом руки и ноги отдыхают
+  'n1504': (fig, log) => {
+    const angle = (u) => lerp(103, 90, u), legs = (b, u) => SIDES.map((s) => legUp(b, s, { thigh: angle(u), shin: lerp(-6, 0, u), x: 0.09, point: 14 }));
+    let now = 1;
+    const L = onBack(fig, { legs: (b) => legs(b, now), shapes: [{ seat: -4, loin: 3, ribs: 0 }, { seat: -3, loin: -6, ribs: -2 }] }, log), { b } = L;
+    const body = (u) => { now = u; for (const s of SIDES) Object.assign(b.arm[s], { protraction: lerp(2, 9, u), elevation: lerp(0, -3, u) }); return L.trunk(u); };
+    body(1);
+    // ладонь лежит на передней стороне бедра чуть выше колена, пальцы — к колену
+    const face = V(0, 0, -1), shell = legShell(b, 'r', { face }), H = drape(b, 'r', shell, { at: { s: 0.315, out: V(-0.12, 0, -1) }, dir: V(0.12, 1, 0), press: [5, 2], thumb: { flexion: -4, abduction: 22 }, lean: 0 }, log), on = keep(b, 'thigh_r', H), pole = V(-0.35, -1, 0.3);
+    b.fingers.r = b.fingers.l = H.fingers;
+    const arms = (iters = 50) => { const r = planted(b, 'r', { ...on(), pole }, { iters }); b.mirror('r', ['arm']); return r; };
+    b.aimAt('r', on().p, pole, -80); arms(200);
+    for (const u of [1, 0.5, 0, 0.5, 1]) { body(u); const r = arms(100); L.report(u); log(`руки: ошибка ${r.error.toFixed(1)}, кисть довёрнута на ${r.tilt.toFixed(0)}°, ${b.text()}; кисть в бедре ${into(b, b.patch('вся кисть r', /^(hand|thumb|index|middle|ring|little).*_r$/), b.patch('всё бедро r', /^(thigh|shin)(_ease\d)?_r$/)).mm.toFixed(1)} мм`); }
+    const air = tide([[0, 0.05, 0.15], [5, -0.55, -0.2], [7.6, 0.7, 0.7], [9, 0.05, 0.15]]);
+    return cycle(b, log, {
+      rhythm: tempo([{ id: 'hold', dur: 5 }, { id: 'down', dur: 1.2 }, { id: 'touch', dur: 1.4 }, { id: 'up', dur: 1.4 }]),
+      pose: (u, t) => { body(u); L.air(air(t)); arms(); return { tracks: { air: air(t) } }; },
+      levels: { rectus_abdominis: 1, external_oblique: 0.5, transversus_abdominis: 0.5, iliacus: 0.5, psoas_major: 0.5, rectus_femoris: 0.4, triceps: 0.3 },
+      gear: () => bed(-0.16, 1.7),
+    });
+  },
+
+  // Сидя, под пятками свёрнутое полотенце: бёдра напрягаются, колени выпрямляются и уходят вниз, носки — на себя
+  'n1646': (fig, log) => {
+    const roll = { radius: 0.036, floor: F }, sink = 0.007, top = F + roll.radius * 2 - sink, x = 0.105;
+    let spot = null, knee = 0;
+    const legs = (b, u = 1) => {
+      footTurn(b, 'r', Y, Z);
+      const bend = lerp(9, 0.5, u), h = b.heelOn('r', { x, z: 0, y: top, yaw: lerp(12, 3, u), up: lerp(66, 88, u), sink: 0 }), H = b.joint('thigh_r'), l = legSpan(b.fig, bend), p = V(h.p.x, h.p.y, H.z + Math.sqrt(l * l - (h.p.x - H.x) ** 2 - (h.p.y - H.y) ** 2));
+      spot = p.z - h.p.z;
+      const r = b.legTo('r', { p, q: h.q, pole: V(lerp(-0.2, -0.04, u), 1, 0) });
+      b.leg.r.toes = { extension: lerp(4, 14, u) };
+      b.mirror('r', ['leg']);
+      knee = b.gap(b.patch('под коленом', /^(thigh|shin)(_ease\d)?_r$/, (q, n) => n[2] < -0.3 && q[1] > 0.32 && q[1] < 0.46), Y, F);
+      return r;
+    };
+    let now = 1;
+    const P = propped(fig, { lean: 35, spine: [2, 2, 2, 2, 1], neck: [6, 7, 7], legs: (b) => legs(b, now), hands: { x: 0.03, back: 0.12 } }, log), { b } = P;
+    for (const u of [1, 0.5, 0]) { const r = legs(b, u); log(`u ${u}: колено ${r.knee.toFixed(1)}°, не достаёт ${r.miss.toFixed(1)} мм, под коленом ${cm(knee)} см, пятка на z ${cm(spot)}`); }
+    legs(b, 1);
+    const z = spot - 0.012, air = tide([[0, 0.1, 0.1], [2, 0.25, 0.6], [4.4, 0, 0.05], [6.2, 0.45, 0.6], [8, 0.1, 0.1]]);
+    return cycle(b, log, {
+      rhythm: tempo([{ id: 'hold', dur: 5 }, { id: 'down', dur: 1 }, { id: 'touch', dur: 0.9 }, { id: 'up', dur: 1.1 }]),
+      pose: (u, t) => { legs(b, u); P.arms(); return { tracks: { air: P.air(air(t)) } }; },
+      levels: { quadriceps: 1, tibialis_anterior: 0.3 },
+      gear: () => [{ kind: 'mat', width: 0.72, length: 1.62, thick: F, z: 0.25 }, { kind: 'towelroll', ...roll, z, width: 0.42 }, BREATHING],
     });
   },
 };

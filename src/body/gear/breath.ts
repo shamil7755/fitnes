@@ -48,6 +48,28 @@ export function breathing(k: Kit) {
   });
 }
 
+/** Полотенце, свёрнутое валиком поперёк коврика: radius — его радиус, floor — на чём лежит, z — середина, width — длина валика. */
+export interface TowelRoll { kind: 'towelroll'; radius: number; floor: number; z: number; width: number }
+
+export function towelroll(k: Kit, g: TowelRoll) {
+  // полотно намотано спиралью: на торцах видны витки, снаружи — свободный край; кайма идёт по тому же полотну
+  const turns = 3.25, thick = 0.0105, core = g.radius - turns * thick, n = 150;
+  const roll = (half: number, x: number, width: number, name: 'cord' | 'rubber') => {
+    const out: THREE.Vector2[] = [], back: THREE.Vector2[] = [];
+    for (let i = 0; i <= n; i++) {
+      const a = (i / n) * turns * Math.PI * 2, r = core + (i / n) * turns * thick, c = Math.cos(a - 1.1), s = Math.sin(a - 1.1), t = half * Math.sqrt(Math.min(1, (n - i) / 5, i / 5 + 0.3));
+      out.push(new THREE.Vector2(c * (r + t), s * (r + t)));
+      back.unshift(new THREE.Vector2(c * (r - t), s * (r - t)));
+    }
+    const bevel = Math.min(0.004, width / 6), geo = new THREE.ExtrudeGeometry(new THREE.Shape([...out, ...back]), { depth: width - bevel * 2, bevelEnabled: true, bevelThickness: bevel, bevelSize: 0.0012, bevelOffset: -0.0012, bevelSegments: 3, curveSegments: 1 });
+    geo.translate(0, 0, bevel - width / 2);
+    geo.rotateY(Math.PI / 2);
+    k.add(k.group, geo, k.mat(name), x, g.floor + g.radius, g.z);
+  };
+  roll(thick * 0.43, 0, g.width, 'cord');
+  for (const e of [-1, 1]) roll(thick * 0.43 + 0.0008, e * (g.width / 2 - 0.045), 0.012, 'rubber');
+}
+
 /** Всё, что собирает этот файл: вид снаряда → сборка. */
-export type BreathGear = Breathing;
-export const BREATH = { breathing };
+export type BreathGear = Breathing | TowelRoll;
+export const BREATH = { breathing, towelroll };
