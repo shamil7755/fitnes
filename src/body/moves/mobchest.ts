@@ -3,6 +3,8 @@ import type { MoveInfo, Moves } from './types';
 type View = MoveInfo['views'][number];
 const side: View = { name: 'Сбоку', view: { az: 90, el: 5 } }, front: View = { name: 'Спереди', view: { az: 0, el: 8 } }, back: View = { name: 'Сзади', view: { az: 165, el: 10 } };
 const all = (az: number, el: number): View => ({ name: 'Общий вид', view: { az, el } });
+/** Спина сквозь стену: сзади она почти прозрачная. */
+const blades: View = { name: 'Лопатки', view: { az: 172, el: 10, at: [0, 1.45, 0.05], dist: 2.9 } };
 /** Удержание, выход и снова вход. */
 const stay = (out: string): MoveInfo['beats'] => [{ text: 'Удержание — дышите ровно', phases: ['hold'] }, { text: out, phases: ['down', 'touch', 'up'] }];
 const circle = (up: string, down: string): MoveInfo['beats'] => [{ text: `${up} — вдох`, phases: ['up'] }, { text: `${down} — выдох`, phases: ['down'] }];
@@ -71,7 +73,7 @@ export const mobchest: Moves = {
   1064: {
     id: 'n1064',
     alt: 'Человек стоит спиной вплотную к стене, руки прижаты к ней, локти на высоте плеч согнуты под прямым углом, пальцы вверх',
-    views: [all(28, 8), side, front],
+    views: [all(28, 8), side, blades],
     beats: ALONG,
     works: ['Низ и середина трапеции, ромбовидные', 'Плечи и вращатели плеча'],
     tips: [
@@ -85,7 +87,7 @@ export const mobchest: Moves = {
   1427: {
     id: 'n1427',
     alt: 'Человек стоит спиной к стене, стопы чуть впереди неё, колени согнуты, руки прижаты к стене, локти опущены к рёбрам',
-    views: [all(28, 8), side, front],
+    views: [all(28, 8), side, blades],
     beats: [{ text: 'Крылья вверх — выдох', phases: ['up', 'top'] }, { text: 'Локти вниз, лопатки вместе — вдох', phases: ['down', 'touch'] }],
     works: ['Низ и середина трапеции, ромбовидные', 'Плечи и вращатели плеча'],
     tips: [
