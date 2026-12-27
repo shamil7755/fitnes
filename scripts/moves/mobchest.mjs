@@ -190,7 +190,7 @@ export const moves = {
   },
   // Правая ладонь на стене сбоку, корпус отворачивается от прямой руки
   'n1450': (fig, log) => {
-    const b = new Body(fig), S = stay({ hold: 3, out: 2.0, rest: 0.4, back: 2.2, more: 1.8 });
+    const b = new Body(fig), S = stay({ hold: 3, out: 2.0, rest: 0.4, back: 2.2, more: 1.8, near: 0.88, give: 0.08 });
     const { put, wall } = sidePalm(b, {
       T: { yaw: [-17, 5], turn: [[-2, -2, -3, -4, -4], [0.5, 0.5, 1, 1.5, 1.5]], look: [2, 4], pitch: [1, 0], spine: [[0, 0, 0, 0.5, 0.5], [0, 0, -0.5, -1.5, -1.5]], protraction: [3, -14], elevation: [-1, -4] },
       feet: { r: { x: 0.12, z: 0, yaw: 6 }, l: { x: 0.12, z: 0, yaw: 10 } }, knee: 4, behind: 32, bend: 5, fingers: V(0, 0.3, -1), pole: V(0, -1, -0.45),
@@ -220,7 +220,7 @@ export const moves = {
   },
   // Голова наклонена к левому плечу, правая рука тянется вниз
   'n1388': (fig, log) => {
-    const b = new Body(fig), S = stay({ hold: 3.2, out: 2.0, rest: 0.4, back: 2.2, more: 1.6 });
+    const b = new Body(fig), S = stay({ hold: 3.2, out: 2.0, rest: 0.4, back: 2.2, more: 1.6, near: 0.88, give: 0.08 });
     b.fingers.r = LONG; b.fingers.l = LOOSE;
     b.setArms({ flexion: 2, abduction: 6, elbow: 12, supination: -78 });
     const stand = standing(b, { x: 0.11, z: 0, yaw: 8 }, { knee: 3, share: 0.3 }, log);
