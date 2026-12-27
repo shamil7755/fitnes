@@ -78,7 +78,7 @@ export function throughKeys(fig, log, { hold, P, axis = OVER, lead = [], keys, r
   }
   const flow = flowing(raw, ways, soft);
   if (rhythm.u(0) < 0.5) for (let i = 1; i <= 12; i++) put(flow(1 - i / 12), { times: 4, iters: 60 });
-  let close = { gap: Infinity };
+  let close = { gap: Infinity }, floor = { y: Infinity };
   const res = cycle(b, log, {
     rhythm, levels, grips, gear: () => gear,
     pose: (u, t) => {
@@ -86,10 +86,12 @@ export function throughKeys(fig, log, { hold, P, axis = OVER, lead = [], keys, r
       put(a ? inhale(p, a) : p, { times: 3, iters: 25 });
       const c = near(b, P.y, r);
       if (c.gap < close.gap) close = { ...c, t };
+      const y = lowest(b);
+      if (y < floor.y) floor = { y, t };
       return { at: { r: P } };
     },
   });
-  log(`ближе всего к перекладине: ${cm(close.gap)} см на ${close.t.toFixed(2)} с, место ${close.where.toArray().map((v) => v.toFixed(2)).join(' ')}`);
+  log(`ближе всего к перекладине: ${cm(close.gap)} см на ${close.t.toFixed(2)} с, место ${close.where.toArray().map((v) => v.toFixed(2)).join(' ')}; над полом ${cm(floor.y)} см на ${floor.t.toFixed(2)} с`);
   if (fit) res.extra.fit = fit;
   return res;
 }
@@ -101,6 +103,8 @@ function byHeight(b, { P, axis, pole, y, hand = 0, over = 0, lim }, { times = 3,
   arm();
   return r;
 }
+/** Самая низкая точка ног и таза, м. */
+function lowest(b) { const P = b.surface(b.patch('legs', /^(pelvis|thigh|shin|foot|toes)/)); let m = Infinity; for (let i = 1; i < P.length; i += 3) m = Math.min(m, P[i]); return m; }
 /** Сколько от тела (без рук) до поверхности перекладины, м, и где это место. */
 export function near(b, y, r = 0.0155) {
   const { gap, where } = toLine(b.surface(b.patch('all', /^(pelvis|spine|scapula|clavicle|neck|head|thigh|shin|foot|toes)/, (p) => Math.abs(p[0]) < 0.24)), V(-0.2, y, 0), V(0.2, y, 0));

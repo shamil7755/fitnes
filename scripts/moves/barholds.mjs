@@ -21,6 +21,23 @@ const HANG = { pitch: -4, spine: [1, 0, -1, -1, 0], neck: [1, 1, 1], pro: 0, up:
 const TUCKED = { pitch: -84, spine: [4, 4, 3, 2, 1], neck: [3, 4, 4], pro: -2, up: -9, thigh: 108, knee: 120, foot: -30, spread: 1, turn: 6, elbow: 4, pole: OUT };
 const FLAT = { pitch: -90, spine: [1, 1, 0, 0, 0], neck: [3, 4, 4], pro: -2, up: -10, thigh: 1, knee: 2, foot: -44, spread: 0.3, turn: 0, elbow: 4, pole: OUT };
 
+/**
+ * Поворот назад через руки: вис, колени у груди, таз вверх, стопы проходят под перекладиной между прямыми руками. Дальше спина смотрит вверх: задний вис или немецкий.
+ * Лопатки опущены — перевёрнутое тело тянет плечи к тазу, — а спина круглая: иначе стопы и таз задевают перекладину.
+ */
+const over = (a, b, start = HANG) => {
+  const K = [
+    { k: 0, ...start },
+    { k: 0.15, ...HANG, pitch: -40, spine: [5, 5, 5, 4, 3], neck: [3, 4, 4], pro: 2, up: -6, thigh: 118, knee: 140, foot: -5, spread: 2, turn: 8 },
+    { k: 0.32, ...HANG, pitch: -105, spine: [10, 10, 10, 8, 6], neck: [5, 6, 6], pro: 6, up: -12, thigh: 132, knee: 150, foot: 16, spread: 2, turn: 13, elbow: 3 },
+    { k: 0.5, ...HANG, pitch: -165, spine: [12, 12, 12, 10, 8], neck: [6, 7, 7], pro: 8, up: -16, thigh: 137, knee: 152, foot: 24, spread: 2, turn: 14, elbow: 3 },
+    { k: 0.62, ...HANG, pitch: -210, spine: [12, 12, 11, 9, 6], neck: [5, 6, 6], pro: 8, up: -15, thigh: 134, knee: 132, foot: 5, spread: 2, turn: 12, elbow: 3 },
+  ];
+  return [...K, { k: 0.78, ...a }, { k: 1, ...b }].map((p) => ({ ...p, pole: OUT }));
+};
+const BACK = { ...HANG, pitch: -272, spine: [0, 0, 0, 1, 1], neck: [-5, -5, -5], pro: 6, up: -4, thigh: -3, knee: 2, foot: -42, spread: 0.3, turn: 0 };
+const GERMAN = { ...HANG, pitch: -307, spine: [1, 1, 0, 0, 0], neck: [1, 1, 1], pro: 4, up: 4, thigh: 46, knee: 12, foot: -34, spread: 0.5, turn: 0 };
+
 export const moves = {
   // ---------- вис ----------
   // Локти прямые, плечи опущены от ушей и стоят; потом расслабленный вис — видно, чем он отличается, — и снова плечи вниз
@@ -115,5 +132,19 @@ export const moves = {
       { k: 1, ...FLAT, pitch: -7, spine: [0, -1, -2, -3, -2], neck: [3, 3, 3], pro: -13, up: -9, thigh: 9, knee: 5, foot: -36, y: -0.08, pole: V(-0.55, -1, 0.1) },
     ],
     levels: { latissimus_dorsi: 1, rectus_abdominis: 0.85, teres_major: 0.8, deltoid_posterior: 0.5, trapezius_middle: 0.5, trapezius_lower: 0.5, rhomboids: 0.45, biceps: 0.55, brachialis: 0.5, obliques: 0.35, forearm: 0.3 }, gear: rig(1.78),
+  }),
+
+  // Задний вис: через колени у груди и стопы под перекладиной в прямую линию, лицом вниз
+  'n1475': (fig, log) => throughKeys(fig, log, {
+    hold: held(fig, 14, log), P: V(-0.25, 1.86, 0), rhythm: HOLD({ hold: 4, down: 3.4, touch: 0.6, up: 3.6 }), depth: 0.7, n: 40, soft: 0.04,
+    keys: over({ ...BACK, pitch: -240, spine: [8, 8, 7, 5, 3], neck: [0, 0, 0], pro: 8, up: -10, thigh: 105, knee: 70, foot: -30, spread: 1, turn: 4 }, BACK),
+    levels: { deltoid_anterior: 1, deltoid_lateral: 0.6, chest: 0.6, biceps: 0.6, brachialis: 0.4, erector_spinae: 0.5, gluteus_maximus: 0.35, latissimus_dorsi: 0.35, forearm: 0.3 }, gear: rig(1.86),
+  }),
+
+  // Немецкий вис: тот же поворот, но ноги опускаются ниже, руки остаются за спиной
+  'n1739': (fig, log) => throughKeys(fig, log, {
+    hold: held(fig, 14, log), P: V(-0.25, 1.79, 0), rhythm: HOLD({ hold: 4.5, down: 4.2, touch: 0.6, up: 4.6 }), depth: 1.2, n: 40, soft: 0.04,
+    keys: over({ ...GERMAN, pitch: -250, spine: [10, 10, 8, 6, 4], neck: [3, 3, 3], pro: 8, up: -8, thigh: 118, knee: 112, foot: -15, spread: 1.5, turn: 9 }, GERMAN, { ...HANG, thigh: 48, knee: 114 }),
+    levels: { deltoid_anterior: 1, chest: 0.8, biceps: 0.5, brachialis: 0.35, forearm: 0.35 }, gear: rig(1.79),
   }),
 };
