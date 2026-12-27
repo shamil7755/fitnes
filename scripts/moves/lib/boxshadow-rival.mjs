@@ -38,10 +38,10 @@ function swell(P, idx) {
 }
 
 /**
- * Гладкая сетка фигуры: faces — сколько треугольников, fingers — пальцы { r, l } (кисть одним куском), hands: false — без кистей (они в перчатках), smooth — сколько раз разгладить.
+ * Гладкая сетка фигуры: hands: false — без кистей (они в перчатках), иначе пальцы сложены, как у b, и едут одним куском с кистью; faces — сколько треугольников, smooth — сколько раз разгладить, detail — во сколько раз подробнее кисти.
  * Возвращает { mesh, rig, names }: точки в позе сборки, три сустава на точку, их веса, треугольники.
  */
-export function rivalMesh(fig, b, { faces = 4200, smooth = 14, hands = true } = {}, log) {
+export function rivalMesh(fig, b, { hands = true, faces = hands ? 5600 : 4200, smooth = 14, detail = 2.6 } = {}, log) {
   const { rig } = fig, id = new Map(), of = new Int32Array(fig.count), P = [], J = [], W = [];
   const unit = V(1, 1, 1).setFromMatrixScale(fig.ibm[0]).x; // точки в файле фигуры сжаты, настоящий размер спрятан в обратных матрицах
   for (let v = 0; v < fig.count; v++) {
@@ -70,7 +70,10 @@ export function rivalMesh(fig, b, { faces = 4200, smooth = 14, hands = true } = 
     const own = (i) => W[i].reduce((a, w, k) => a + (/^hand/.test(rig.joints[J[i][k]].name) ? w : 0), 0) > 0.8;
     idx = idx.filter((_, i) => { const t = i - (i % 3); return !(own(idx[t]) && own(idx[t + 1]) && own(idx[t + 2])); });
   }
-  const [low, error] = MeshoptSimplifier.simplify(Uint32Array.from(idx), Float32Array.from(pos), 3, faces * 3, 0.05, ['Regularize']), [map, count] = MeshoptSimplifier.compactMesh(low);
+  // пальцы мелкие: при упрощении кисть считается в несколько раз крупнее, чтобы ей досталось больше треугольников
+  const big = Float32Array.from(pos);
+  if (hands) J.forEach((j, i) => { for (const s of ['r', 'l']) { const h = rig.index.get('hand_' + s), w = j.reduce((a, x, k) => a + (x === h ? W[i][k] : 0), 0), c = rig.joints[h].position; if (w > 0) [c.x, c.y, c.z].forEach((o, e) => { big[i * 3 + e] += (pos[i * 3 + e] - o) * (detail - 1) * w; }); } });
+  const [low, error] = MeshoptSimplifier.simplify(Uint32Array.from(idx), big, 3, faces * 3, 0.05, ['Regularize']), [map, count] = MeshoptSimplifier.compactMesh(low);
   // три самых сильных сустава на точку
   const best = J.map((j, i) => { const m = new Map(); j.forEach((a, k) => m.set(a, (m.get(a) ?? 0) + W[i][k])); const l = [...m].filter(([, w]) => w > 0.004).sort((p, q) => q[1] - p[1]).slice(0, 3), t = l.reduce((a, [, w]) => a + w, 0); while (l.length < 3) l.push([l[0][0], 0]); return l.map(([a, w]) => [a, w / t]); });
   const need = new Set(); map.forEach((to, i) => { if (to !== 0xffffffff) for (const [j, w] of best[i]) if (w > 0) for (let a = j; a >= 0; a = rig.joints[a].parent) { need.add(a); if (rig.joints[a].ease) need.add(rig.joints[a].ease.of); } });
