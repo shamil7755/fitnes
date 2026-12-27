@@ -318,7 +318,7 @@ export function player(fig, log, spec) {
   if (way) touch(fig, out.frames, out.tracks.ball, spec.r, fps, log, from);
   const own = {}, more = {};
   for (const [k, v] of Object.entries(out.tracks)) (['bar', 'lever', 'grip', 'gripL'].includes(k) ? own : more)[k] = v;
-  return { frames: out.frames, tempo: rhythm, api, extra: { fps, ...own, ...(Object.keys(more).length ? { tracks: more } : {}), levels, gear: gear(out.frames, out.tracks) } };
+  return { frames: out.frames, tempo: rhythm, api, extra: { fps, ...own, ...(Object.keys(more).length ? { tracks: more } : {}), levels, gear: gear(out.frames, out.tracks), ...(spec.fit ? { fit: spec.fit } : {}) } };
 }
 
 /** Скользит ли стопа по земле и не уходит ли в неё. */

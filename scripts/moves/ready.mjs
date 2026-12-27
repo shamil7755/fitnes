@@ -1,5 +1,5 @@
 // Готово ли упражнение к выпуску: node scripts/moves/ready.mjs <id …>
-// Проверяет код (tsc), столкновения (clash), тексты, картинки, замыкается ли повтор и не тронуты ли чужие файлы.
+// Проверяет код (tsc), столкновения (clash), не обрезает ли показ край кадра (frame), тексты, картинки, замыкается ли повтор и не тронуты ли чужие файлы.
 import fs from 'node:fs';
 import path from 'node:path';
 import { createRequire } from 'node:module';
@@ -9,9 +9,10 @@ import { reader } from './lib/vite.mjs';
 const ids = process.argv.slice(2), need = createRequire(import.meta.url), bad = [];
 const say = (ok, text) => { console.log(ok ? 'ДА ' : 'НЕТ', text); if (!ok) bad.push(text); };
 const run = (args) => new Promise((done) => execFile(process.execPath, args, { maxBuffer: 1e8 }, (e, out, err) => done({ ok: !e, text: (out + err).trim() })));
-const [types, hits] = await Promise.all([run([path.join(path.dirname(need.resolve('typescript/package.json')), 'bin/tsc'), '--noEmit', '-p', '.']), ids.length ? run(['scripts/moves/clash.mjs', ...ids]) : { text: '' }]);
+const [types, hits, seen] = await Promise.all([run([path.join(path.dirname(need.resolve('typescript/package.json')), 'bin/tsc'), '--noEmit', '-p', '.']), ...['clash', 'frame'].map((name) => (ids.length ? run([`scripts/moves/${name}.mjs`, ...ids]) : { ok: true, text: '' }))]);
 say(types.ok, `код без ошибок${types.ok ? '' : `\n${types.text.slice(0, 3000)}`}`);
 console.log(hits.text);
+say(seen.ok, `всё помещается в кадр${seen.ok ? '' : `\n${seen.text}`}`);
 
 const server = await reader();
 const { MOVES } = await server.ssrLoadModule('/src/body/moves/index.ts');
