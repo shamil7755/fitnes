@@ -17,7 +17,7 @@ export const cabtri: Moves = {
     views: [
       { name: 'Общий вид', view: { az: 72, el: 10 } },
       { name: 'Сбоку', view: { az: 90, el: 4 } },
-      { name: 'Спереди', view: { az: 28, el: 12 } },
+      { name: 'Спереди', view: { az: 36, el: 12 } },
     ],
     beats: PRESS,
     works: ['Трицепс, больше длинная головка', 'Предплечья и пресс'],
@@ -35,7 +35,7 @@ export const cabtri: Moves = {
     views: [
       { name: 'Общий вид', view: { az: 68, el: 10 } },
       { name: 'Сбоку', view: { az: 90, el: 4 } },
-      { name: 'Спереди', view: { az: 28, el: 12 } },
+      { name: 'Спереди', view: { az: 40, el: 12 } },
     ],
     beats: PRESS,
     works: ['Трицепс', 'Пресс и бёдра'],
