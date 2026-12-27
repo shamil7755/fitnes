@@ -2,7 +2,7 @@
 // На каждое упражнение — название и две строки по три ракурса: начало повтора и самая далёкая от него поза. На листе — четыре упражнения.
 import fs from 'node:fs';
 import path from 'node:path';
-import { show, studio } from './lib/serve.mjs';
+import { pages, show, studio } from './lib/serve.mjs';
 
 const args = process.argv.slice(2), opt = Object.fromEntries(args.filter((a) => a.startsWith('--')).map((a) => a.slice(2).split('='))), size = Number(opt.size ?? 300), per = Number(opt.per ?? 4);
 const packs = JSON.parse(fs.readFileSync('scripts/moves/packs.json', 'utf8')), [out, ...rest] = args.filter((a) => !a.startsWith('--'));
@@ -24,7 +24,7 @@ const { server, browser, page: SCENE, close } = await studio();
 try {
   const [{ MOVES }, { default: catalog }] = await Promise.all(['/src/body/moves/index.ts', '/src/data/exercises.json'].map((f) => server.ssrLoadModule(f))), names = new Map(catalog.map((e) => [String(e[0]), e[1]]));
   const info = new Map(Object.entries(MOVES).map(([key, m]) => [m.id, { ...m, title: `${key} ${names.get(key) ?? key}` }])), cards = new Map(), queue = [...ids];
-  await Promise.all([1, 2, 3].map(async () => {
+  await Promise.all(pages(ids.length).map(async () => {
     const page = await browser.newPage({ viewport: { width: size, height: size } });
     page.on('pageerror', (e) => console.log('ОШИБКА', e.message));
     for (let id = queue.shift(); id; id = queue.shift()) {
