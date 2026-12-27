@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import { reader } from './moves/lib/vite.mjs';
 globalThis.localStorage ??= { getItem: () => null, setItem() {}, removeItem() {} };
 const server = await reader();
-const [B, { EXTRA }, { SEED_EXERCISES }, { TWINS }, { moveOf }, { stillOf }] = await Promise.all(['data/builder', 'data/extra', 'data/catalog', 'data/twins', 'body/shows', 'body/stills'].map((f) => server.ssrLoadModule(`/src/${f}.ts`)));
+const [B, { EXTRA }, { SEED_EXERCISES }, { TWINS }, { moveOf }, { stillOf }, { known }] = await Promise.all(['data/builder', 'data/extra', 'data/catalog', 'data/twins', 'body/shows', 'body/stills', 'data/known'].map((f) => server.ssrLoadModule(`/src/${f}.ts`)));
 await server.close();
 const rows = [...SEED_EXERCISES.map((e) => [undefined, e.name, e.groups, e.equipment]), ...JSON.parse(fs.readFileSync('src/data/exercises.json', 'utf8')), ...EXTRA.map((r, i) => [90000 + i, ...r])];
 const all = rows.map(([catalogId, name, groups, equipment], i) => ({ id: i + 1, catalogId, name, groups, equipment, howTo: '', custom: false }));
@@ -14,13 +14,14 @@ for (const [name, c] of Object.entries(cases)) for (const m of base.muscles) {
   if (process.argv[2]) console.log(`\n${name} / ${m} (${list.length}): ${list.slice(0, 13).map((e) => e.name).join('; ')}`);
   must(new Set(list).size === list.length, `${name}, ${m}: повтор в списке`);
   for (const e of list) { must(!(e.catalogId in TWINS), `${name}: ${e.name} — повтор`); must(!B.lacks(e, a).length, `${name}: ${e.name} не подходит`); }
-  const pic = list.map((e) => !!(moveOf(e) || stillOf(e))); must(pic.lastIndexOf(true) < 0 || !pic.slice(0, Math.min(10, pic.filter(Boolean).length)).includes(false), `${name}, ${m}: без картинки раньше, чем с картинкой`);
+  // первыми идут самые употребительные, и у каждого из них есть анимация или картинка
+  const top = list.slice(0, Math.min(10, list.filter(known).length)); for (const e of top) must(moveOf(e) || stillOf(e), `${name}, ${m}: в начале списка без картинки — ${e.name}`);
   if (c.where === 'gym' && !['neck', 'adductors', 'traps', 'forearm'].includes(m)) must(list.length >= 20, `${name}, ${m}: всего ${list.length}`);
 }
 for (const m of ['yoga', 'pilates', 'stretch']) { const l = B.offers(all, m, { ...base, where: 'home', goal: m, kit: ['mat'] }); must(l.length >= 40, `${m}: ${l.length}`); if (process.argv[2]) console.log(`\n${m} (${l.length}): ${l.slice(0, 12).map((e) => e.name).join('; ')}`); }
 
 // Снаряд нарисован в анимации — он должен быть и в требованиях: подписи каталога бывают неверны («Сгибание одной ноги» — «свой вес», а это тренажёр).
-const DRAWN = [[/^tuberack$/, ['barbell', 'chair', 'door']], [/^(bench|decline|incline|curlincline|curlseat|upright|stepbox|squatbox|toeboard|curlpreacher)$/, ['bench', 'scott', 'chair', 'sofa', 'armchair', 'step', 'hyper']], [/dumbbell/, ['dumbbells']], [/^gripplates$/, ['hyper', 'barbell']], [/^curlmachine$/, ['scott', 'other']], [/barbell|bodybar|ezbar|plate|landmine|sidebar|shortbar|smith/, ['barbell', 'smith', 'dumbbells', 'backpack', 'table']], [/bell$/, ['kettlebell', 'dumbbells', 'barbell']], [/band|strip|tube/, ['band', 'mini', 'tube']], [/^(post|leanbench)$/, ['door', 'table', 'chair', 'band', 'mini']], [/^(rowbench|cabneutral|cabswap)$/, ['cable']], [/^(barchains|heavychains)$/, ['barbell']], [/^chainhandles$/, ['other', 'gym']], [/^(pinrack|powercage|lowrack|pressrack|rack|stands|beltsquat)$/, ['barbell', 'smith', 'gym']], [/^vsquat$/, ['hammer', 'gym']],
+const DRAWN = [[/^tuberack$/, ['barbell', 'chair', 'door']], [/^platepress$/, ['hammer']], [/^(bench|decline|incline|curlincline|curlseat|upright|stepbox|squatbox|toeboard|curlpreacher)$/, ['bench', 'scott', 'chair', 'sofa', 'armchair', 'step', 'hyper']], [/dumbbell/, ['dumbbells']], [/^gripplates$/, ['hyper', 'barbell']], [/^curlmachine$/, ['scott', 'other']], [/barbell|bodybar|ezbar|plate|landmine|sidebar|shortbar|smith/, ['barbell', 'smith', 'dumbbells', 'backpack', 'table']], [/bell$/, ['kettlebell', 'dumbbells', 'barbell']], [/band|strip|tube/, ['band', 'mini', 'tube']], [/^(post|leanbench)$/, ['door', 'table', 'chair', 'band', 'mini']], [/^(rowbench|cabneutral|cabswap)$/, ['cable']], [/^(barchains|heavychains)$/, ['barbell']], [/^chainhandles$/, ['other', 'gym']], [/^(pinrack|powercage|lowrack|pressrack|rack|stands|beltsquat)$/, ['barbell', 'smith', 'gym']], [/^vsquat$/, ['hammer', 'gym']],
   [/pullup|widebar|neutralbar|lowbar/, ['bar']], [/dipbars|crossbars|captainschair/, ['dips']], [/^ball$/, ['ball']], [/straps|rings/, ['trx']], [/abwheel/, ['roller']], [/column|cable|pulley|pulldown|latpull|lowrow|crossover/, ['cable']], [/legbench|legcurl|legext|press$|sled|pendulum|hack|thigh|seated|calfm|donkey|gravitron|pecdeck|lever|machine/, ['legcurl', 'legext', 'legpress', 'hack', 'thigh', 'calf', 'glute', 'gravitron', 'peck', 'hammer', 'smith', 'tbar', 'hyper', 'other', 'gym']]];
 const FREE = new Set([362, 363, 1132, 1123, 1125, 1129, 100613, 100147, 1224, 545]); // шея: стул нарисован для удобства, можно стоя
 const drawn = new Map();

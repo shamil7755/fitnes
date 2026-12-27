@@ -19,6 +19,7 @@ Read `GUIDE.md` first; everything there holds except what is said here. The owne
 5. **Judge the motion, not only the ends:** `node scripts/moves/strip.mjs .shots/strip <ids or pack> --name=<pack>` prints ten moments of the whole loop per exercise, one line each (18 moves take 8 seconds). Look for jerks, detours of the hands or the bar, lost contact, limbs that pass through each other.
 6. `node scripts/moves/frame.mjs <ids or pack>` tells whether gear or body leaves the frame at any moment (the frame is fitted to the body and to the gear during `up`). Cure: `fit: [seconds]` in `extra`, next to `levels`. `ready.mjs` runs it too.
 7. Texts for the whole pack; `pictures.mjs`, `clash.mjs`, `ready.mjs` with all ids in one command each. Commit after each family, not only at the end.
+   `clash.mjs` compares only the body with the gear. For free weights that come near each other, a bench or a rack, also run `node scripts/moves/gear.mjs n<id>…`: it finds one piece of gear inside another. Ignore its lines about cables, bands, chains, and plates on guide rods: those touch by design.
 
 One heavy command at a time. A pack normally takes 40–70 of your steps.
 
@@ -28,6 +29,7 @@ One heavy command at a time. A pack normally takes 40–70 of your steps.
 - Gear is complete and believable, stands on the floor, never cuts through the body; plates, chains, bands and cables move with the load. Hands close around handles with natural fingers; feet stand flat unless the exercise says otherwise; nothing floats.
 - One-sided exercises work with the right side (x < 0) unless the technique needs alternation. Alternating exercises show both sides in one loop.
 - Holds and stretches: a slow way in, a visible hold, a way out (GUIDE section 4). Breathing or isometric exercises: small but visible movement.
+- Breath in the beats: strength work: exhale on the effort, inhale on the return. Stretches, forward bends, side bends and twists: exhale into them, inhale out. Backbends and chest openings: inhale into them. Holds: «дышите ровно». A breath the catalogue text names wins.
 - Olympic lifts, throws, jumps: the real phases in the right order, natural speed (a pull lasts under a second), the bar close to the body, a stable finish; then a calm way back to the start.
 - `levels` agree with the muscles printed by `task.mjs`: main groups 0.8–1, helpers 0.4–0.6, nothing else above 0.35.
 - Partner, dog-eared or exotic gear (tyre, stone, sled, rope …): build it simply but recognisably. If a partner is needed, show only what touches the person (hands or a towel), not a second figure.
