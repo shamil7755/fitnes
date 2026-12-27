@@ -3,7 +3,7 @@ import { bells, stance } from './lib/kbcleans.mjs';
 
 // ---------- общие позы: числа — каналы из lib/kbcleans.mjs ----------
 /** Рука, которая держит гирю (для правой). У пола и в висе она прямая, на груди предплечье почти отвесно, локоть у рёбер. */
-const ARM = {
+export const ARM = {
   low: { roll: 40, flat: 1, px: -0.8, py: 0.1, pz: -0.6, wrist: 0, slant: 8, open: 0, tug: 0, pr: 6, up: -5, palm: 0 },
   hips: { palm: 0, roll: 80, flat: 0, px: -0.6, py: 0.1, pz: -0.9, wrist: 0, slant: 8, open: 0, tug: 0.3, pr: 3, up: -3 },
   belly: { palm: 0, roll: 96, flat: 0, px: -0.45, py: 0.05, pz: -1, wrist: 0, slant: 9, open: 0.2, tug: 0.1, pr: 2, up: 0 },
@@ -12,13 +12,13 @@ const ARM = {
   rack: { roll: 118, flat: 0, px: -0.15, py: -1, pz: -0.05, wrist: -3, slant: 27, open: 0, tug: 0, pr: 6, up: -4 },
 };
 /** Свободная левая рука: в наклоне отведена в сторону, стоя висит у бедра. */
-const FREE = {
+export const FREE = {
   out: { ux: 0.62, uy: -0.75, uz: -0.12, mx: -0.35, my: -0.1, mz: 1, bend: 24, twist: 6, pr: 0, up: 0 },
   mid: { ux: 0.5, uy: -0.85, uz: -0.16, mx: -0.3, my: 0, mz: 1, bend: 24, twist: 6, pr: 0, up: 0 },
   side: { ux: 0.3, uy: -1, uz: 0.02, mx: -0.3, my: 0, mz: 1, bend: 22, twist: 6, pr: 0, up: 0 },
 };
 /** Корпус: у пола, в висе, гиря у коленей и у бёдер, полное разгибание, приём на мягких ногах, стойка. */
-const BODY = {
+export const BODY = {
   floor: { knee: 82, lean: 68, flex: -2, side: -3, turn: 6, nod: -40, tilt: 0, face: -3, heel: 0, over: 0, sway: 0 },
   knees: { knee: 42, lean: 56, flex: -3, side: -2, turn: 5, nod: -33, face: -3 },
   thighs: { knee: 18, lean: 28, flex: -3, side: 0, turn: 2, nod: -16, face: -1 },
@@ -27,16 +27,16 @@ const BODY = {
   stand: { knee: 5, lean: -2, flex: -3, side: 0, turn: 0, nod: 0, face: 0 },
 };
 /** Где рукоять от плечевого сустава, к середине: одна гиря идёт посередине, две — рядом. */
-const ONE = { hang: 0.16, knees: 0.14, thighs: 0.12, belly: 0.09, waist: 0.065, turn: 0.045, rack: 0.05, back: 0.1 };
-const TWO = { hang: 0.075, knees: 0.07, thighs: 0.06, belly: 0.055, waist: 0.05, turn: 0.045, rack: 0.05, back: 0.055 };
+export const ONE = { hang: 0.16, knees: 0.14, thighs: 0.12, belly: 0.09, waist: 0.065, turn: 0.045, rack: 0.05, back: 0.1 };
+export const TWO = { hang: 0.075, knees: 0.07, thighs: 0.06, belly: 0.055, waist: 0.05, turn: 0.045, rack: 0.05, back: 0.055 };
 const CLEAN = { gluteus_maximus: 1, hamstring: 1, quadriceps: 0.5, lower_back: 0.55, 'trapezius@r': 0.5, 'front_deltoids@r': 0.5, 'biceps@r': 0.3, 'forearm@r': 0.35, abs: 0.3 };
 const PAIR = { gluteus_maximus: 1, hamstring: 1, quadriceps: 0.5, lower_back: 0.6, trapezius: 0.5, front_deltoids: 0.5, biceps: 0.3, forearm: 0.35, abs: 0.3 };
 const PRESS = { front_deltoids: 1, deltoid_lateral: 0.8, gluteus_maximus: 0.9, hamstring: 0.9, triceps: 0.6, quadriceps: 0.5, lower_back: 0.5, trapezius: 0.5, forearm: 0.3, abs: 0.35 };
 const JERK = { 'front_deltoids@r': 1, 'deltoid_lateral@r': 0.8, gluteus_maximus: 0.9, hamstring: 0.8, 'triceps@r': 0.6, quadriceps: 0.6, lower_back: 0.5, 'trapezius@r': 0.5, 'forearm@r': 0.3, calves: 0.35, abs: 0.35 };
-const NARROW = stance({ x: 0.2, yaw: 18, knee: 24 }), WIDE = stance({ x: 0.27, yaw: 24, knee: 31 });
+export const NARROW = stance({ x: 0.2, yaw: 18, knee: 24 }), WIDE = stance({ x: 0.27, yaw: 24, knee: 31 });
 
 /** Конец подъёма, момент t — таз разогнулся: гиря летит вдоль тела, кисть проходит под рукоять, приём на мягких ногах, стойка. s — какая рука. */
-const catchIt = (t, X = ONE, { s = 'r', free = true } = {}) => [
+export const catchIt = (t, X = ONE, { s = 'r', free = true } = {}) => [
   { t, name: 'разгибание', ...BODY.tall, lean: 3, knee: 5, [s]: { ...ARM.belly, x: X.belly, y: -0.45, z: 0.185, speed: [null, 1.8, null] } },
   { t: t + 0.1, name: 'у пояса', ...BODY.tall, [s]: { ...ARM.waist, x: X.waist, y: -0.29, z: 0.2 } },
   { t: t + 0.23, name: 'кисть проходит', ...BODY.stand, knee: 9, [s]: { ...ARM.turn, x: X.turn, y: -0.11, z: 0.215 } },
@@ -44,13 +44,13 @@ const catchIt = (t, X = ONE, { s = 'r', free = true } = {}) => [
   { t: t + 0.75, name: 'на груди', stop: true, ...BODY.stand },
 ];
 /** Подъём от пола (момент t) до стойки с гирей на груди. */
-const cleanUp = (t, X = ONE, free = true) => [
+export const cleanUp = (t, X = ONE, free = true) => [
   { t: t + 0.26, name: 'у коленей', ...BODY.knees, r: { x: X.knees, z: -0.02, long: 0.995, roll: 56, flat: 0.4 } },
   { t: t + 0.4, name: 'у бёдер', ...BODY.thighs, r: { ...ARM.hips, x: X.thighs, z: 0.1, long: 0.995 }, ...(free ? { l: FREE.mid } : {}) },
   ...catchIt(t + 0.52, X, { free }),
 ];
 /** Спокойно вниз от груди (момент t): кисть выходит из-под рукояти, рука выпрямляется у пояса, потом таз уходит назад. Дальше — узел у пола или в висе. */
-const cleanDown = (t, X = ONE, free = true) => {
+export const cleanDown = (t, X = ONE, free = true) => {
   const l = (v) => (free ? { l: v } : {});
   return [
     { t: t + 0.45, name: 'кисть назад', knee: 8, lean: -1, r: { ...ARM.turn, open: 0.6, x: X.turn, y: -0.13, z: 0.23 } },
@@ -63,9 +63,9 @@ const cleanDown = (t, X = ONE, free = true) => {
 /** Те же узлы другой стороной, на T секунд позже. */
 const other = (keys, T) => keys.map((k) => { const m = { ...k, t: k.t + T, r: k.l, l: k.r }; for (const n of ['side', 'turn', 'tilt', 'face']) if (k[n] !== undefined) m[n] = -k[n]; return m; });
 /** Обе руки заняты одинаково: корпус не скручен. */
-const straightOn = (k) => ({ ...k, side: 0, turn: 0, face: 0 });
+export const straightOn = (k) => ({ ...k, side: 0, turn: 0, face: 0 });
 /** Гиря над головой на прямой руке, лежит на тыльной стороне предплечья. */
-const HIGH = { ...ARM.rack, roll: 28, x: -0.01, y: 0.63, z: 0, px: -1, py: -0.1, pz: 0.15, wrist: -4, pr: 0, up: 12 };
+export const HIGH = { ...ARM.rack, roll: 28, x: -0.01, y: 0.63, z: 0, px: -1, py: -0.1, pz: 0.15, wrist: -4, pr: 0, up: 12 };
 /** Рука ждёт с гирей: стоя — перед бедром, в наклоне — между коленей. */
 const HANG = { ...ARM.hips, roll: 74, x: 0.055, z: 0.19, long: 0.99, tug: 0 }, LOWBELL = { ...ARM.hips, roll: 58, x: TWO.hang, z: -0.09, long: 1, tug: 0.5 };
 /** Раскрытая ладонь под шаром перед плечом: ладонь вверх и чуть к себе, пальцы вперёд, локоть у рёбер. */
@@ -77,10 +77,10 @@ const HAMMER = {
   rack: { roll: 90, flat: 0.8, x: -0.03, y: 0.12, z: 0.145, px: -0.35, py: -1, pz: 0.45, wrist: -5, slant: 8, open: 0, tug: 0, pr: 8, up: 0, palm: 0 },
 };
 /** Корпус ровно: обе руки заняты одинаково. */
-const EVEN = { side: 0, turn: 0, tilt: 0, face: 0, over: 0, sway: 0 };
+export const EVEN = { side: 0, turn: 0, tilt: 0, face: 0, over: 0, sway: 0 };
 const JUMP = { quadriceps: 1, hamstring: 0.9, gluteus_maximus: 1, trapezius: 0.6, front_deltoids: 0.5, calves: 0.5, lower_back: 0.5, biceps: 0.3, forearm: 0.3, abs: 0.35 };
 const SNATCH = { quadriceps: 1, hamstring: 0.9, gluteus_maximus: 1, 'trapezius@r': 0.6, 'front_deltoids@r': 0.6, 'deltoid_lateral@r': 0.6, calves: 0.5, lower_back: 0.5, 'triceps@r': 0.35, 'forearm@r': 0.35, abs: 0.35 };
-const floor = (t, more = {}) => ({ t, as: 'у пола', stop: true, ...more });
+export const floor = (t, more = {}) => ({ t, as: 'у пола', stop: true, ...more });
 
 export const moves = {
   // С мёртвой точки: гиря каждый раз останавливается на полу между стопами

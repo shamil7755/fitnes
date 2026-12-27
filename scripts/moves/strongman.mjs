@@ -199,7 +199,7 @@ export const moves = {
         chest: { hip: 0.838, lean: -13, spine: [-1, 0, 2, 4, 4], neck: -2, girdle: [22, 3] }, load: { hip: 0.866, lean: 4, spine: [0, 0, 1, 1, 1], neck: 0, girdle: [20, 2] }, lap: { hip: 0.45, lean: 14, spine: [1, 2, 3, 4, 4], neck: -2, girdle: [22, 0] },
         front: { hip: 0.74, lean: 50, spine: [1, 3, 4, 4, 3], neck: -4, girdle: [22, 0] }, floor: { hip: 0.65, lean: 90, spine: [1, 3, 5, 4, 3], neck: -10, girdle: [22, 0] },
       },
-      arms: (m, total, stay) => hug(hand, shape, [[...stay, chest], [m.load[1] - 0.24, near], [...m.top, put], [m.take[0] + 0.24, near], [m.take[1], m.back[1], chest], [...m.lap, lap], [...m.floor, low], [...m.regrip, lap]], total, { limb: [0.052, 0.056, 0.049, 0.036] }),
+      arms: (m, total, stay) => hug(hand, shape, [[...stay, chest], [m.load[1] - 0.44, near], [...m.top, put], [m.take[0] + 0.44, near], [m.take[1], m.back[1], chest], [...m.lap, lap], [...m.floor, low], [...m.regrip, lap]], total, { limb: [0.052, 0.056, 0.049, 0.036] }),
       tilt: (m, stay) => [[...stay, 0], [...m.top, 0.6], [m.take[1], m.back[1], 0], [...m.lap, 1.6], [...m.floor, 3.6], [...m.regrip, 1.6]].sort((a, c) => a[0] - c[0]),
       levels: { hamstring: 1, gluteal: 1, lower_back: 0.9, biceps: 0.5, quadriceps: 0.6, trapezius: 0.5, forearm: 0.5 }, tracks: (o) => ({ haul: [round(o.y), round(o.z), round(o.a, 1e4)] }),
       gear: () => [{ kind: 'strongload', what: 'stone', r: R, half: R, platform: { z: edge, high, width: 0.84, depth: 0.6 } }],
@@ -212,10 +212,10 @@ export const moves = {
     for (const s of SIDES) b.fingers[s] = hand.fingers;
     const chest = { n: [-0.82, -0.12, 0.56], d: [0.54, -0.25, 0.8], pole: [-1, -0.5, 0.05], h: -0.06 }, put = { n: [-1, -0.05, 0.12], d: [0.18, -0.15, 1], pole: [-1, -0.6, -0.2], h: -0.05 }, lap = { n: [-0.7, -0.05, 0.7], d: [0.66, -0.4, 0.6], pole: [-1, 0, 0.1], h: -0.02 }, low = { n: [-0.76, -0.3, 0.55], d: [0.6, -0.6, 0.5], pole: [-1, 0.2, 0.3], h: -0.08 };
     return loading(b, log, {
-      far: 0.8, steps: 5, pace: [0.37, 0.42], dur: { top: 0.6, drop: 1.0, lower: 1.5, lift: 1.6, rise: 1.2 }, home: { x: 0.18, yaw: 14 }, close: { x: 0.14, yaw: 9 }, arch: b.arch({ z: 0, yaw: 10 }), shape, high: [high + tall, edge + 0.24], over: [high + tall + 0.09, edge + 0.13], chest: 1.19, front: 0.82, rest: tall, share: 0.6, bed: 0.045, lean: 0.03,
+      far: 0.8, steps: 5, pace: [0.37, 0.42], dur: { top: 0.6, drop: 1.0, lower: 1.5, lift: 1.6, rise: 1.2 }, home: { x: 0.18, yaw: 14 }, close: { x: 0.14, yaw: 9 }, arch: b.arch({ z: 0, yaw: 10 }), shape, high: [high + tall, edge + 0.24], over: [high + tall + 0.09, edge + 0.13], chest: 1.19, front: 0.75, rest: tall, share: 0.6, bed: 0.045, lean: 0.03,
       pose: {
         chest: { hip: 0.85, lean: -7, spine: [0, -1, -2, -2, -2], neck: 2, girdle: [16, 2] }, load: { hip: 0.866, lean: 8, spine: [0, 0, 0, 0, 0], neck: 0, girdle: [18, 4] }, lap: { hip: 0.46, lean: 12, spine: [1, 2, 3, 3, 2], neck: 0, girdle: [18, 0] },
-        front: { hip: 0.77, lean: 48, spine: [1, 3, 3, 3, 2], neck: -4, girdle: [20, 0] }, floor: { hip: 0.64, lean: 82, spine: [1, 3, 4, 4, 2], neck: -10, girdle: [20, 0] },
+        front: { hip: 0.79, lean: 48, spine: [1, 3, 3, 3, 2], neck: -12, girdle: [20, 0] }, floor: { hip: 0.67, lean: 82, spine: [1, 3, 4, 4, 2], neck: -15, girdle: [20, 0] },
       },
       arms: (m, total, stay) => hug(hand, shape, [[...stay, chest], [...m.top, put], [m.take[1], m.back[1], chest], [...m.lap, lap], [...m.floor, low], [...m.regrip, lap]], total),
       tilt: (m, stay) => [[...stay, -0.08], [...m.top, 0], [m.take[1], m.back[1], -0.08], [...m.lap, 0.14], [m.lower[0] + 0.55, 0.4], [...m.floor, 0], [m.lift[0] + 0.75, 0.4], [...m.regrip, 0.14]].sort((a, c) => a[0] - c[0]),
@@ -226,13 +226,13 @@ export const moves = {
 
   // Кег лежит на боку: кисти на ободах с торцов; с пола на бёдра, там перехват под низ обода, у груди — к платформе
   'n373': (fig, log) => {
-    const G = { r: 0.176, half: 0.26, ring: 0.163 }, grip = 0.013, b = new Body(fig, { ...gripFor(fig, grip, 12, log), slant: 12 }), closed = b.fingers.r, high = 1.0, edge = 0.99, body = G.r + 0.0085, shape = roll(body, G.half - 0.02);
+    const G = { r: 0.176, half: 0.26, ring: 0.163 }, grip = 0.013, b = new Body(fig, { ...gripFor(fig, grip, 12, log), slant: 12 }), closed = b.fingers.r, high = 1.0, edge = 1.03, body = G.r + 0.0085, shape = roll(body, G.half - 0.02);
     const held = { at: 14, turn: 20, pole: [-1, 0.2, -0.2] }, put = { at: 42, turn: 46, pole: [-1, 0, -0.2] }, lap = { at: 28, turn: 32, pole: [-1, 0.2, -0.2] }, low = { at: 42, turn: 38, pole: [-1, 0.3, -0.2] };
     return loading(b, log, {
-      far: 0.86, steps: 5, pace: [0.37, 0.42], dur: { top: 0.6, drop: 1.0, lower: 1.5, lift: 1.6, rise: 1.2 }, home: { x: 0.17, yaw: 12 }, close: { x: 0.14, yaw: 9 }, arch: b.arch({ z: 0, yaw: 10 }), shape, high: [high + body, edge + 0.285], over: [high + body + 0.07, edge + 0.2], chest: 1.21, front: 0.72, rest: body, share: 0.6, lean: 0.03,
+      far: 0.86, steps: 5, pace: [0.37, 0.42], dur: { top: 0.6, drop: 1.0, lower: 1.5, lift: 1.6, rise: 1.2 }, home: { x: 0.17, yaw: 12 }, close: { x: 0.14, yaw: 9 }, arch: b.arch({ z: 0, yaw: 10 }), shape, high: [high + body, edge + 0.245], over: [high + body + 0.07, edge + 0.16], chest: 1.21, front: 0.67, rest: body, share: 0.6, lean: 0.03,
       pose: {
         chest: { hip: 0.85, lean: -8, spine: [0, -1, -2, -2, -2], neck: 2, girdle: [12, 2] }, load: { hip: 0.866, lean: 6, spine: [0, 0, 0, 0, 0], neck: 0, girdle: [16, 4] }, lap: { hip: 0.46, lean: 14, spine: [1, 2, 2, 2, 1], neck: 0, girdle: [14, 0] },
-        front: { hip: 0.7, lean: 56, spine: [0, 1, 2, 2, 1], neck: -6, girdle: [16, 0] }, floor: { hip: 0.565, lean: 86, spine: [1, 2, 2, 2, 1], neck: -10, girdle: [18, 0] },
+        front: { hip: 0.73, lean: 56, spine: [0, 1, 2, 2, 1], neck: -6, girdle: [16, 0] }, floor: { hip: 0.565, lean: 86, spine: [1, 2, 2, 2, 1], neck: -10, girdle: [18, 0] },
       },
       arms: (m, total, stay) => rims({ q: G.ring, x: G.half - 0.012, closed, loose: closed, shape: barrel(G.r, G.half) }, [[...stay, held], [...m.top, put], [m.take[1], m.back[1], held], [...m.lap, lap], [...m.floor, low], [...m.regrip, lap]], total),
       tilt: (m, stay) => [[...stay, 0], [...m.top, -0.14], [m.take[1], m.back[1], 0], [...m.lap, -0.17], [...m.floor, 0.28], [...m.regrip, -0.17]].sort((a, c) => a[0] - c[0]),
@@ -291,22 +291,24 @@ export const moves = {
 
   // Покрышка плашмя: грудь на краю, пальцы под ним; ноги поднимают край, под него встаёт колено, ладони толкают — и она падает, а человек шагает следом
   'n823': (fig, log) => {
-    const R = 0.58, W = 0.44, top = 0.014, b = new Body(fig), hooked = openHand(fig, { spread: 2, curl: [6, 58, 26], thumb: { thumb_01: { flexion: 4, abduction: 14, rotation: 0 }, thumb_02: { flexion: 10 }, thumb_03: { flexion: 10 } } }, log), flat = openHand(fig, { spread: 5, curl: [4, 8, 5], thumb: { thumb_01: { flexion: 2, abduction: 22, rotation: 0 }, thumb_02: { flexion: 4 }, thumb_03: { flexion: 4 } } }, log), go = 2 * R + W, total = 5.8;
+    const R = 0.58, W = 0.44, top = 0.014, b = new Body(fig), hooked = openHand(fig, { spread: 2, curl: [6, 58, 26] }, log), flat = openHand(fig, { spread: 5, curl: [0, 2, 2] }, log), go = 2 * R + W, late = 0.3, total = 5.8 + late;
     const home = { x: 0.23, z: -0.62, y: 0.004, yaw: 32, heel: 36 }, next = { ...home, z: home.z + go };
+    // пока покрышка лежит на колене, руки перехватываются: на это даётся ещё late секунд
+    const wait = (nodes) => nodes.map((n) => [...n.slice(0, -1).map((t) => (t > 1.86 ? t + late : t)), n.at(-1)]);
     return flipping(b, log, {
-      r: R, width: W, top, total, off: 2.97, first: 2.3, cam: [1.0, 4.1], press: [0, 1.5, 0.9, 0.4],
-      angle: [[0, 0.5, 0], [1.1, 18], [1.45, 35], [1.8, 50], [2.15, 65], [2.6, 90], [2.97, 113], [3.4, 146]],
-      body: [[0, 0.5, { y: 0.475, z: -0.39, lean: 72 }], [1.1, { y: 0.645, z: -0.26, lean: 59 }], [1.45, { y: 0.75, z: -0.03, lean: 47 }], [1.82, { y: 0.765, z: 0.04, lean: 41 }], [2.18, { y: 0.665, z: 0.08, lean: 44 }], [2.6, { y: 0.69, z: 0.44, lean: 42 }], [2.97, { y: 0.75, z: 0.76, lean: 33 }], [3.5, { y: 0.845, z: 0.93, lean: 14 }], [3.85, { y: 0.852, z: 1.01, lean: 9 }], [5.65, { y: 0.475, z: -0.39 + go, lean: 72 }]],
-      spine: [[0, 0.5, [1, 1, 1, 0, 0]], [1.8, [0, 0, 0, 0, 0]], [3.6, 3.9, [0, 0, 0, 0, 0]]], neck: [[0, 0.5, -9], [1.8, -8], [2.97, -5], [3.6, 3.9, 0]], girdle: [[0, 0.6, [14, 2]], [1.9, [6, 0]], [2.2, [-6, 0]], [2.97, [16, 0]], [3.6, 4.0, [0, 0]], [5.4, [14, 2]]],
+      r: R, width: W, top, total, off: 2.97 + late, first: 2.62, cam: [1.0, 4.1 + late], press: [0, 1.5, 0.9, 0.4],
+      angle: wait([[0, 0.5, 0], [1.1, 18], [1.45, 35], [1.8, 50], [2.15, 65], [2.6, 90], [2.97, 113], [3.4, 146]]),
+      body: [...wait([[0, 0.5, { y: 0.475, z: -0.39, lean: 72 }], [1.1, { y: 0.645, z: -0.26, lean: 59 }], [1.45, { y: 0.75, z: -0.03, lean: 47 }], [1.8, { y: 0.77, z: 0.07, lean: 41 }]]), [2.0, { y: 0.765, z: 0.15, lean: 40 }], ...wait([[2.18, { y: 0.67, z: 0.14, lean: 44 }], [2.6, { y: 0.69, z: 0.44, lean: 42 }], [2.97, { y: 0.75, z: 0.76, lean: 33 }], [3.5, { y: 0.845, z: 0.93, lean: 14 }], [3.85, { y: 0.852, z: 1.01, lean: 9 }], [5.65, { y: 0.475, z: -0.39 + go, lean: 72 }]])],
+      spine: wait([[0, 0.5, [1, 1, 1, 0, 0]], [1.8, [0, 0, 0, 0, 0]], [3.6, 3.9, [0, 0, 0, 0, 0]]]), neck: wait([[0, 0.5, -9], [1.8, -8], [2.97, -5], [3.6, 3.9, 0]]), girdle: wait([[0, 0.6, [14, 2]], [1.9, [6, 0]], [2.2, [-6, 0]], [2.97, [16, 0]], [3.6, 4.0, [0, 0]], [5.4, [14, 2]]]),
       feet: {
-        r: [[0, 0.6, home], [1.32, { ...home, y: 0.007, heel: 56 }], [1.58, { x: 0.17, z: -0.26, y: 0.13, yaw: 16, heel: 54 }], [1.88, { knee: true, x: 0.12, yaw: 5, heel: 36 }], [2.42, { x: 0.13, z: 0.42, yaw: 8, heel: 4 }], [3.0, { x: 0.13, z: 0.42, yaw: 8, heel: 44 }], [3.18, { x: 0.18, z: 0.72, y: 0.06, yaw: 20, heel: 30 }], [3.38, 4.3, { ...next, y: 0, heel: 0 }], [5.6, next]],
-        l: [[0, 0.6, home], [0.94, { ...home, y: 0.006, heel: 48 }], [1.13, { x: 0.18, z: -0.36, y: 0.05, yaw: 18, heel: 40 }], [1.33, { x: 0.14, z: -0.08, yaw: 8, heel: 6 }], [2.52, { x: 0.14, z: -0.08, y: 0.007, yaw: 8, heel: 54 }], [2.72, { x: 0.15, z: 0.32, y: 0.06, yaw: 10, heel: 36 }], [2.92, { x: 0.15, z: 0.72, yaw: 12, heel: 0 }], [3.48, { x: 0.15, z: 0.72, yaw: 12, heel: 12 }], [3.64, { x: 0.19, z: 0.85, y: 0.04, yaw: 22, heel: 14 }], [3.82, 4.3, { ...next, y: 0, heel: 0 }], [5.6, next]],
+        r: [...wait([[0, 0.6, home], [1.32, { ...home, y: 0.007, heel: 56 }], [1.58, { x: 0.17, z: -0.26, y: 0.13, yaw: 16, heel: 54 }]]), [2.0, { knee: true, x: 0.12, yaw: 5, heel: 36 }], ...wait([[2.42, { x: 0.13, z: 0.42, yaw: 8, heel: 4 }], [3.0, { x: 0.13, z: 0.42, yaw: 8, heel: 44 }], [3.18, { x: 0.18, z: 0.72, y: 0.06, yaw: 20, heel: 30 }], [3.38, 4.3, { ...next, y: 0, heel: 0 }], [5.6, next]])],
+        l: wait([[0, 0.6, home], [0.94, { ...home, y: 0.006, heel: 48 }], [1.13, { x: 0.18, z: -0.36, y: 0.05, yaw: 18, heel: 40 }], [1.33, { x: 0.14, z: -0.08, yaw: 8, heel: 6 }], [2.52, { x: 0.14, z: -0.08, y: 0.007, yaw: 8, heel: 54 }], [2.72, { x: 0.15, z: 0.32, y: 0.06, yaw: 10, heel: 36 }], [2.92, { x: 0.15, z: 0.72, yaw: 12, heel: 0 }], [3.48, { x: 0.15, z: 0.72, yaw: 12, heel: 12 }], [3.64, { x: 0.19, z: 0.85, y: 0.04, yaw: 22, heel: 14 }], [3.82, 4.3, { ...next, y: 0, heel: 0 }], [5.6, next]]),
       },
       knee: { x: 0.12, shin: 8 },
-      hook: { hand: hooked, x: 0.33, from: 5.32, to: 1.84, pole: V(-0.9, 0.1, -0.7), soft: 20, wrist: 0, way: [[0, 0.5, [R, -0.1, 4, 0]], [1.1, [R, -0.125, 14, 0]], [1.86, [R, -0.145, 24, 0]], [5.0, 5.34, [R, -0.04, 0, 0.09]], [5.58, [R, -0.1, 4, 0.02]]], starts: [{ flexion: 70, abduction: 15, elbow: 30, supination: -60 }, { flexion: 70, abduction: 15, elbow: 30, supination: -10 }, { flexion: 60, abduction: 30, elbow: 60, supination: 10 }] },
-      push: { hand: flat, x: 0.2, e: 0.07, yaw: -8, from: 2.28, to: 2.92, pole: V(-0.45, -1, -0.2), starts: [{ flexion: 30, abduction: 20, elbow: 90, supination: -120 }, { flexion: 50, abduction: 20, elbow: 70, supination: -120 }, { flexion: 20, abduction: 40, elbow: 100, supination: -90 }] },
-      rest: { arm: { flexion: 14, abduction: 9, rotation: -6, elbow: 26, supination: -72, hand: 0 }, fingers: mixed(flat.fingers, hooked.fingers), at: [0.32, 0.45] }, over: { flexion: -8, abduction: 26, elbow: 128, supination: -110, hand: -60 },
-      phases: [{ id: 'up', dur: 0.67 }, { id: 'hold', dur: 1.13 }, { id: 'down', dur: 1.7 }, { id: 'touch', dur: 0.5 }, { id: 'up', dur: 1.8 }],
+      hook: { hand: hooked, x: 0.33, from: 5.32 + late, to: 1.8, pole: V(-0.9, 0.1, -0.7), soft: 20, wrist: 0, way: wait([[0, 0.5, [R, -0.1, 4, 0]], [1.1, [R, -0.125, 14, 0]], [1.86, [R, -0.145, 24, 0]], [5.0, 5.34, [R, -0.04, 0, 0.09]], [5.58, [R, -0.1, 4, 0.02]]]), starts: [{ flexion: 70, abduction: 15, elbow: 30, supination: -60 }, { flexion: 70, abduction: 15, elbow: 30, supination: -10 }, { flexion: 60, abduction: 30, elbow: 60, supination: 10 }] },
+      push: { hand: flat, x: 0.2, e: 0.07, yaw: -8, from: 2.52, to: 2.92 + late, pole: V(-0.45, -1, -0.2), starts: [{ flexion: 30, abduction: 20, elbow: 90, supination: -120 }, { flexion: 50, abduction: 20, elbow: 70, supination: -120 }, { flexion: 20, abduction: 40, elbow: 100, supination: -90 }] },
+      rest: { arm: { flexion: 14, abduction: 9, rotation: -6, elbow: 26, supination: -72, hand: 0 }, fingers: mixed(flat.fingers, hooked.fingers), at: [0.32, 0.45] }, over: { flexion: -60, abduction: -4, elbow: 165, supination: -150, hand: -85 },
+      phases: [{ id: 'up', dur: 0.65 }, { id: 'hold', dur: 1.13 }, { id: 'down', dur: 1.7 }, { id: 'touch', dur: 0.5 }, { id: 'up', dur: 2.12 }],
       levels: { quadriceps: 1, gluteal: 1, hamstring: 0.6, chest: 0.5, triceps: 0.5, lower_back: 0.5, calves: 0.35 }, gear: (loop) => [{ kind: 'bigtyre', r: R, width: W, road: { loop: round(loop), marks: 3, top, length: 2.5, width: 1.36, z: 0.18 } }],
     });
   },
