@@ -12,18 +12,21 @@ const mix = (a, d, k) => Object.fromEntries(Object.entries(a).map(([n, v]) => [n
  * bell — { low, r }: дно под рукоятью и радиус рукояти, м; far — на сколько тело сбоку от гири, low и high — высота плеч внизу и в верхней точке полёта, tilt — поворот корпуса внизу (плечо у гири выше), °.
  * Кадры (fps 30): push — от нижней точки до верха полёта, sink — от него до нижней точки, touch — пауза; off — за сколько кадров до верха полёта ладонь уходит с пола, on — через сколько после него ложится на гирю.
  */
-export function overKettle(fig, log, { kg, bell, far = 0.28, wide = 0.56, low = 0.385, high = 0.79, tilt = 16, at: [zFloor, zBell] = [1.09, 1.17], frames: { push = 18, sink = 25, touch = 4, off = 11, on = 5 } = {}, g = 6, levels }) {
+export function overKettle(fig, log, { kg, bell, far = 0.28, wide = 0.56, low = 0.385, high = 0.79, tilt = 16, at: [zFloor, zBell] = [1.09, 1.17], frames: { push = 18, sink = 25, touch = 4, off = 11, on = 5 } = {}, g = 6, open = 0.08, levels }) {
   const fps = 30, H = palm(fig, log, 10), K = handle(fig, log, { r: bell.r, slant: 12, axis: V(0, 0, -1), tilt: 32 }), b = new Prone(fig, { hand: H, feet: { x: 0.092 } }), span = bones(fig, 'arm', 'r').span(9), top = V(0, MAT + bell.low, zBell);
   const floor = placed(H, wide, zFloor), grip = K.on(top), s = (n) => n / fps, tA = s(push), T = s(push + sink + touch), t1 = -s(off), t2 = s(on), end = tA + s(sink);
   // тело: к отрыву второй ладони разгоняется, дальше летит по параболе, приземляется так же и мягко уходит вниз
   const air = high - (g * t2 * t2) / 2, vy = g * t2, vx = 0.75, half = vx * t2;
   const height = curve([[0, low, 0], [tA - t2, air, vy, -g], [tA + t2, air, -vy, -g], [end, low, 0], [T, low, 0]]), side = curve([[0, -far, 0], [tA - t2, -half, vx], [tA + t2, half, vx], [end - 0.08, far, 0], [T, far, 0]]), roll = curve([[0, tilt, 0], [tA, 0], [end - 0.08, -tilt, 0], [T, -tilt, 0]]), blades = curve([[0, -10, 0], [tA, 10, 0], [end, -10, 0], [T, -10, 0]]);
   // правая ладонь: уходит с пола, облетает дужку сверху и ложится на неё; tau — время от верхней точки полёта
-  const lift = curve([[0, floor.p.y, 0], [0.28, floor.p.y + 0.17], [0.7, grip.p.y + 0.055], [1, grip.p.y, 0]]), soft = mix(H.fingers, K.fingers, 0.42);
+  const lift = curve([[0, floor.p.y, 0], [0.28, floor.p.y + 0.17], [0.7, grip.p.y + 0.055], [1, grip.p.y, 0]]);
+  // пальцы: в полёте расслаблены, к дужке подходят почти прямыми и обхватывают её, когда ладонь уже легла; кончики сгибаются чуть раньше, чтобы не задеть шар
+  const curl = (k, tau) => lerp(k < 0.5 ? 0.35 * ease(k, 0.05, 0.4) : lerp(0.35, open, ease(k, 0.5, 0.8)), 1, ease(tau, t2 - 0.05, t2 + 0.07));
+  const fingers = (k, tau) => { const early = mix(H.fingers, K.fingers, curl(k, tau + 0.03)), f = mix(H.fingers, K.fingers, curl(k, tau)); for (const n in f) if (/^[^t].*_0[23]/.test(n)) f[n] = early[n]; return f; };
   const hand = (tau) => {
     const k = Math.min(1, Math.max(0, (tau - t1) / (t2 - t1))), e = ease(k, 0.04, 0.94), p = floor.p.clone().lerp(grip.p, e);
     p.y = lift(k);
-    return { k, p, q: floor.q.clone().slerp(grip.q, ease(k, 0.12, 0.85)), ahead: floor.ahead, fingers: k < 0.5 ? mix(H.fingers, soft, ease(k, 0.05, 0.4)) : mix(soft, K.fingers, ease(tau, t2 - 0.07, t2 + 0.05)) };
+    return { k, p, q: floor.q.clone().slerp(grip.q, ease(k, 0.12, 0.85)), ahead: floor.ahead, fingers: fingers(k, tau) };
   };
   const how = (k) => { const straight = elbow(lerp(38, 30, k), lerp(0.05, 0.1, k)), bent = elbow(lerp(42, 34, k), 0.75); return { straight, bent }; };
   const pose = (t) => {
