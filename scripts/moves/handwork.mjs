@@ -165,7 +165,8 @@ export const moves = {
   'n1714': (fig, log) => {
     const kg = 10, hub = { r: 0.0385, high: 0.026, base: 0.012 }, H = pinchHub(fig, { ...hub, fingers: Array(4).fill([2, 26, 12]), thumb: [0, 45, 10, 5, 10] }, log);
     const b = new Body(fig, H), feet = { x: 0.25, z: 0, yaw: 26 }, x = 0.05, z = 0.275, on = onFeet(b, feet), over = b.arch(feet), v = V(0, 0, 0);
-    let low = 118, hz = -0.1, y = 0.7, err = 0, left = null, off = 0;
+    const hang = { u: V(0.14, -1, 0.03).normalize(), m: V(-0.35, 0, 1), bend: 14, twist: -8 }, OFF = 0.2; // выше OFF левая рука до колена уже не достаёт
+    let low = 118, hz = -0.1, y = 0.7, err = 0, left = null, off = 0, edge = null;
     b.fingers.l = SOFT;
     const pose = (u, t = 0, iters = 40) => {
       const k = 0.45 * breath(t), knee = corner(low, 44, 4, 1.4)(u), d = 1 - u, a = rad(lerp(42, 22, u)), front = V(Math.sin(a), 0, Math.cos(a)); // рука опускается и чуть поворачивается вместе с блином
@@ -175,19 +176,21 @@ export const moves = {
       for (let i = 0; i < 4; i++) { on(knee, hz); hz += (over - b.com([[0.13, V(-x, y, z)]]).z) * 0.85; }
       on(knee, hz);
       err = b.reach('r', (h) => [(h.hold.x + x) * 1000, (h.hold.z - z) * 1000, along(v.copy(H.up).transformDirection(h.m).clone(), Y), along(v.copy(H.front).transformDirection(h.m).clone(), front, 30), elbowTo(h, V(-1, 0, lerp(0.4, -0.15, u)), 100), (h.a.elbow - 8) * 3], { iters, lim: { hand: [-62, 40] } }).error;
-      if (left) off = left(smooth((u - 0.16) / 0.5));
+      if (left) { const w = Math.min(1, Math.max(0, (u - 0.04) / 0.84)); off = left(w * w * (3 - 2 * w), u > OFF ? edge : null); }
       const p = V(-x, b.hand('r').hold.y, z);
       y = p.y;
       return { at: { r: p }, tracks: { disc: frameOf(p, front, Y) } };
     };
     b.pitch = 0; on(6, 0);
     b.aimAt('r', V(-0.04, 0.8, 0.2), V(-1, 0, -0.5), -90);
-    b.aim('l', { u: V(0.14, -1, 0.03).normalize(), m: V(-0.35, 0, 1), bend: 14, twist: -8 });
+    b.aim('l', hang);
     for (let i = 0; i < 4; i++) pose(1, 0, 150);
     for (let k = 12; k >= 0; k--) { pose(k / 12, 0, 100); }
     const down = () => root((a) => { low = a; pose(0); pose(0); return y - hub.base; }, low, low + 2, 2e-5, 12);
     low = down();
-    left = offKnee(b, { hang: { u: V(0.14, -1, 0.03).normalize(), m: V(-0.35, 0, 1), bend: 14, twist: -8 } }, log);
+    left = offKnee(b, { k: 0.9, up: V(1, 0.6, 0.1), dir: V(-0.1, -1, 0.5), pole: V(1, 0.25, -0.9), hang }, log);
+    for (const u of [0.07, 0.14, OFF]) { pose(u); pose(u); }
+    edge = left.lay();
     low = down();
     for (const u of [0, 0.2, 0.35, 0.5, 0.6, 0.75, 1]) {
       pose(u); pose(u);
@@ -243,7 +246,7 @@ export const moves = {
     offKnee(b, { k: 0.42, up: V(0.2, 1, 0.8), dir: V(-0.9, -0.6, 0.6), pole: V(1, 0.2, -0.6) }, log)(0);
     const open = openHand(fig, { spread: 11, curl: [6, 8, 6] }).fingers, tips = ['index', 'middle', 'ring', 'little', 'thumb'].map((n) => n + '_03_r'), breathe = breathing(b, { amount: 0.35 });
     log(`таз наклонён на ${lean.toFixed(1)}°, рука: ошибка ${r.error.toFixed(1)}, плечо ${b.joint('upper_arm_r').toArray().map(cm).join(' ')}, локоть ${b.joint('forearm_r').toArray().map(cm).join(' ')}, ${b.text()}`);
-    const rhythm = tempo([{ id: 'top', dur: 0.5 }, { id: 'down', dur: 1 }, { id: 'touch', dur: 3.2 }, { id: 'up', dur: 1.1 }]), [, , still] = rhythm.phases;
+    const rhythm = tempo([{ id: 'top', dur: 0.5 }, { id: 'down', dur: 1.4 }, { id: 'touch', dur: 3.2 }, { id: 'up', dur: 1.4 }]), [, , still] = rhythm.phases; // рис сопротивляется, поэтому без спешки
     /** Поворот предплечья, °: в одну сторону, в другую и обратно. */
     const turned = (t) => { const x = (t - still.from) / (still.to - still.from), ends = [0, 1, -1, 0], at0 = [0.05, 0.28, 0.72, 0.95], i = x < at0[1] ? 0 : x < at0[2] ? 1 : 2; return 48 * lerp(ends[i], ends[i + 1], smooth((x - at0[i]) / (at0[i + 1] - at0[i]))); };
     const pose = (u, t = 0) => {
@@ -254,7 +257,7 @@ export const moves = {
       return { at: {}, tracks: {} };
     };
     const skin = b.patch('кисть', /^(hand|(index|middle|ring|little|thumb)_0\d)(_ease\d)?_r$/);
-    for (const [name, u, t] of [['раскрыта', 1, 0], ['кулак', 0, 1.6], ['повёрнута в одну сторону', 0, 1.5 + 3.2 * 0.28], ['в другую', 0, 1.5 + 3.2 * 0.72]]) {
+    for (const [name, u, t] of [['раскрыта', 1, 0], ['кулак', 0, still.from], ['повёрнута в одну сторону', 0, still.from + 3.2 * 0.28], ['в другую', 0, still.from + 3.2 * 0.72]]) {
       pose(u, t);
       const P = b.surface(skin); let low = 1, wall = 1;
       for (let i = 0; i < P.length; i += 3) { low = Math.min(low, P[i + 1]); wall = Math.min(wall, bucket.r[0] + (bucket.r[1] - bucket.r[0]) * P[i + 1] / bucket.height - Math.hypot(P[i] - bucket.at[0], P[i + 2] - bucket.at[1])); }
