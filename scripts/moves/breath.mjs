@@ -1,19 +1,20 @@
 // Дыхание, изометрия, повороты таза.
 import { V, lerp, tempo } from './lib/kit.mjs';
-import { Body, SIDES, Y, Z, cm } from './lib/body.mjs';
+import { Body, SIDES, Y, Z, cm, taking } from './lib/body.mjs';
 import { stand } from './lib/base.mjs';
 import { cycle } from './lib/cycle.mjs';
-import { air as legUp, alongside } from './lib/supine.mjs';
+import { air as legUp, alongside, matGear } from './lib/supine.mjs';
 import { footTurn } from './lib/asana-pose.mjs';
 import { armTo } from './lib/flow-limbs.mjs';
 import { side, sideQ, twoHands } from './lib/deadbug-prone.mjs';
-import { planted } from './lib/hands.mjs';
+import { dress, openHand, planted } from './lib/hands.mjs';
 import { drape, into, keep, legShell } from './lib/stretch2-skin.mjs';
 import { armSpan, legSpan } from './lib/yoga-floor.mjs';
 import { BREATHING, breathe, lungs, tide } from './lib/breath-air.mjs';
 import { F, bed, feet, onBack, propped, wideArms } from './lib/breath-floor.mjs';
+import { overToV } from './lib/breath-roll.mjs';
 import { handsReport, onSkin, restingArm, skinReport } from './lib/breath-hands.mjs';
-
+import { glide, kneesOver, legAcross, steady, twister } from './lib/breath-twist.mjs';
 
 export const moves = {
   // Лёжа, колени согнуты: на выдохе живот уходит под рёбра и остаётся там, рёбра спокойно дышат. Таз и поясница не двигаются
@@ -185,6 +186,51 @@ export const moves = {
       pose: (u, t) => { legs(b, u); P.arms(); return { tracks: { air: P.air(air(t)) } }; },
       levels: { quadriceps: 1, tibialis_anterior: 0.3 },
       gear: () => [{ kind: 'mat', width: 0.72, length: 1.62, thick: F, z: 0.25 }, { kind: 'towelroll', ...roll, z, width: 0.42 }, BREATHING],
+    });
+  },
+
+  // Колени и стопы вместе: ноги уходят к полу то в одну сторону, то в другую, таз катится за ними, плечи и руки лежат
+  'n1534': (fig, log) => {
+    const L = twister(fig, { turn: (w) => 60 * w, chest: 2.5, want: { seat: -4, loin: 6, ribs: 2 }, legs: kneesOver({ x: 0.041, z: 0.5, yaw: 3, tilt: 81.5, knees: 0.075 }) }, log), { b } = L;
+    const rhythm = taking([{ id: 'up', dur: 2.3 }, { id: 'hold', dur: 1.5 }, { id: 'down', dur: 2 }, { id: 'touch', dur: 0.3 }], { first: 1 }), half = rhythm.total / 2;
+    const wave = [[0, -0.3, 0], [1.5, -0.25, 0.1], [3.6, 0.6, 0.7]], air = tide([...wave, ...wave.map(([t, ...a]) => [t + half, ...a]), [rhythm.total, -0.3, 0]]);
+    for (const w of [0, 0.5, 1]) L.report(w);
+    // колени уходят влево — тянется и светится правая сторона
+    return cycle(b, log, {
+      rhythm, levels: { gluteus_maximus: 0.9, gluteus_medius: 0.9, erector_spinae: 0.9, external_oblique: 0.6, internal_oblique: 0.5, tensor_fasciae_latae: 0.5 },
+      pose: (_, t) => { const r = rhythm.u(t, 'r'), l = rhythm.u(t, 'l'); L.pose(Math.max(r, l), l > r ? 'r' : 'l'); return { tracks: { air: L.air(air(t)) } }; },
+      gear: () => bed(),
+    });
+  },
+
+  // Одна нога сгибается и идёт через тело к полу у противоположной руки, вторая лежит прямо; потом — другая
+  'n1591': (fig, log) => {
+    const legs = legAcross({ bend: 7, keys: [[0, 0, 0, 0, 0], [0.25, 45, -30, 4, 4], [0.5, 84, -16, 30, 28], [0.75, 100, 6, 78, 72], [1, 104, 27, 116, 98.4]] }), turn = glide([[0, 0], [0.25, 1], [0.5, 13], [0.75, 39], [1, 66]]);
+    const L = twister(fig, { turn, chest: 3, want: { seat: -4, loin: 8, ribs: 2 }, legs }, log), { b } = L, way = steady((w) => { L.pose(w, 'r', 1); return [b.joint('foot_l'), b.joint('shin_l')]; }, 40);
+    const rhythm = taking([{ id: 'up', dur: 2.4 }, { id: 'top', dur: 0.6 }, { id: 'down', dur: 2.3 }, { id: 'touch', dur: 0.3 }], { first: 1 }), half = rhythm.total / 2;
+    const wave = [[0, -0.3, 0], [0.6, -0.3, 0.05], [3.05, 0.5, 0.6]], air = tide([...wave, ...wave.map(([t, ...a]) => [t + half, ...a]), [rhythm.total, -0.3, 0]]);
+    for (const w of [0, 0.25, 0.5, 0.75, 1]) L.report(w);
+    // правая нога уходит через тело влево — таз поворачивается влево
+    return cycle(b, log, {
+      rhythm, levels: { gluteus_maximus: 0.9, gluteus_medius: 0.8, external_oblique: 0.8, internal_oblique: 0.6, erector_spinae: 0.6, tensor_fasciae_latae: 0.4, iliacus: 0.4, psoas_major: 0.4 },
+      pose: (_, t) => { const r = rhythm.u(t, 'r'), l = rhythm.u(t, 'l'); L.pose(way(Math.max(r, l)), l > r ? 'r' : 'l'); return { tracks: { air: L.air(air(t)) } }; },
+      gear: () => bed(0.04, 1.86),
+    });
+  },
+
+  // Прямые ноги уходят за голову, вес на верхе спины; потом круглая спина катится вперёд, и корпус с ногами поднимаются в угол
+  'n1592': (fig, log) => {
+    const H = openHand(fig, { spread: -3, curl: [0, 1, 2] }), b = dress(new Body(fig), H);
+    const R = overToV(b, H, {
+      over: [17, 19, 18, 13, 6], round: [17, 18, 17, 14, 10], high: [9, 8, 6, 4, 2], pelvis: [-174, -41], hip: [100, 106, 95], neck: [9, 4],
+      top: F, z: 0.458, arms: { x: 0.27, z: 0.485, from: 0.03, to: 0.5, up: 8 },
+    }, log);
+    for (const w of [0, 0.25, 0.5, 0.75, 1]) R.report(w);
+    return cycle(b, log, {
+      rhythm: tempo([{ id: 'top', dur: 0.9 }, { id: 'down', dur: 2.2 }, { id: 'touch', dur: 0.5 }, { id: 'up', dur: 2.2 }]),
+      pose: (u) => void R.pose(u),
+      levels: { rectus_abdominis: 1, transversus_abdominis: 0.6, external_oblique: 0.5, iliacus: 0.5, psoas_major: 0.5, rectus_femoris: 0.5, hamstring: 0.4, erector_spinae: 0.4 },
+      gear: () => [matGear(-0.28, { length: 1.85 })],
     });
   },
 };
