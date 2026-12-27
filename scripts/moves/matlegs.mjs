@@ -13,9 +13,11 @@ import { armSpan } from './lib/yoga-floor.mjs';
 import { fromTop, mix, share } from './lib/situps-floor.mjs';
 import { root } from './lib/solve.mjs';
 import { hull } from './lib/flow-keys.mjs';
+import { cushion, pace, rolling } from './lib/pilates2-mat.mjs';
 import { BREATHING, breathe, lungs, tide } from './lib/breath-air.mjs';
 import { lean } from './lib/crunches.mjs';
-import { F, HOLD, HOLLOW, blend, boat, breathing, kneeBall, places, rolling, shape, sign, straight, straightArms, wiper } from './lib/matlegs.mjs';
+import { logRoll } from './lib/matlegs-roll.mjs';
+import { F, HOLD, HOLLOW, blend, boat, breathing, kneeBall, hipRoll, places, shape, sign, straight, straightArms, wiper } from './lib/matlegs.mjs';
 
 /** Главный — живот, помогают косые и сгибатели бедра. */
 const CORE = { rectus_abdominis: 1, transversus_abdominis: 1, external_oblique: 0.5, iliacus: 0.5, psoas_major: 0.5, rectus_femoris: 0.45 };
@@ -155,12 +157,40 @@ export const moves = {
 
   // Прямые ноги вместе ходят из стороны в сторону, как дворники: таз поворачивается за ними, плечи и раскинутые руки лежат
   'n100385': (fig, log) => {
-    const HALF = 4.4, LEAN = 89, TURN = 64, L = rolling(fig, { turn: TURN, want: { loin: 0, ribs: 1 }, legs: (b, s) => { const k = Math.abs(s); return wiper(b, { lean: -LEAN * s, turn: -TURN * s, half: [0.053 + 0.004 * k, 0.046 + 0.006 * k] }); } }, log), { b } = L;
+    const HALF = 4.4, LEAN = 89, TURN = 64, L = hipRoll(fig, { turn: TURN, want: { loin: 0, ribs: 1 }, legs: (b, s) => { const k = Math.abs(s); return wiper(b, { lean: -LEAN * s, turn: -TURN * s, half: [0.053 + 0.004 * k, 0.046 + 0.006 * k] }); } }, log), { b } = L;
     const at = (t) => { const x = t / HALF, a = Math.PI * (x - (0.25 * Math.sin(2 * Math.PI * x)) / (2 * Math.PI)); return -Math.cos(a); }; // −1 — ноги справа, 0 — отвесно, 1 — слева; у пола ход медленнее
     const phases = [0, HALF].flatMap((o) => [['touch', 0, 0.3], ['up', 0.3, HALF / 2], ['down', HALF / 2, HALF]].map(([id, from, to]) => ({ id, from: round(o + from), to: round(o + to) })));
     const air = tide([0, 1, 2, 3, 4].map((i) => [(i * HALF) / 2, ...(i % 2 ? [-0.25, 0] : [0.35, 0.45])]));
     for (const s of [0, -0.1, -0.5, -1, 1]) L.report(s);
     const pose = (_, t) => { L.pose(at(t)); return { tracks: { air: L.air(air(t)) } }; };
     return report(b, cycle(b, log, { rhythm: { total: 2 * HALF, phases, u: () => 0 }, pose, levels: { ...CORE, external_oblique: 1, internal_oblique: 1 }, gear: () => [matGear(-0.3, { length: 1.5 }), BREATHING] }), log);
+  },
+
+  // ---------- перекаты ----------
+  // Ни один сустав не двигается: «лодочка» целиком качается на круглой спине, место опоры катится по коврику от таза к рёбрам и обратно
+  'n100363': (fig, log) => {
+    const b = new Body(fig), SWING = 10.5, HALF = 1.15, B = boat(b, { legs: (u) => straight(b, lerp(-1.6, 16, u)), top: { spine: [18, 16, 12, 8, 5], neck: [5, 5, 4] } }, log), arms = straightArms(b);
+    for (const s of SIDES) b.arm[s].elevation = 12;
+    B.trunk(1); arms.put(OVERHEAD.high, OVERHEAD.out);
+    const bed = cushion(b, { part: b.patch('спина', /^(pelvis|spine|scapula|clavicle|thigh|neck|head|upper_arm)/, (p, n) => n[2] < 0.5 && p[1] > 0.6), top: F, volume: 2.5e-5 });
+    const even = root((p) => { b.pitch = p; bed.settle(); return (b.com().z - bed.press().z) * 100; }, b.pitch - 3, b.pitch - 2, 0.01, 20), at = b.shift.z, set = (k) => { b.pitch = even + SWING * (1 - 2 * k); }, z = rolling(b, bed, set, 160), mid = z(0.5); // k = 0 — корпус выше всего, 1 — ноги выше всего
+    const limb = b.patch('руки, голова и ноги', /^(shin|foot|toes|forearm|radius|hand|index|middle|ring|little|thumb|head)/), pose = (u) => { set(1 - u); bed.settle(); b.shift.z = at + z(1 - u) - mid; return {}; };
+    for (const u of [1, 0.75, 0.5, 0.25, 0]) { pose(u); const r = bed.press(); log(`${(SWING * (2 * u - 1)).toFixed(0)}°: место опоры ${cm(r.z)} см, вмятина ${(r.deep * 1000).toFixed(1)} мм, центр тяжести ${cm(b.com().z)}; руки, голова и ноги не ниже ${cm(b.gap(limb, Y, F))} см; ${places(b)}`); }
+    const rhythm = pace([{ id: 'down', dur: HALF }, { id: 'up', dur: HALF }], (k) => (1 - Math.cos(Math.PI * k)) / 2);
+    return report(b, cycle(b, log, { rhythm, warm: false, pose, levels: CORE, gear: LONG }), log);
+  },
+
+  // Из «лодочки» на спине — через правый бок — на живот в прогиб и обратно: дуга концами вверх сохраняется, меняется только то, какой стороной тело к коврику
+  'n100367': (fig, log) => {
+    const L = logRoll(fig, {
+      back: { spine: [12, 12, 12, 10, 8], neck: [5, 5, 4], hip: 3, arms: -14 },
+      side: { spine: [1, 1, 1, 1, 1], neck: [1, 1, 1], hip: 0, arms: 4, bend: [4, 5, 6, 7, 6], neckBend: 2, lift: 10, lean: 4 },
+      front: { spine: [-5, -6, -6, -5, -3], neck: [-1, -1, -1], hip: -14, arms: 18 },
+    }, log), { b } = L, rhythm = pace([{ id: 'hold', dur: 1 }, { id: 'up', dur: 2.5 }, { id: 'top', dur: 1 }, { id: 'down', dur: 2.5 }]);
+    for (let a = 0; a <= 180; a += 30) L.report(a);
+    const pose = (_, t) => { const { id, k } = rhythm.now(t), a = id === 'hold' ? 0 : id === 'top' ? 180 : 180 * glide(id === 'up' ? k : 1 - k, 0.4); return L.pose(a, id === 'hold' || id === 'top' ? Math.sin(Math.PI * k) ** 2 : 0); };
+    const res = report(b, cycle(b, log, { rhythm, warm: false, pose, levels: { rectus_abdominis: 1, transversus_abdominis: 0.8, lower_back: 0.9, gluteal: 0.6, external_oblique: 0.6 }, gear: () => [matGear(-0.12, { length: 2.4, width: 1.4 })] }), log);
+    res.extra.hull = hull(fig, res.frames, 3);
+    return res;
   },
 };

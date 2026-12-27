@@ -82,7 +82,7 @@ const SHARE = [0.15, 0.19, 0.22, 0.23, 0.21], CHAIN = ['spine_01', 'spine_02', '
  * turn — поворот таза в конце, °, chest — сколько из него достаётся груди; legs(b, s) ставит ноги; want — как тело лежит посередине (см. lieDown). Вмятина под тазом везде одного объёма, поэтому он переходит с ягодицы на ягодицу мягко.
  * Возвращает { b, pose(s), air([живот, рёбра]), report(s) }.
  */
-export function rolling(fig, { turn, chest = 3, legs, want, knots = 16 }, log) {
+export function hipRoll(fig, { turn, chest = 3, legs, want, knots = 16 }, log) {
   const own = lungs(fig), b = new Body(own), B = backOf(b), flat = lieDown(b, F, () => legs(b, 0), { want }, log), lying = flat.pitch + flat.spine.reduce((v, x) => v + x, 0), P0 = b.joint('spine_05');
   const hips = b.patch('таз кругом', /^(pelvis|thigh|spine_01)/, (p) => p[1] > 0.77 && p[1] < 1.02), bed = (volume) => cushion(b, { part: hips, top: F, volume }), volume = root((v) => bed(v * 1e-5).press().up * 1000, 3, 4, 0.01, 30) * 1e-5, mat = bed(volume);
   let Q = spin(X, b.pitch);
