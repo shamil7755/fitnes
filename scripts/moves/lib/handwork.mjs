@@ -193,4 +193,41 @@ export function flexLap(fig, log, { up, lap, range, slant = 10, still = 0.4, sha
   return cycle(b, log, { rhythm, pose, levels, gear: () => [FLEX, BENCH], warm: false });
 }
 
+/** Углы пальцев между a и c: k = 0 — a. */
+export const blend = (a, c, k) => Object.fromEntries(Object.keys({ ...a, ...c }).map((n) => [n, Object.fromEntries([...new Set([...Object.keys(a[n] ?? {}), ...Object.keys(c[n] ?? {})])].map((e) => [e, lerp(a[n]?.[e] ?? 0, c[n]?.[e] ?? 0, k)]))]));
+/**
+ * Свободная левая рука помогает вставать: внизу ладонь лежит на своём бедре у колена, потом отпускает его и повисает. Вызывать в нижней позе.
+ * k — где лежит середина ладони (0 — таз, 1 — колено), up — с какой стороны бедра, dir — куда смотрят пальцы, pole — куда смотрит локоть, hang — висящая рука (для Body.aim), away — на сколько кисть отходит в сторону по пути, м.
+ * Возвращает put(w): w = 0 — на бедре, 1 — висит; ответ — ошибка подбора, мм.
+ */
+export function offKnee(b, { k = 0.92, up = V(0.35, 1, 0), dir = V(-0.6, 0, 0.8), pole = V(1, 0.25, -0.9), hang, away = 0.04, curl = [12, 18, 12], press = 0.006 }, log) {
+  const H = openHand(b.fig, { spread: 4, curl }), hip = b.joint('thigh_l'), d = b.joint('shin_l').sub(hip), c = hip.clone().addScaledVector(d, k), scale = V(1, 1, 1), M = new THREE.Matrix4();
+  d.normalize();
+  const n = up.clone().addScaledVector(d, -up.dot(d)).normalize(), P = b.surface(b.patch('leg_l', /^(thigh|shin)(_ease\d)?_l/)), v = V(0, 0, 0);
+  let far = 0;
+  for (let i = 0; i < P.length; i += 3) { v.set(P[i], P[i + 1], P[i + 2]).sub(c); if (Math.abs(v.dot(d)) < 0.04 && v.clone().addScaledVector(n, -v.dot(n)).addScaledVector(d, -v.dot(d)).length() < 0.025) far = Math.max(far, v.dot(n)); }
+  const f = dir.clone().addScaledVector(n, -dir.dot(n)).normalize(), turned = H.turn(V(-n.x, n.y, n.z), V(-f.x, f.y, f.z)), q0 = new THREE.Quaternion(turned.x, -turned.y, -turned.z, turned.w), p0 = c.clone().addScaledVector(n, far + H.lift - press).addScaledVector(f, -0.07);
+  const own = b.world()[b.id('thigh_l')].clone().invert().multiply(M.compose(p0, q0, scale)), reach = 0.506;
+  let was = null;
+  const put = (w) => {
+    const p = V(0, 0, 0), q = new THREE.Quaternion();
+    b.arm.l.fixed = undefined;
+    if (w > 0) { b.aim('l', hang); Object.assign(b.arm.l, { hand: 0, deviation: 0 }); }
+    b.fingers.l = blend(H.fingers, SOFT, w);
+    if (w >= 1) { was = null; return 0; }
+    b.world()[b.id('thigh_l')].clone().multiply(own).decompose(p, q, scale);
+    if (w > 0) { const free = b.hand('l'); p.lerp(free.wrist, w); p.x += away * Math.sin(Math.PI * w); q.slerp(turnOf(free), w); }
+    if (was) b.arm.l = { ...b.arm.l, ...was, quat: was.quat.clone() }; else b.aimAt('l', p, pole, -90);
+    const S = b.joint('upper_arm_l'), long = p.distanceTo(S);
+    if (long > reach) p.sub(S).multiplyScalar(reach / long).add(S);
+    const { error } = b.reach('l', (h) => [at(h.wrist, p), facing(h.m, q, 6), elbowTo(h, pole, 80 * (1 - w) + 5)], { iters: 60, stiff: 0.05, lim: { hand: [-85, 60] } });
+    const { quat, elbow, supination, hand, deviation } = b.arm.l;
+    was = { quat: quat.clone(), elbow, supination, hand, deviation };
+    b.plant('l', q);
+    return error;
+  };
+  log?.(`ладонь на бедре: от оси бедра до кожи ${cm(far)} см, запястье ${p0.toArray().map(cm).join(' ')}, ошибка ${put(0).toFixed(1)}, ${b.text('l')}`);
+  return put;
+}
+
 export { SIDES, X, Y, Z, V, along, at, cm, deg, elbowTo, lerp, onLap, rad, round, spin, tempo, turnHand };

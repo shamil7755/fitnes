@@ -1,10 +1,14 @@
 // Кисти, хват и предплечья: рычаги с грузом на одном конце, пронация и супинация, удержания, резинки, гибкий стержень, рис.
-import { BENCH, FLEX, HOLD, KNEEL, LIFTS, SIDES, STANCE, V, X, Y, along, at, breath, breathing, cm, deg, elbowTo, flexLap, frameOf, lerp, lever, onEdge, oneArm, rad, right, round, smooth, tempo, turnHand, turnOf } from './lib/handwork.mjs';
+import { BENCH, FLEX, HOLD, KNEEL, LIFTS, SIDES, STANCE, V, X, Y, along, at, breath, breathing, cm, deg, elbowTo, flexLap, frameOf, lerp, lever, offKnee, onEdge, oneArm, rad, right, round, smooth, tempo, turnHand, turnOf } from './lib/handwork.mjs';
 import { stand } from './lib/base.mjs';
 import { Body } from './lib/body.mjs';
 import { cycle } from './lib/cycle.mjs';
 import { KNURL, dumbbells } from './lib/elbow.mjs';
 import { gripFor } from './lib/grip.mjs';
+import { pinchHub, thickFist } from './lib/handwork-fingers.mjs';
+import { corner, onFeet } from './lib/hinge-bar.mjs';
+import { root } from './lib/solve.mjs';
+import { SOFT } from './lib/gait.mjs';
 
 /** Кисть к большому пальцу поднимают сгибатель и разгибатели у лучевой кости, к мизинцу — у локтевой. */
 const RADIAL = { flexor_carpi_radialis: 1, extensor_carpi_radialis_longus: 1, extensor_carpi_radialis_brevis: 1, thumb_extensors: 0.6, flexor_digitorum_superficialis: 0.5, flexor_digitorum_profundus: 0.5, brachioradialis: 0.4 };
@@ -124,5 +128,74 @@ export const moves = {
     for (let i = 0; i < 4; i++) pose(0, 0, 150);
     for (const t of [0, rest + one / 2, rest + one, rest + 1.5 * one]) { for (let i = 0; i < 3; i++) { err = 0; pose(0, t, 80); } log(`${t.toFixed(2)} с: правая ${b.text()}; левая ${b.text('l')}; ошибка ${err.toFixed(1)}`); for (const s of SIDES) { const h = b.hand(s); log(`   ${s}: локоть ${h.elbow.toArray().map(cm).join(' ')}, запястье ${h.wrist.toArray().map(cm).join(' ')}, ладонь ${h.palm.toArray().map((v) => v.toFixed(2)).join(' ')}`); } }
     return cycle(b, log, { rhythm, pose, levels: { ...EXTENSORS, brachioradialis: 0.7, ...Object.fromEntries(Object.keys(FLEXORS).map((k) => [k, 0.6])) }, gear: () => [{ kind: 'shortbar', plates: [5] }] });
+  },
+
+  // Гантели с толстыми накладками висят по бокам: постоять, присесть и поставить их на две подставки, снова поднять
+  'n1715': (fig, log) => {
+    const R = 0.0275, slant = 15, kg = 16, foot = 0.065, x = 0.3, b = new Body(fig, thickFist(fig, R, slant, log)), back = V(0, 0, -1);
+    let z = 0.07, y = 0.7;
+    const pose = (u, t = 0, iters = 40) => {
+      const k = 0.45 * breath(t);
+      stand(b, { ...STANCE, feet: { x: 0.112, z: 0, yaw: 5 }, hip: lerp(0.6, 0.872, u), lean: lerp(29, 1, u), spine: [0, 0, -k, -k, -k], neck: lerp(-7, 0, u), load: [[0.4, V(0, y, z)]] });
+      for (const s of SIDES) Object.assign(b.arm[s], { protraction: lerp(3, -3, u), elevation: lerp(-3, -5, u) });
+      const { error } = b.reach('r', (h) => [(h.hold.x + x) * 1000, (h.hold.z - z) * 1000, along(h.dir, back), along(h.palm, X, 40), elbowTo(h, V(-0.6, 0, -1), 160), (h.a.elbow - 6) * 3], { iters, lim: { hand: [-40, 40] } });
+      b.mirror('r', ['arm']);
+      const p = b.hand('r').hold.clone();
+      y = p.y;
+      return { at: { r: p, l: p.clone().setX(-p.x) }, tracks: {}, error };
+    };
+    b.setArms({ flexion: 0, abduction: 12, elbow: 10, supination: -80 });
+    pose(1, 0, 150); z = round(b.joint('upper_arm_r').z + 0.03);
+    for (let k = 0; k <= 10; k++) pose(1 - k / 10, 0, 100);
+    const low = pose(0, 0, 100), top = round(y - foot);
+    log(`внизу гантели стоят на высоте ${cm(top)} см, ошибка ${low.error.toFixed(1)}, ${b.text()}, рукоять повёрнута на ${b.upright('r').toFixed(3)}`);
+    for (let k = 0; k <= 10; k++) pose(k / 10);
+    log(`стоя: рукояти на высоте ${cm(y)} см, ${b.text()}, рукоять повёрнута на ${b.upright('r').toFixed(3)}`);
+    return cycle(b, log, {
+      rhythm: tempo(HOLD), pose, grips: 'r',
+      levels: { flexor_digitorum_superficialis: 1, flexor_digitorum_profundus: 1, flexor_pollicis_longus: 1, lumbricals_hand: 0.8, thenar_muscles: 0.8, forearm: 0.7, trapezius_upper: 0.5 },
+      gear: (frames) => [...dumbbells(kg)(b, frames), { kind: 'fatgrips', r: R, long: 0.116, spin: b.upright('r', frames[0].world) }, ...SIDES.map((s) => ({ kind: 'stepbox', top, width: 0.28, depth: 0.42, at: [(s === 'r' ? -1 : 1) * round(x + 0.074), z] }))],
+    });
+  },
+
+  // Блин лежит между стопами ступицей вверх: пальцы берут ступицу сверху, ноги поднимают, блин висит перед бёдрами; потом обратно на пол
+  'n1714': (fig, log) => {
+    const kg = 10, hub = { r: 0.0385, high: 0.026, base: 0.012 }, H = pinchHub(fig, { ...hub, fingers: Array(4).fill([2, 26, 12]), thumb: [0, 45, 10, 5, 10] }, log);
+    const b = new Body(fig, H), feet = { x: 0.25, z: 0, yaw: 26 }, x = 0.05, z = 0.275, on = onFeet(b, feet), over = b.arch(feet), v = V(0, 0, 0);
+    let low = 118, hz = -0.1, y = 0.7, err = 0, left = null, off = 0;
+    b.fingers.l = SOFT;
+    const pose = (u, t = 0, iters = 40) => {
+      const k = 0.45 * breath(t), knee = corner(low, 44, 4, 1.4)(u), d = 1 - u, a = rad(lerp(42, 22, u)), front = V(Math.sin(a), 0, Math.cos(a)); // рука опускается и чуть поворачивается вместе с блином
+      b.pitch = corner(50, 44, 0, 1.4)(u);
+      b.spine = { flexion: [1, 2, 3, 3, 2].map((c, i) => c * d - (i > 1 ? k : 0)), side_bend: lerp(-1.2, 0, u), rotation: lerp(4, 0, u) }; b.neck = { flexion: lerp(-7, 0, u), rotation: lerp(-4, 0, u) };
+      Object.assign(b.arm.r, { protraction: lerp(12, 3, u), elevation: lerp(-8, -4, u) }); Object.assign(b.arm.l, { protraction: lerp(4, 0, u), elevation: -2 });
+      for (let i = 0; i < 4; i++) { on(knee, hz); hz += (over - b.com([[0.13, V(-x, y, z)]]).z) * 0.85; }
+      on(knee, hz);
+      err = b.reach('r', (h) => [(h.hold.x + x) * 1000, (h.hold.z - z) * 1000, along(v.copy(H.up).transformDirection(h.m).clone(), Y), along(v.copy(H.front).transformDirection(h.m).clone(), front, 30), elbowTo(h, V(-1, 0, lerp(0.4, -0.15, u)), 100), (h.a.elbow - 8) * 3], { iters, lim: { hand: [-62, 40] } }).error;
+      if (left) off = left(smooth((u - 0.16) / 0.5));
+      const p = V(-x, b.hand('r').hold.y, z);
+      y = p.y;
+      return { at: { r: p }, tracks: { disc: frameOf(p, front, Y) } };
+    };
+    b.pitch = 0; on(6, 0);
+    b.aimAt('r', V(-0.04, 0.8, 0.2), V(-1, 0, -0.5), -90);
+    b.aim('l', { u: V(0.14, -1, 0.03).normalize(), m: V(-0.35, 0, 1), bend: 14, twist: -8 });
+    for (let i = 0; i < 4; i++) pose(1, 0, 150);
+    for (let k = 12; k >= 0; k--) { pose(k / 12, 0, 100); }
+    const down = () => root((a) => { low = a; pose(0); pose(0); return y - hub.base; }, low, low + 2, 2e-5, 12);
+    low = down();
+    left = offKnee(b, { hang: { u: V(0.14, -1, 0.03).normalize(), m: V(-0.35, 0, 1), bend: 14, twist: -8 } }, log);
+    low = down();
+    for (const u of [0, 0.2, 0.35, 0.5, 0.6, 0.75, 1]) {
+      pose(u); pose(u);
+      const h = b.hand('r'), l = b.hand('l');
+      log(`${u}: колено ${b.leg.r.shin.flexion.toFixed(0)}°, наклон ${b.pitch.toFixed(0)}°, ступица ${cm(y)}, плечо ${h.shoulder.toArray().map(cm).join(' ')}, запястье ${h.wrist.toArray().map(cm).join(' ')}, таз ${cm(b.hips().y)} ${cm(b.hips().z)}, ошибка ${err.toFixed(1)}, ${b.text()}; левая: ошибка ${off.toFixed(1)}, локоть ${l.elbow.toArray().map(cm).join(' ')}, запястье ${l.wrist.toArray().map(cm).join(' ')}, ${b.text('l')}`);
+    }
+    for (let k = 12; k >= 0; k--) pose(k / 12);
+    return cycle(b, log, {
+      rhythm: tempo([{ id: 'hold', dur: 4 }, { id: 'down', dur: 2.2 }, { id: 'touch', dur: 0.6 }, { id: 'up', dur: 2 }]), pose,
+      levels: right({ flexor_pollicis_longus: 1, thenar_muscles: 1, adductor_pollicis: 1, flexor_digitorum_superficialis: 1, flexor_digitorum_profundus: 1, lumbricals_hand: 0.8, interossei_hand: 0.8, forearm: 0.7 }),
+      gear: () => [{ kind: 'hubplate', kg, ...hub }],
+    });
   },
 };

@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { PLATES, SHAFT } from './free';
 import { SIDES, corners, creased, place, type Kit, type Sample } from './kit';
 
 // Снаряды: кисти, хват, эспандеры.
@@ -16,6 +17,13 @@ export interface Sledgehammer { kind: 'sledgehammer'; r: number; side: 1 | -1; l
  * r — радиус, long — длина, half — от середины стержня до середины кулака, м.
  */
 export interface FlexBar { kind: 'flexbar'; r: number; long: number; half: number }
+/** Толстые резиновые накладки на рукояти: по одной в каждом кулаке (grip), надеты на гантели. r — радиус снаружи, long — длина, м; spin — поворот вокруг рукояти, рад: разрез накладки смотрит вверх. */
+export interface FatGrips { kind: 'fatgrips'; r: number; long: number; spin?: number }
+/**
+ * Блин, который лежит ступицей вверх, и его поднимают за неё: tracks.disc — середина ступицы внизу (там, где она выходит из блина) и поворот, y — вверх.
+ * r — радиус ступицы, high — на сколько она выше дна выемки, base — дно выемки над полом, м.
+ */
+export interface HubPlate { kind: 'hubplate'; kg: number; r: number; high: number; base: number }
 
 /** Гантельные блины: вес → [радиус, толщина], м. */
 const DISCS: Record<number, [number, number]> = { 5: [0.105, 0.026], 2.5: [0.082, 0.022], 1.25: [0.064, 0.018] };
@@ -90,6 +98,42 @@ export function sledgehammer(k: Kit, g: Sledgehammer) {
     face.position.set(g.long, s * (a + 0.0006), 0);
     face.rotation.set(-s * Math.PI / 2, 0, s * Math.PI / 2, 'XYZ');
   }
+}
+
+export function fatgrips(k: Kit, g: FatGrips) {
+  const h = g.long / 2, hole = 0.0135, c = 0.0032, half: [number, number][] = [[hole, -h], [g.r - c, -h], [g.r - c * 0.3, -h + c * 0.3], [g.r, -h + c]];
+  const shell = creased(new THREE.LatheGeometry([...half, ...[...half].reverse().map(([y, x]) => [y, -x]), half[0]].map(([y, x]) => new THREE.Vector2(y, x)), 56).rotateZ(-Math.PI / 2));
+  const hands = SIDES.map((side) => {
+    const hand = new THREE.Group(), o = new THREE.Group();
+    k.group.add(hand);
+    hand.add(o);
+    hand.userData.moving = true;
+    o.rotation.x = g.spin ?? 0;
+    k.add(o, shell, k.mat('rubber', side), 0, 0, 0);
+    // разрез, через который накладку надевают, и мелкие канавки у краёв
+    k.box(o, k.mat('plate', side), g.long - 0.004, 0.0012, 0.0022, 0, g.r - 0.0002, 0, 0.0004);
+    for (const s of SIDES) k.rod(o, k.mat('plate', side), g.r + 0.0002, 0.0016, s * (h - 0.0085), 0, 0, 56);
+    return hand;
+  });
+  k.poses.push((s) => hands.forEach((o, i) => place(o, SIDES[i], s)));
+}
+
+export function hubplate(k: Kit, g: HubPlate) {
+  const [R, w] = PLATES[g.kg], o = new THREE.Group(), hole = SHAFT.sleeveR, low = -g.base, rim = w - g.base, in1 = R * 0.8, in2 = R * 0.84, c = 0.006;
+  o.userData.moving = true;
+  k.group.add(o);
+  // сечение от отверстия: дно, обод, выемка, ступица чуть сужается кверху
+  const P: [number, number][] = [[hole, low], [R * 0.3, low], [R * 0.34, low + 0.003], [R * 0.82, low + 0.003], [R * 0.86, low], [R - c, low], [R - c * 0.3, low + c * 0.3], [R, low + c], [R, rim - c], [R - c * 0.3, rim - c * 0.3], [R - c, rim], [in2, rim], [in1, 0],
+    [g.r + 0.004, 0], [g.r + 0.0008, 0.002], [g.r - 0.0002, 0.006], [g.r - 0.0008, g.high - 0.003], [g.r - 0.0035, g.high], [hole, g.high], [hole, low]];
+  k.add(o, creased(new THREE.LatheGeometry(P.map(([x, y]) => new THREE.Vector2(x, y)), 96)), k.mat('plate'), 0, 0, 0);
+  const bush: [number, number][] = [[hole - 0.0012, low], [hole + 0.004, low - 0.0004], [hole + 0.004, g.high + 0.0007], [hole - 0.0012, g.high], [hole - 0.0012, low]];
+  k.add(o, creased(new THREE.LatheGeometry(bush.map(([x, y]) => new THREE.Vector2(x, y)), 60)), k.mat('steel'), 0, 0, 0);
+  const face = k.badge(o, new THREE.RingGeometry(R * 0.36, in1 * 0.985, 72, 1), () => kilos(g.kg));
+  face.position.y = 0.0007;
+  face.rotation.x = -Math.PI / 2;
+  const put = ({ at }: Pick<Sample, 'at'>) => { const v = at.disc; o.position.set(v[0], v[1], v[2]); o.quaternion.set(v[3], v[4], v[5], v[6]); };
+  k.poses.push(put);
+  k.reach.push((s) => { put(s); o.updateMatrixWorld(true); return Array.from({ length: 12 }, (_, i) => new THREE.Vector3(R * Math.cos((i * Math.PI) / 6), low, R * Math.sin((i * Math.PI) / 6)).applyMatrix4(o.matrixWorld)); });
 }
 
 const FIST = 0.043, RIBS = 12, SEG = 48, FREE = 30; // половина кулака; рёбра стержня; граней вокруг; отрезков между кулаками
@@ -195,5 +239,5 @@ function texture(cv: HTMLCanvasElement) {
 }
 
 /** Всё, что собирает этот файл: вид снаряда → сборка. */
-export type HandworkGear = LeverBell | Sledgehammer | FlexBar;
-export const HANDWORK = { leverbell, sledgehammer, flexbar };
+export type HandworkGear = LeverBell | Sledgehammer | FlexBar | FatGrips | HubPlate;
+export const HANDWORK = { leverbell, sledgehammer, flexbar, fatgrips, hubplate };
