@@ -20,7 +20,7 @@ import { touch } from './lib/stretch-touch.mjs';
 import { drill, wave } from './lib/walks-drill.mjs';
 import { palmDown } from './lib/yoga-floor.mjs';
 import { inside } from './lib/yoga4.mjs';
-import { LONG, LOOSE, SIDES, V, Z, bisect, cm, fingers, flatOn, flip, flipQ, footLow, lerp, onFeet, part, rad, round, s5, say, stay, steady, table, trunk } from './lib/hamstretch.mjs';
+import { LONG, LOOSE, SIDES, V, bisect, cm, fingers, flatOn, flip, flipQ, footLow, lerp, onFeet, part, rad, round, s5, say, stay, steady, table, trunk } from './lib/hamstretch.mjs';
 import { F, behind, bump, early, handLow, kneeAbove, kneelLunge, late, onHips, onToes, liftLeg, raiseArm, sideArm, unroll } from './lib/quadstretch.mjs';
 
 /** Сгибатели бедра и прямая мышца растягиваются, остальные головки — слабее; ягодица этой ноги держит таз подкрученным. */
@@ -194,12 +194,12 @@ export const moves = {
 
   // Боком к стене, ладонь на ней, тело слегка наклонено к стене одной линией. Три движения подряд: «марш» обеими ногами, колено наружу, колено накрест
   'n1181': (fig, log) => {
-    const b = new Body(fig), H = openHand(fig, { spread: 5 }), WALL = 0.8, feet = { r: { x: 0.235, z: 0, yaw: 4 }, l: { x: -0.075, z: 0, yaw: 4 } }, S = 0.85, A = {};
+    const b = new Body(fig), H = openHand(fig, { spread: 5 }), WALL = 0.8, feet = { r: { x: 0.235, z: 0, yaw: 4 }, l: { x: -0.075, z: 0, yaw: 4 } }, S = 1, UP = [0, 26], A = {};
     b.hipsAt(V(-0.05, 0.75, 0)); for (const s of SIDES) { b.step(s, feet[s]); A[s] = b.joint('foot_' + s); }
     b.fingers.l = H.fingers;
     const palm = flatOn(H, 'l', V(WALL, 1.31, 0.02), V(-1, 0, 0), V(0, 1, 0.35)), knee = { flexion: 88, abduction: 3, rotation: 0, knee: 94, foot: -4 }, open = { flexion: 60, abduction: 46, rotation: 20, knee: 92, foot: -6 }, cross = { flexion: 82, abduction: -25, rotation: -4, knee: 88, foot: -6 };
     // время: марш правой (конец), марш левой, наружу, накрест, марш правой (начало)
-    const T0 = S, T1 = 3 * S, LONG_ = 3, T2 = T1 + LONG_, T3 = T2 + LONG_, TOTAL = T3 + S;
+    const T0 = S, T1 = 3 * S, LONG_ = 3.5, T2 = T1 + LONG_, T3 = T2 + LONG_, TOTAL = T3 + S;
     const hill = (t, a, c, d = 0.1) => { const m = (a + c) / 2, h = (c - a) / 2; return part(t, a, m - d * h) * (1 - part(t, m + d * h, c)); };
     const wR = (t) => Math.max(1 - part(t, 0.06, T0), part(t, T3, TOTAL - 0.06), hill(t, T1, T2, 0.3), hill(t, T2, T3, 0.3)), wL = (t) => hill(t, T0, T1, 0.12);
     const out = (t) => hill(t, T1 + 0.45, T2 - 0.45, 0.16), over = (t) => hill(t, T2 + 0.45, T3 - 0.45, 0.16), blend = (p, q, k) => Object.fromEntries(Object.keys(p).map((n) => [n, lerp(p[n], q[n], k)]));
@@ -213,7 +213,7 @@ export const moves = {
       const y = (s) => { hipHeight(b, s, A[s], 6); return b.shift.y; }, stand = 1 - r;
       b.shift.x += lerp(0.028, 0.006, stand) - b.hips().x; b.shift.z += high - b.hips().z;
       b.shift.y = lerp(y('l'), y('r'), stand);
-      l = { r: liftLeg(b, 'r', feet.r, blend(blend(knee, open, o), cross, x), r, 0.85), l: liftLeg(b, 'l', feet.l, knee, f, 0.85) };
+      l = { r: liftLeg(b, 'r', feet.r, blend(blend(knee, open, o), cross, x), r, 0.9, UP), l: liftLeg(b, 'l', feet.l, knee, f, 0.9, UP) };
       Object.assign(b.arm.l, { protraction: 2, elevation: 2 });
       a = armTo(b, 'l', { ...palm, pole: V(0.05, -1, -0.3) }, { straight: 4 });
     };
@@ -288,11 +288,11 @@ export const moves = {
   // Спиной к стойке: резина от её основания тянет правую лодыжку назад. Колено поднимается до прямого угла, корпус стоит ровно
   'n327': (fig, log) => {
     const b = new Body(fig), foot = { x: 0.06, z: 0, yaw: 5 }, free = { x: 0.09, z: 0.01, yaw: 4 }, POST = { kind: 'post', x: -0.09, z: -0.84, r: 0.026, height: 1.15 }, A = ankles(b, { l: foot }), UP = { flexion: 91, abduction: 1, rotation: 0, knee: 92, foot: 4 };
-    const rhythm = tempo([{ id: 'hold', dur: 1.1 }, { id: 'down', dur: 1.8 }, { id: 'touch', dur: 0.3 }, { id: 'up', dur: 1.2 }]);
+    const rhythm = tempo([{ id: 'hold', dur: 1.1 }, { id: 'down', dur: 1.9 }, { id: 'touch', dur: 0.3 }, { id: 'up', dur: 1.5 }]);
     let l;
     const body = (u) => {
       b.pitch = lerp(1, -1.5, u); b.pelvis = { flexion: lerp(1, -5, u), side_bend: lerp(0, -1.5, u) }; b.spine = { flexion: [2, 1.5, 1, 0, 0].map((v) => v * u), side_bend: [0.4, 0.4, 0.4, 0.3, 0].map((v) => v * u) }; b.neck = { flexion: lerp(-0.3, -1, u) };
-      l = onFeet(b, { l: foot }, A, { s: 'l', knee: 5, x: lerp(0.036, 0.062, u), z: b.arch(foot), times: 6, also: () => liftLeg(b, 'r', free, UP, u, 0.8) });
+      l = onFeet(b, { l: foot }, A, { s: 'l', knee: 5, x: lerp(0.036, 0.062, u), z: b.arch(foot), times: 6, also: () => liftLeg(b, 'r', free, UP, u, 0.9, [0, 26]) });
     };
     b.hipsAt(V(0.05, 0.86, 0)); body(1);
     const arms = onHips(b, { up: 0.185 }, log);
@@ -307,12 +307,12 @@ export const moves = {
   // Стойка на левой ноге: правая, согнутая в колене, поднимается до уровня таза и опускается; корпус ровный, голеностоп опорной ноги понемногу ловит равновесие
   'n1150': (fig, log) => {
     const b = new Body(fig), foot = { x: 0.045, z: 0, yaw: 6 }, free = { x: 0.085, z: 0.012, yaw: 5 }, A = ankles(b, { l: foot }), UP = { flexion: 88, abduction: 2, rotation: 0, knee: 90, foot: -6 };
-    const rhythm = tempo([{ id: 'hold', dur: 1.4 }, { id: 'down', dur: 1.6 }, { id: 'touch', dur: 0.3 }, { id: 'up', dur: 1.5 }]), TOTAL = rhythm.total, sway = (t) => { const p = (2 * Math.PI * t) / TOTAL; return [0.0045 * Math.sin(2 * p + 0.6) + 0.0025 * Math.sin(5 * p), 0.005 * Math.sin(3 * p + 1.9) + 0.002 * Math.sin(4 * p)]; };
+    const rhythm = tempo([{ id: 'hold', dur: 1.4 }, { id: 'down', dur: 1.6 }, { id: 'touch', dur: 0.3 }, { id: 'up', dur: 1.5 }]), TOTAL = rhythm.total, sway = (t) => { const p = (2 * Math.PI * t) / TOTAL; return [0.006 * Math.sin(2 * p + 0.6) + 0.003 * Math.sin(5 * p), 0.007 * Math.sin(3 * p + 1.9) + 0.003 * Math.sin(4 * p)]; };
     let l;
     const body = (u, t = 0) => {
-      const [x, z] = sway(t), w = lerp(0.035, 1, u);
-      b.pitch = -0.5 + 40 * z; b.roll = 30 * x; b.pelvis = { flexion: lerp(1, -4, u), side_bend: -1 }; b.spine = { flexion: [1.5, 1, 0.5, 0, 0].map((v) => v * u), side_bend: [-0.3, -0.3, -0.3, 0, 0].map((v) => v + 8 * x) }; b.neck = { flexion: -0.5 };
-      l = onFeet(b, { l: foot }, A, { s: 'l', knee: 5, x: 0.05 + x, z: b.arch(foot) + z, times: 6, also: () => liftLeg(b, 'r', free, UP, w, 0.8) });
+      const [x, z] = sway(t);
+      b.pitch = -0.5 + 40 * z; b.roll = 30 * x; b.pelvis = { flexion: lerp(1, -4, u) }; b.spine = { flexion: [1.5, 1, 0.5, 0, 0].map((v) => v * u), side_bend: [8, 8, 8, 0, 0].map((v) => v * x) }; b.neck = { flexion: -0.5 };
+      l = onFeet(b, { l: foot }, A, { s: 'l', knee: 5, x: 0.05 + x, z: b.arch(foot) + z, times: 6, also: () => liftLeg(b, 'r', free, UP, u, 0.9, [14, 34]) });
     };
     b.hipsAt(V(0.04, 0.86, 0)); body(1);
     const arms = onHips(b, { up: 0.18 }, log);
@@ -323,14 +323,14 @@ export const moves = {
 
   // Ходьба с высоким подниманием колен: бедро выше уровня таза, навстречу идёт другая рука, стопа ставится мягко
   'n1599': (fig, log) => {
-    const T = 1.6, off = 0.96, mid = off + (T - off) / 2, top = mid / T, ROAD = { kind: 'road', length: 1.8, width: 0.86, top: 0.014 };
-    const heel = (t) => (t < 0.18 ? 9 * (1 - t / 0.18) ** 2 * (1 + (2 * t) / 0.18) : 40 * Math.max(0, (t - off + 0.24) / 0.24) ** 2);
+    const T = 1.8, off = 1, mid = off + (T - off) / 2, top = mid / T, ROAD = { kind: 'road', length: 1.8, width: 0.86, top: 0.014 };
+    const heel = (t) => (t < 0.18 ? 9 * (1 - t / 0.18) ** 2 * (1 + (2 * t) / 0.18) : 40 * Math.max(0, (t - off + 0.26) / 0.26) ** 2);
     return drill(fig, log, {
-      period: T, speed: 0.5, ground: ROAD.top, cycles: 2, fps: 30, from: mid, x: 0.068, yaw: 5,
-      steps: [{ on: 0, off, z: 0, heel }], swings: [[[0.25, 54, 90, -44], [0.5, 106, 108, -8], [0.77, 56, 62, 0]]],
-      height: curve([[0.09, 0.862], [0.48, 0.882]], T / 2), sway: (t) => -0.024 * wave(t / T, off / 2 / T),
+      period: T, speed: 0.4, ground: ROAD.top, cycles: 2, fps: 30, from: mid, x: 0.068, yaw: 5,
+      steps: [{ on: 0, off, z: 0, heel }], swings: [[[0.22, 46, 80, -38], [0.46, 100, 104, -14], [0.68, 82, 90, -4], [0.87, 34, 34, -5]]],
+      height: curve([[0.05, 0.866], [0.5, 0.8845]], T / 2), sway: (t) => -0.024 * wave(t / T, off / 2 / T),
       pelvis: (t) => ({ flexion: -2, rotation: 5 * wave(t / T, top), side_bend: 2 * wave(t / T, top) }), trunk: { spine: [1, 1, 0, 0, 0], turn: (t) => -5 * wave(t / T, top), look: 2 },
-      arms: (t) => { const w = wave(t / T, top - 0.5); return { flexion: 6 + 40 * w, abduction: 9, rotation: -14, elbow: 78 + 9 * w, supination: -84, hand: 0, deviation: 0, protraction: 5 * w, elevation: -1 }; },
+      arms: (t) => { const w = wave(t / T, top - 0.5); return { flexion: 4 + 37 * w, abduction: 12, rotation: -13, elbow: 85 + 3 * w, supination: -84, hand: 0, deviation: 0, protraction: 4 * w, elevation: -1 }; },
       levels: { iliacus: 1, psoas_major: 1, rectus_femoris: 0.9, vastus_lateralis: 0.6, vastus_medialis: 0.6, gluteal: 0.5, calves: 0.5, soleus: 0.5, abs: 0.5 }, gear: (loop) => [{ ...ROAD, loop, marks: 4 }],
     });
   },

@@ -1,10 +1,11 @@
 // Растяжка сгибателей и передней поверхности бедра: выпад с коленом на коврике и на весу, стопа на скамье; руки на поясе, на бедре, над головой.
 // Мир: y вверх, пол y = 0, лицом к +z; правая сторона — x < 0 и работает она. Углы — в градусах, длины — в метрах.
 import { V, lerp, rad } from './kit.mjs';
-import { SIDES, X, Y, Z, cm, flip, flipQ } from './body.mjs';
+import { Y, Z, flipQ } from './body.mjs';
 import { onBall } from './calves-raise.mjs';
 import { onWaist } from './calves3-hold.mjs';
 import { armTo } from './flow-limbs.mjs';
+import { part, s5 } from './hamstretch.mjs';
 import { palmOn } from './stretch2-skin.mjs';
 import { bisect, table } from './yoga4.mjs';
 import { F, SHIN, THIGH, kneel, shinDown } from './yoga-floor.mjs';
@@ -66,16 +67,20 @@ export function sideArm(b, turn, k, { a = [10, 177], bend = [14, 16], fore = [0.
 }
 
 /**
- * Нога s между опорой и поднятым положением: w = 0 — стоит на месте foot, 1 — поднята под углами up = { flexion, abduction, rotation, knee, foot } (считаются как у правой ноги).
- * Колено сгибается чуть раньше бедра (lead меньше 1), поэтому носок не цепляет пол. Возвращает то же, что Body.step.
+ * Нога s между стойкой и поднятым положением: w = 0 — стоит на стопе foot, 1 — поднята под углами up = { flexion, abduction, rotation, knee, foot } (отведение для любой ноги — наружу).
+ * Голень сгибается чуть раньше бедра (lead меньше 1), поэтому стопа не метёт пол. heel = [в стойке, при отрыве] — на сколько ° поднята пятка: нога отрывается от пола с носка
+ * и встаёт тоже с носка, а подушечка до отрыва стоит на месте. Возвращает то же, что Body.step.
  */
-export function liftLeg(b, s, foot, up, w, lead = 0.75) {
-  const l = b.step(s, foot);
-  if (w <= 0) return l;
-  const a = b.leg[s], to = (n, o) => { const q = b.rig.compose(b.id(`${n}_r`), o); return s === 'r' ? q : flipQ(q); }, k = w ** lead;
+export function liftLeg(b, s, foot, up, w, lead = 0.75, heel = null) {
+  // w идёт по той же кривой, что и время фазы: x — доля времени. Сначала отрывается пятка, потом уходит вверх вся нога
+  const x = w <= 0 ? 0 : w >= 1 ? 1 : bisect((v) => s5(v) - w, 0, 1, 24), g = heel ? part(x, 0.1, 1) : w;
+  const l = b.step(s, heel ? { ...foot, heel: lerp(...heel, part(x, 0, 0.42)) } : foot);
+  if (g <= 0) return l;
+  const a = b.leg[s], to = (n, o) => { const q = b.rig.compose(b.id(`${n}_r`), o); return s === 'r' ? q : flipQ(q); }, k = g ** lead;
   b.leg[s] = {
-    thigh: { quat: a.thigh.quat.clone().slerp(to('thigh', { flexion: up.flexion, abduction: up.abduction ?? 0, rotation: up.rotation ?? 0 }), w) },
-    shin: { flexion: lerp(a.shin.flexion, up.knee, k) }, foot: { quat: a.foot.quat.clone().slerp(to('foot', { dorsiflexion: up.foot ?? 0 }), k) }, toes: {},
+    thigh: { quat: a.thigh.quat.clone().slerp(to('thigh', { flexion: up.flexion, abduction: up.abduction ?? 0, rotation: up.rotation ?? 0 }), g) },
+    shin: { flexion: lerp(a.shin.flexion, up.knee, k) }, foot: { quat: a.foot.quat.clone().slerp(to('foot', { dorsiflexion: up.foot ?? 0 }), k) },
+    toes: a.toes.quat ? { quat: a.toes.quat.clone().slerp(to('toes', {}), part(x, 0.2, 0.75)) } : {},
   };
   return l;
 }
@@ -92,4 +97,4 @@ export function behind(b, { x, y = F, yaw = 5 }, tilt, knee) {
 }
 /** Самая низкая точка колена правой ноги над уровнем y, м. */
 export const kneeAbove = (b, y = F) => b.gap(b.patch('колено r снизу', /^(shin(_ease\d)?|thigh_ease2)_r$/), Y, y);
-export { F, SIDES, SHIN, THIGH, X, Y, Z, cm, flip, flipQ };
+export { F };
