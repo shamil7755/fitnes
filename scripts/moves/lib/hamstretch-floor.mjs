@@ -4,7 +4,7 @@ import { bisect, floorText, layLeg, lieDown, matUnder, skinText, table } from '.
 import { X, Y, Z, flip, flipQ, spin } from './body.mjs';
 import { V, deg, rad } from './kit.mjs';
 import { legShell } from './stretch2-skin.mjs';
-import { flatLeg, kneel, shinDown } from './yoga-floor.mjs';
+import { shinDown } from './yoga-floor.mjs';
 
 /** Верх коврика. */
 export const F = 0.012;
@@ -59,12 +59,17 @@ export function seatedFour(b, shape, { point = 8, bend = 5 } = {}, log) {
 export function splitLegs(b, { a, z, rise = 0.042, bend = 4, point = 14, roll = 4, x = 0.075, back = 0.09, drop = 27 }) {
   const c = Math.cos(rad(a)), s = Math.sin(rad(a));
   for (let i = 0; i < 2; i++) { const w = b.world(), h = b.hips(w), t = b.joint('thigh_l', w), L = Math.sqrt(0.4223 ** 2 - (t.x - back) ** 2); b.hipsAt(V(h.x, h.y - t.y + F + rise + L * c, h.z - t.z + z + L * s)); }
-  const front = layLeg(b, 'r', { x, bend, point, roll }), rear = kneel(b, 'l', shinDown(b.fig, { x: back, z, drop, knee: rise + 0.002, ankle: 0.033 }));
-  return { front, rear };
+  const front = layLeg(b, 'r', { x, bend, point, roll }), g = shinDown(b.fig, { x: back, z, drop, knee: rise + 0.002, ankle: 0.033 });
+  // колено всегда смотрит вниз: у почти прямой ноги направление «таз — колено» уже ничего не значит, и нога крутилась бы вокруг себя
+  const rear = b.legTo('l', { p: flip(g.A), q: flipQ(g.q), toes: flipQ(g.toes), pole: V(0, -1, 0) });
+  return { front, rear: { ...rear, off: b.joint('shin_l').distanceTo(flip(g.K)) * 1000 } };
 }
-/** На какой высоте должен стоять сустав левого колена, чтобы кожа колена только касалась коврика (бедро выше него в коврик вдавливается). set(rise) ставит ноги. */
-export function kneeRise(b, set) {
-  const skin = b.patch('колено l снизу', /^(shin|thigh)(_ease\d)?_l$/, (p, n) => n[2] > 0.2 && p[1] < 0.5 && p[1] > 0.3);
-  return bisect((r) => { set(r); return b.gap(skin, Y, F) + 0.004; }, 0.02, 0.13, 12);
+/**
+ * На какой высоте должен стоять сустав левого колена, чтобы кожа колена вдавилась в коврик на sink. a — отклонение бедра от отвеса, как в splitLegs, set(rise) ставит ноги.
+ * Выше прямой «таз — голеностоп» колено не поднимается: иначе нога согнулась бы в обратную сторону.
+ */
+export function kneeRise(b, set, a, sink = 0.004) {
+  const skin = b.patch('колено l снизу', /^(shin|thigh)(_ease\d)?_l$/, (p, n) => n[2] > 0.2 && p[1] < 0.5 && p[1] > 0.3), top = Math.min(0.12, 0.033 + 0.3995 * Math.sin(rad(88.4 - a))), f = (r) => { set(r); return b.gap(skin, Y, F) + sink; };
+  return f(top) <= 0 ? top : bisect(f, 0.015, top, 12);
 }
-export { THREE, X, Y, Z, bisect, flatLeg, flip, flipQ, floorText, layLeg, lieDown, matUnder, rad, skinText, table };
+export { THREE, X, Y, Z, bisect, flip, flipQ, floorText, layLeg, lieDown, matUnder, rad, skinText, table };

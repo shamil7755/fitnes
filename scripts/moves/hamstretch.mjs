@@ -215,12 +215,12 @@ export const moves = {
 
   // Стоя: голова, шея, грудь, поясница и только потом таз уходят вперёд один за другим; руки висят, внизу ладони ложатся на пол. Назад — в обратном порядке
   'n1274': (fig, log) => {
-    const b = new Body(fig), H = openHand(fig, { spread: 3 }), f = { x: 0.09, z: 0, yaw: 5 }, feet = { r: f, l: f }, A = ankles(b, feet), arch = b.arch(f), DOWN = 5.2, STAY = 1.5, STAND = 1.1, FROM = 0.6;
+    const b = new Body(fig), H = openHand(fig, { spread: 3 }), f = { x: 0.09, z: 0, yaw: 5 }, feet = { r: f, l: f }, A = ankles(b, feet), arch = b.arch(f), DOWN = 5.2, STAY = 1.2, STAND = 1, FROM = 0.6, tilt = (w) => part(w, 0.45, 1.16) / part(1, 0.45, 1.16);
     const SPINE = [13, 15, 16, 15, 12], WHEN = [[0.4, 0.8], [0.32, 0.7], [0.24, 0.6], [0.16, 0.5], [0.1, 0.42]], NECK = [[0.06, 0.32, 13], [0.03, 0.28, 12], [0, 0.24, 9]], P = V(-0.175, H.lift - 0.001, 0.2);
     let l, r, deep = 88;
     const body = (w, air = 0) => {
       const calm = part(w, 0.55, 0.95); // внизу шея расслаблена и просто висит
-      b.pitch = deep * part(w, 0.46, 1); b.pelvis = { flexion: 0 };
+      b.pitch = deep * tilt(w); b.pelvis = { flexion: 0 }; // таз идёт последним и у самого низа не замирает раньше времени
       b.spine = { flexion: SPINE.map((v, i) => v * part(w, ...WHEN[i]) - (i > 1 ? 0.5 * air : 0)) }; b.neck = { flexion: NECK.map(([a, c, v]) => v * part(w, a, c) * (1 - 0.6 * calm)) };
       for (const s of SIDES) Object.assign(b.arm[s], { protraction: lerp(-2, 11, part(w, 0.08, 0.6)), elevation: lerp(0, 4, part(w, 0.3, 1)) });
       l = onFeet(b, feet, A, { knee: lerp(4, 6, w), z: arch + lerp(0, 0.022, w) });
@@ -297,11 +297,11 @@ export const moves = {
     const at = Object.fromEntries(SIDES.map((s) => [s, held[s].follow()])), curl = Object.fromEntries(SIDES.map((s) => [s, held[s].fingers]));
     let r;
     const arms = (u) => {
-      const a = rad(lerp(78, -34, steady(u / 0.93, 0.25))), k = part(u, 0.36, 0.93), clear = part(u, 0.4, 0.66) * (1 - part(u, 0.86, 0.936)); // ладони подходят к стопе сбоку и к голени сверху, а не сквозь них
+      const a = rad(lerp(78, -34, steady(u / 0.93, 0.25))), k = part(u, 0.36, 0.93), clear = (from) => part(u, 0.4, 0.66) * (1 - part(u, from, 0.94)); // ладони подходят к стопе сбоку и к голени сверху, а не сквозь них
       r = SIDES.map((s) => {
-        const m = s === 'r' ? 1 : -1, dir = V(-m * lerp(0.05, 0, u), Math.sin(a), Math.cos(a)).normalize(), S = b.joint('upper_arm_' + s), p = within(S, S.clone().add(dir.clone().multiplyScalar(0.506)).lerp(at[s].p, k).addScaledVector(s === 'r' ? V(-0.055, 0.01, 0) : V(0.02, 0.06, 0), clear), 0.512);
+        const m = s === 'r' ? 1 : -1, dir = V(-m * lerp(0.05, 0, u), Math.sin(a), Math.cos(a)).normalize(), S = b.joint('upper_arm_' + s), p = within(S, S.clone().add(dir.clone().multiplyScalar(0.506)).lerp(at[s].p, k).addScaledVector(...(s === 'r' ? [V(-0.052, 0.01, 0), clear(0.86)] : [V(0.02, 0.055, 0), clear(0.83)])), 0.512);
         const free = palmOn(H, s, V(-m, 0.25 * Math.cos(a), -0.25 * Math.sin(a)).normalize(), dir), q = free.slerp(at[s].q, part(u, 0.3, 0.9)), pole = V(-m * 0.8, -0.35 - 0.3 * Math.cos(a), -0.35 + 0.8 * Math.sin(a)).lerp(E[s], k);
-        b.fingers[s] = fingers(LONG, curl[s], part(u, 0.82, 0.935));
+        b.fingers[s] = fingers(LONG, curl[s], part(u, 0.75, 0.95));
         return armTo(b, s, { p, q, pole }, { straight: 3 });
       });
     };
@@ -393,8 +393,9 @@ export const moves = {
     const body = (u, air = 0) => { trunk(b, T, u, air); if (lean) b.pitch = lean(u)[0]; legs(u); };
     const arms = (u) => { b.fingers.r = b.fingers.l = fingers(LONG, H.fingers, part(u, 0.3, 0.9)); r = armTo(b, 'r', { ...palm(u), pole: V(-0.75, 0, -0.65) }, { straight: 3 }); b.mirror('r', ['arm']); };
     b.hipsAt(V(0, 0.45, -0.24)); trunk(b, T, 1);
-    deep = bisect((a) => { deep = a; const h = kneeRise(b, (v) => legs(1, v)); legs(1, h); return b.gap(low, Y, F) + 0.007; }, 70, 90, 10);
-    rise = (() => { const t = table(7, (u) => { trunk(b, T, u); return [kneeRise(b, (v) => legs(u, v))]; }); return (u) => t(u)[0]; })();
+    const angle = (u) => lerp(11, deep, u), touch = (u) => kneeRise(b, (v) => legs(u, v), angle(u), lerp(0.004, 0.009, u));
+    deep = bisect((a) => { deep = a; legs(1, touch(1)); return b.gap(low, Y, F) + 0.006; }, 72, 86.5, 11);
+    rise = (() => { const t = table(7, (u) => { trunk(b, T, u); return [touch(u)]; }); return (u) => t(u)[0]; })();
     // наклон корпуса такой, чтобы почти прямые руки всё время доставали до коврика
     const solve = () => { const t = table(8, (u) => { const p = bisect((v) => { trunk(b, T, u); b.pitch = v; legs(u); arms(u); return b.joint('upper_arm_r').distanceTo(palm(u).p) - REACH; }, 15, 88, 12); return [p]; }); lean = t; };
     solve();
