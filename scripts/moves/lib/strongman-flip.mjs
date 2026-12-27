@@ -13,8 +13,8 @@ export function tyre(R, W) {
   const place = (a) => { if (a <= HALF) return { y: h * Math.cos(a) + R * Math.sin(a), z: D + h * Math.sin(a) - R * Math.cos(a), a }; const f = a - HALF; return { y: R * Math.cos(f) + h * Math.sin(f), z: D + W + R * Math.sin(f) - h * Math.cos(f), a }; };
   const out = ({ y, z, a }, x, v, u) => V(x, y + v * Math.cos(a) - u * Math.sin(a), z + v * Math.sin(a) + u * Math.cos(a));
   const turn = (a, x, v, u) => V(x, v * Math.cos(a) - u * Math.sin(a), v * Math.sin(a) + u * Math.cos(a));
-  // сечение: [расстояние от оси, вдоль оси]
-  const hole = R * 0.52, low = [[hole, -h * 0.62], [hole + 0.02, -h * 0.8], [R * 0.72, -h], [R * 0.88, -h * 0.97], [R - 0.03, -h * 0.86], [R - 0.008, -h * 0.72]], ring = [...low, ...low.map(([p, v]) => [p, -v]).reverse()];
+  // сечение вместе с грунтозацепами: [расстояние от оси, вдоль оси]
+  const hole = R * 0.52, low = [[hole, -h * 0.62], [hole + 0.02, -h * 0.8], [R * 0.72, -h], [R * 0.88, -h * 0.97], [R - 0.012, -h * 0.955], [R - 0.001, -h * 0.93]], ring = [...low, ...low.map(([p, v]) => [p, -v]).reverse()];
   /** От точки мира до резины, м; минус — внутри. */
   const far = (P, p) => {
     const dy = p.y - P.y, dz = p.z - P.z, c = Math.cos(P.a), s = Math.sin(P.a), v = dy * c + dz * s, u = dz * c - dy * s, q = Math.hypot(p.x, u);
