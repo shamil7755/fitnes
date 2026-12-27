@@ -313,7 +313,7 @@ function ropeClimb(fig, log, { stride = 0.43, high = 2.06, gap = 0.2, bar = 2.9,
  * lean — наклон тела наверху и внизу от отвеса, °; top — высота тумбы; z — где над ней висит канат; count — сколько перехватов в одну сторону, slot — сколько длится один, с;
  * near — на каком расстоянии от плеч по канату берётся кисть: стоя и когда тело откинулось, м; first и final — где правая и левая кисть наверху и внизу; stay — паузы внизу и наверху, с.
  */
-function ropeLean(fig, log, { lean = [12, 81], top = 0.45, z = 0.12, count = 8, slot = 0.52, near = [-0.05, 0.17], first = [0.3, 0.12], final = [0.37, 0.25], stay = [0.6, 0.5], spare = 0.08, levels }) {
+function ropeLean(fig, log, { lean = [12, 81], top = 0.45, z = 0.12, count = 8, slot = 0.52, near = [-0.03, 0.235], first = [0.3, 0.12], final = [0.37, 0.25], stay = [0.6, 0.5], spare = 0.08, levels }) {
   const H = R.ropeHand(fig, log), b = new Body(fig, H()), r = R.LINE.r, A = V(0, R.LINE.bar - R.LINE.eye, z), heel = b.patch('heel', /^foot_r/, (q) => q[2] < 0.05), CONTACT = 0.035, go = count * slot, total = Math.round((stay[0] + stay[1] + 2 * go) * 15) / 15;
   const down1 = (t) => (t < stay[0] ? 1 : t < stay[0] + go ? 1 - (t - stay[0]) / go : t < total - go ? 0 : (t - total + go) / go); // доля пути вниз: 0 — стоя, 1 — внизу
   const ease = (x) => { const e = 0.16, v = 1 / (1 - e), y = Math.min(x, 1 - x), q = y < e ? (v * y * y) / (2 * e) : v * (y - e / 2); return x < 0.5 ? q : 1 - q; };
@@ -330,12 +330,12 @@ function ropeLean(fig, log, { lean = [12, 81], top = 0.45, z = 0.12, count = 8, 
     for (let i = 0; i < 2; i++) { b.shift.y += top - 0.004 - b.gap(heel, Y, 0); const w = b.world(), m = w[b.id('foot_r')]; b.shift.z += CONTACT - (b.joint('foot_r', w).z + under.clone().transformDirection(m.clone().multiply(rest)).z * under.length()); }
   };
   // куда тянет канат: стоя он висит перед грудью, у откинувшегося тела идёт к верху груди
-  const aimed = (a) => { const { up, n } = axes(a), S = b.joint('upper_arm_r').add(b.joint('upper_arm_l')).multiplyScalar(0.5), Q = S.addScaledVector(n, lerp(0, 0.26, part(a, 50, lean[0]))).addScaledVector(up, -0.08 * part(a, 20, 60)), d = Q.sub(A), D = d.length(); return { up, n, D, d: d.divideScalar(D) }; };
+  const aimed = (a) => { const { up, n } = axes(a), S = b.joint('upper_arm_r').add(b.joint('upper_arm_l')).multiplyScalar(0.5), Q = S.addScaledVector(n, lerp(0.055, 0.26, part(a, 66, lean[0]))).addScaledVector(up, -0.08 * part(a, 20, 60)), d = Q.sub(A), D = d.length(); return { up, n, D, d: d.divideScalar(D) }; };
   const angle = (x) => lerp(lean[0], lean[1], ease(x)), D = Array.from({ length: 81 }, (_, i) => { body(angle(i / 80)); return aimed(angle(i / 80)).D; }), deep = (x) => { const i = Math.min(79, Math.max(0, Math.floor(x * 80))); return lerp(D[i], D[i + 1], x * 80 - i); };
   // перехваты по пути вниз: правая первой
   const marks = { r: [D[0] - first[0]], l: [D[0] - first[1]] }, moves = [], W = 1.3 / (count + 0.3), next = (1 - W) / (count - 1); // W — доля пути на один перехват: следующая кисть начинает раскрываться, когда эта уже берётся
   for (let i = 0; i < count; i++) {
-    const s = i % 2 ? 'l' : 'r', o = i % 2 ? 'r' : 'l', x = i * next + W, to = i < count - 2 ? Math.max(deep(x) - lerp(near[0], near[1], part(angle(x), 16, 46)), marks[o].at(-1) + 0.12) : D[80] - final[i - count + 2];
+    const s = i % 2 ? 'l' : 'r', o = i % 2 ? 'r' : 'l', x = i * next + W, to = i < count - 2 ? Math.max(deep(x) - lerp(near[0], near[1], part(angle(x), 14, 40)), marks[o].at(-1) + 0.12) : D[80] - final[i - count + 2];
     moves.push({ s, from: marks[s].at(-1), to, was: marks[o].at(-1), at: i * next, w: W });
     marks[s].push(to);
   }
@@ -358,7 +358,7 @@ function ropeLean(fig, log, { lean = [12, 81], top = 0.45, z = 0.12, count = 8, 
     for (const s of SIDES) {
       const q = g[s], m = s === 'r' ? -1 : 1, far = long - q.s, p = A.clone().addScaledVector(d, q.s).add(V(m * 0.085 * q.out, 0, 0)).addScaledVector(feet, 0.03 * q.out);
       b.grasp(H(1 - part(far, -0.25, 0.2), q.open), [s]);
-      e[s] = { error: iters ? R.hold(b, s, { p, d, pole: V(m * 0.4, 0, 0).addScaledVector(d, 0.7).addScaledVector(feet, 0.9), free: q.out, lim: { supination: [-150, 10] } }, iters).error : 0, p, far };
+      e[s] = { error: iters ? R.hold(b, s, { p, d, pole: V(m * 0.9, 0, 0).addScaledVector(d, 0.7).addScaledVector(feet, 0.85), free: q.out, lim: { supination: [-150, 10] } }, iters).error : 0, p, far };
     }
     return { x, a, g, d, e, up, n, p: { r: e.r.p, l: e.l.p } };
   };
