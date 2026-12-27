@@ -19,6 +19,7 @@ Read `GUIDE.md` first; everything there holds except what is said here. The owne
 5. **Judge the motion, not only the ends:** `node scripts/moves/strip.mjs .shots/strip <ids or pack> --name=<pack>` prints ten moments of the whole loop per exercise, one line each (18 moves take 8 seconds). Look for jerks, detours of the hands or the bar, lost contact, limbs that pass through each other.
 6. `node scripts/moves/frame.mjs <ids or pack>` tells whether gear or body leaves the frame at any moment (the frame is fitted to the body and to the gear during `up`). Cure: `fit: [seconds]` in `extra`, next to `levels`. `ready.mjs` runs it too.
 7. Texts for the whole pack; `pictures.mjs`, `clash.mjs`, `ready.mjs` with all ids in one command each. Commit after each family, not only at the end.
+   `clash.mjs` compares only the body with the gear. For free weights that come near each other, a bench or a rack, also run `node scripts/moves/gear.mjs n<id>…`: it finds one piece of gear inside another. Ignore its lines about cables, bands, chains, and plates on guide rods: those touch by design.
 
 One heavy command at a time. A pack normally takes 40–70 of your steps.
 
