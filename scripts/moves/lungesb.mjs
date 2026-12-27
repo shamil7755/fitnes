@@ -1,13 +1,14 @@
 // Выпады и зашагивания: в движении, назад с платформы, в сторону, с опорой, на петлях, в машине Смита; русский твист с касанием пола.
-import { V, round } from './lib/kit.mjs';
-import { Body, Y, along, at, cm, elbowTo } from './lib/body.mjs';
+import { V, round, tempo } from './lib/kit.mjs';
+import { Body, X, Y, along, at, cm, elbowTo } from './lib/body.mjs';
 import { otherSide } from './lib/crunches.mjs';
 import { gripFor } from './lib/grip.mjs';
 import { legLevels } from './lib/lunge-kit.mjs';
-import { atChest, onWaist } from './lib/lunges2-arms.mjs';
+import { atChest, onWaist, swinging } from './lib/lunges2-arms.mjs';
 import { walking } from './lib/lunges2-walk.mjs';
 import { barOnBack } from './lib/squat-body.mjs';
 import { railJump, sideLunge, splitSquat } from './lib/lungesb-split.mjs';
+import { oneLegStep, stepDrive } from './lib/lungesb-box.mjs';
 import { barred, edgeRow, stepping, withRod } from './lib/lungesb-step.mjs';
 import { trxSplit } from './lib/lungesb-trx.mjs';
 
@@ -119,6 +120,37 @@ export const moves = {
       b, set: hands.set, F: 'r', foot: { x: 0.085, z: 0, yaw: 6 }, loop: { height: 0.46, z: [-0.83, -0.63], x: 0.1 }, anchor: [2.2, -0.73], mast: -1.23, base: [-1.47, -0.12], half: 0.42,
       T: { knee: [100, 13], lean: [26, 8], neck: [-7, -2], drop: [24, 42], curl: [32, 50], side: 0.045, share: [0.66, 0.81], gap: 0.075 },
       rhythm: [{ id: 'touch', dur: 0.3 }, { id: 'up', dur: 1.4 }, { id: 'top', dur: 0.4 }, { id: 'down', dur: 2.1 }], levels: legLevels({ quads: 1, glute: 0.9, medius: 0.5, hams: 0.4, inner: 0.35 }, 'r'),
+    });
+  },
+  // Правая стопа на высоком ящике, левая висит за его краем и не помогает; левая рука держит ленту, которая висит на раме
+  'n684': (fig, log) => {
+    const { b, hands } = onWaist(fig, log), top = 0.58, foot = { x: 0.07, z: 0, y: top, yaw: 5, pole: V(-0.12, 0, 1) }, back = -0.08, cage = { kind: 'powercage', half: 0.58, front: 0.45, back: -0.78, height: 2.45, hook: 1.3, stop: 0.3 };
+    const R = 0.0165, P = V(0.17, 1.66, 0.44), pole = V(0.5, -1, -0.3), beam = V(P.x, cage.height - 0.035, cage.front);
+    let held;
+    b.shift.y = top;
+    // правая кисть на поясе, левая держит нижний конец ленты
+    const set = () => {
+      hands.set(); b.fingers.r ??= {};
+      if (held) b.arm.l = { ...held }; else { b.grasp({ ...gripFor(fig, 0.011, 6, log), slant: 6 }, ['l']); b.aimAt('l', P.clone().add(V(0, 0, -0.07)), pole, 0); }
+      b.reach('l', (h) => [at(h.hold, P, 3000), along(h.dir, X, 40), elbowTo(h, pole, 30)], { iters: held ? 25 : 200, wrist: -10 });
+      held = { ...b.arm.l };
+    };
+    const res = oneLegStep(fig, log, {
+      b, set, foot, back, gap: 0.025, T: { knee: [120, 6], lean: [43, 3], spine: [0.8, -0.3], neck: [-9, -1], leg: [-4, -11], bend: [17, 32], toe: [-6, -18] }, over: { x: -0.004, z: [-0.01, 0] },
+      rhythm: tempo([{ id: 'touch', dur: 0.4 }, { id: 'up', dur: 1.7 }, { id: 'top', dur: 0.5 }, { id: 'down', dur: 2.3 }]), levels: legLevels({ quads: 1, glute: 1, medius: 0.5, hams: 0.45, inner: 0.35 }, 'r'),
+      gear: () => [cage, { kind: 'squatbox', top, width: 0.5, depth: 0.42, z: round(back + 0.42) }, { kind: 'band', loop: true, over: [{ at: [beam.x, beam.y, beam.z, 0, 0, -Math.SQRT1_2, Math.SQRT1_2].map((v) => round(v, 1e5)), r: R }, { fist: 'l' }], width: 0.034, thick: 0.0045, rest: 1.52 }],
+    });
+    log(`рука: ${b.text('l')}, мимо ленты до ${(Math.max(...res.frames.map((f) => b.hand('l', f.world).hold.distanceTo(P))) * 1000).toFixed(2)} мм`);
+    return res;
+  },
+  // Шаг на платформу, стоя на ней — колено второй ноги вверх, шаг обратно; ноги меняются
+  'n794': (fig, log) => {
+    const top = 0.37;
+    return stepDrive(fig, log, {
+      ...swinging(fig), top, floor: 0.45, up: { z: 0.36, y: top + 0.49 }, edge: -0.085, lean: [2, 24, 2],
+      W: { hold: 0.55, down: 1.6, off: 1.85, land: 2.7, step: 2.85, on: 3.75, lift: 4.05, end: 5.15 },
+      phases: (w) => [['top', w.hold], ['down', w.land - w.hold], ['touch', w.step - w.land], ['up', w.end - w.step]],
+      levels: { quads: 1, glute: 1, medius: 0.5, hams: 0.4, inner: 0.3, calf: 0.3 }, gear: () => [{ kind: 'stepbox', top, width: 0.56, depth: 0.42, at: [0, 0.125] }],
     });
   },
 };
