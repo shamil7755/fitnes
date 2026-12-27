@@ -10,7 +10,7 @@ import { SIDES, type Kit, type P3, type Side } from './kit';
  * x — место на втулке от середины грифа; drop — на сколько ниже оси грифа цепь перекинута: 0 — прямо через втулку, иначе через карабин тонкой основной цепи;
  * links — звеньев в одном конце; floor — путь каждого конца по полу справа, от свободного звена к подвесу, м. Первый конец уходит вниз со стороны ног, второй — со стороны головы.
  */
-export interface BarChains { kind: 'barchains'; x: number; drop: number; links: number; floor: P3[][] }
+export interface HeavyChains { kind: 'heavychains'; x: number; drop: number; links: number; floor: P3[][] }
 /**
  * Рукояти блока, на каждой висит цепь до пола. r — радиус рукояти; lean — на сколько ° скоба отклонена от отвеса к голове: отвесно она легла бы на предплечье;
  * links и floor — как у цепей на штанге, но конец один.
@@ -137,7 +137,7 @@ function chain(k: Kit, m: THREE.Material, side: Side, links: number, floor: P3[]
 /** Лежащая цепь в кадре: точки её пути с запасом на половину звена. */
 const lying = (ways: Lane[]) => ways.flatMap((w) => w.p.filter((_, i) => i % 3 === 0).flatMap((p) => [V(p.x - 0.02, 0, p.z - 0.02), V(p.x + 0.02, 0, p.z + 0.02)]));
 
-export function barchains(k: Kit, g: BarChains) {
+export function heavychains(k: Kit, g: HeavyChains) {
   const R = g.drop ? IN_SNAP : OVER, top = V();
   const sides = SIDES.map((s) => {
     const heavy = chain(k, k.mat('steel', s), s, g.links, g.floor, R), own = new THREE.Group();
@@ -272,5 +272,5 @@ export function bandrack(k: Kit, g: BandRack) {
 }
 
 /** Всё, что собирает этот файл: вид снаряда → сборка. */
-export type ChainbenchGear = BarChains | ChainHandles | TubePress | BandRack;
-export const CHAINBENCH = { barchains, chainhandles, tubepress, bandrack };
+export type ChainbenchGear = HeavyChains | ChainHandles | TubePress | BandRack;
+export const CHAINBENCH = { heavychains, chainhandles, tubepress, bandrack };

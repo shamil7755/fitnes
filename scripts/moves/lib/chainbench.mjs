@@ -67,7 +67,7 @@ export function chains(bar, { x, drop = 0, lie = 0.26 }, log) {
   const R = drop ? IN_SNAP : OVER, turn = (R * Math.PI) / 2, top = Math.max(...bar.map(([y]) => y)) - drop - LIE, links = Math.ceil((top + turn + lie + 0.015) / LINK);
   const hang = (e) => bar.map(([y, z]) => V(-x, y - drop, z + e * R)), near = heap({ links, turn, hang: hang(-1), shift: [0.034, -0.01], tail: [0.12, -0.5], seed: 3 }, log);
   const far = heap({ links, turn, hang: hang(1), shift: [-0.042, 0.01], tail: [-0.42, -0.24], seed: 8, under: near }, log);
-  return { kind: 'barchains', x, drop, links, floor: [far, near] };
+  return { kind: 'heavychains', x, drop, links, floor: [far, near] };
 }
 /** Цепь на рукояти блока: hang — низ карабина по кадрам, lie — сколько метров лежит на полу, когда руки наверху. */
 export function handleChain(hang, { lie = 0.28, tail, seed = 5 }, log) {
