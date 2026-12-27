@@ -92,7 +92,7 @@ export function getup(fig, log, { hold, gear, levels, squat = false, first = 0, 
   const rhythm = shifted({ total, phases: [['touch', 0, LOW], ['up', LOW, LOW + up], ['top', LOW + up, LOW + up + HIGH], ['down', LOW + up + HIGH, total]].map(([id, a, z]) => ({ id, from: round(a), to: round(z) })), u: () => 0 }, from), rows = [];
   pose(keys[0]); b.ready = false; arms(turnOf, E0.clone().sub(L()));
   for (let t = 0; t < up; t += 1 / 15) { way.prepare?.(t, at); at(t); }
-  const parts = { таз: under, 'левая стопа': b.patch('footL', /^(foot|toes)_l/), 'левый локоть': b.patch('elbowL', /^(forearm|upper_arm)_l/), спина: b.patch('backL', /^(spine|scapula|clavicle)/) };
+  const parts = { таз: under, 'левая стопа': b.patch('footL', /^(foot|toes)_l/), 'левое колено': b.patch('kneeL', /^(thigh|shin)_l/), 'левый локоть': b.patch('elbowL', /^(forearm|upper_arm)_l/), спина: b.patch('backL', /^(spine|scapula|clavicle)/) };
   const res = cycle(b, log, { rhythm, levels, grips: 'r', gear: (f, tracks) => gear(b, f, tracks), pose: (_, t) => { const s = where((t + from) % total), r = at(s); rows.push({ s, r, low: Object.values(parts).map((p) => cm(b.gap(p, Y, MAT))), z: ((c) => `${cm(c.x)};${cm(c.z)}`)(b.com([[share, bell()]])) }); return {}; } });
   const miss = (r) => Math.max(r.arm.miss, ...r.legs.map((l) => l.miss));
   log(`ход (колени, левый локоть; до пола: ${Object.keys(parts).join(', ')}; центр тяжести x;z): ` + rows.slice(-Math.round(total * 15)).slice(0, Math.round((up - first) * 15)).filter((_, i) => i % 4 === 0).map(({ s, r, low, z }) => `${s.toFixed(1)}с ${r.legs.map((l) => l.knee.toFixed(0)).join('/')} ${r.arm.bend.toFixed(0)} ${low.join('/')} ${z}${miss(r) > 0.5 ? ` НЕ ДОСТАЁТ ${miss(r).toFixed(0)} мм` : ''}`).join('; '));
@@ -101,7 +101,7 @@ export function getup(fig, log, { hold, gear, levels, squat = false, first = 0, 
 
 /** Через выпад: таз вверх, левая нога проходит под ним и встаёт на колено, корпус выпрямляется, голень и таз поворачиваются вперёд, встать. */
 function viaLunge({ b, foot, W, heel, OUT, hipL, L, bell, girdle, arms, fit, key, reached, upright, turnOf, BACK, SIT, keys }) {
-  const BRIDGE = 3.05, UNDER = 3.9, KNEE = 5.0, TALL = 6.1, SQUARE = 6.8, LUNGE = 7.8, UP = 9.1, K = V(0.18, MAT + 0.046, 0.06), swept = 44;
+  const BRIDGE = 3.05, UNDER = 3.9, KNEE = 5.0, TALL = 6.1, SQUARE = 6.8, LUNGE = 7.8, UP = 9.1, K = V(0.18, MAT + 0.042, 0.06), swept = 44;
   /** Таз стоит на левом бедре над коленом: dir — от колена к тазобедренному суставу. */
   const onKnee = (dir) => { const h = hipL(); b.shift.add(K.clone().addScaledVector(dir.clone().normalize(), THIGH)).sub(h); };
   // ладонь, колено и стопа — почти в линию

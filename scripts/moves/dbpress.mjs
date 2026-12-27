@@ -25,7 +25,7 @@ const FRONT_ONE = Object.fromEntries(Object.entries(FRONT).map(([k, v]) => [k + 
 /** Подъём с пола с весом над собой: плечо держит вес, живот и ноги поднимают тело. */
 const UPRIGHT = { 'deltoid_anterior@r': 1, 'deltoid_lateral@r': 0.8, 'triceps@r': 0.6, abs: 0.8, obliques: 0.9, quadriceps: 0.5, gluteus_maximus: 0.5, 'trapezius_upper@r': 0.35, 'serratus_anterior@r': 0.35 };
 /** Большой коврик: на нём помещается и лежащее тело, и отведённая рука. */
-const FLOOR = { kind: 'mat', width: 1.5, length: 1.9, thick: 0.012, z: 0.02 };
+const FLOOR = { kind: 'mat', width: 1.7, length: 1.9, thick: 0.012, z: 0.02 };
 const PRESS = [{ id: 'top', dur: 0.45 }, { id: 'down', dur: 2.0, to: 0 }, { id: 'touch', dur: 0.25 }, { id: 'up', dur: 1.5, to: 1 }];
 /** Тот же повтор, но цикл начинается у плеч. */
 const LOW = [{ id: 'touch', dur: 0.35 }, { id: 'up', dur: 1.5, to: 1 }, { id: 'top', dur: 0.45 }, { id: 'down', dur: 2.0, to: 0 }];
@@ -100,7 +100,7 @@ export const moves = {
   // Левая рука держится за верх спинки наклонной скамьи, гантель нейтральным хватом
   'n784': (fig, log) => {
     const b = stand(new Body(fig, held(fig, log, 6)), { feet: FEET, hip: 0.872, lean: 0, spine: 0, neck: 0, load: [[0.18, V(-0.3, 1.7, 0.09)]] }, log), H = openHand(fig, { spread: 3, curl: [42, 40, 22] });
-    const top = V(-0.46, 0.965, 0.2), q = H.turn(Y, V(-0.7, 0, 0.7)), p = top.clone().add(V(0.055, H.lift - 0.004, -0.055)), pole = V(-0.5, -0.1, -1);
+    const top = V(-0.46, 0.965, 0.2), dir = V(-0.2, 0, 0.98), q = H.turn(Y, dir), p = top.clone().addScaledVector(dir, -0.078).add(V(0, H.lift - 0.004, 0)), pole = V(-0.5, -0.1, -1);
     girdle(b, [2, -2], ['r']);
     b.aimAt('r', p, V(-0.4, -0.2, -1), -60);
     let r;
@@ -112,7 +112,7 @@ export const moves = {
     const { at } = from(b);
     return pressTo(b, log, {
       one: true, body: keep, low: at(0.345, 0.235, 0.175), mid: [at(0.355, 0.35, 0.165), at(0.27, 0.5, 0.075)], top: at(0.2, 0.55, 0.02), axis: () => palm(88), wrist: [-4, -4], twist: 0,
-      pole: (v) => V(-0.6, -1, 0.5).lerp(V(-1, -0.1, 0.45), step(0, 1, v)), gear: (f) => [...dumbbells(12, { only: 'r' })(b, f), { kind: 'leanbench', at: [round(-top.x), round(top.z)], turn: 45, top: top.y }],
+      pole: (v) => V(-0.6, -1, 0.5).lerp(V(-1, -0.1, 0.45), step(0, 1, v)), gear: (f) => [...dumbbells(12, { only: 'r' })(b, f), { kind: 'leanbench', at: [round(-top.x), round(top.z)], turn: 0, top: top.y }],
       road: route([{ id: 'touch', dur: 0.35 }, { id: 'up', dur: 1.5, to: 1 }, { id: 'top', dur: 0.9 }, { id: 'down', dur: 2.0, to: 0 }], 0),
     });
   },
@@ -158,7 +158,7 @@ export const moves = {
     return glide(b, log, {
       way: (v) => {
         const k = 1 - step(1, 1.5, v), axis = palm(lerp(12, 6, Math.max(0, v - 1))), p = v <= 1 ? ring(v) : bezier(end, end.clone().add(V(0.01, 0.1, -0.005)), at(0.3, 0.54, 0.035), T, v - 1);
-        return { p, turn: (h) => [along(h.dir, axis, 40), hang(h.elbow, p.clone().sub(end).multiplyScalar(v <= 1 ? 0 : 0.85).add(E), 400 * k)], pole: V(-1, 0, 0.15), k: 160 * (1 - k), wrist: lerp(-6, -10, step(1, 2, v)) };
+        return { p, turn: (h) => [along(h.dir, axis, 40), hang(h.elbow, p.clone().sub(end).multiplyScalar(v <= 1 ? 0 : 0.85).add(E), 160 * k)], pole: V(-1, 0, 0.15), k: 160 * (1 - k), wrist: lerp(-6, -10, step(1, 2, v)) };
       },
       girdle: (v) => (v <= 1 ? [0, 0] : [lerp(0, 8, v - 1), lerp(0, 3, v - 1)]), range: [0, 2], from: 1, begin: { wrist: V(0, -0.08, 0), twist: -80 },
       levels: { deltoid_anterior: 0.9, deltoid_lateral: 1, triceps: 0.5, trapezius_upper: 0.5, trapezius_middle: 0.4, infraspinatus: 0.35, teres_minor: 0.35, supraspinatus: 0.35 }, gear: (f) => dumbbells(8)(b, f),
@@ -209,30 +209,32 @@ export const moves = {
   }),
   // Цирковая гантель: с пола на плечо двумя руками, подсед, толчок одной и тем же путём обратно
   'n162': (fig, log) => circus(fig, log, {
-    feet: { x: 0.21, z: 0, yaw: 14 }, release: [1.5, 2.05], grab: [4.75, 5.45], first: 0,
+    feet: { x: 0.235, z: 0, yaw: 20 }, release: [1.8, 2.6], grab: [5.35, 6.12], first: 2.6,
     levels: { ...FRONT_ONE, quadriceps: 0.9, gluteus_maximus: 0.9, hamstrings: 0.5, 'triceps@r': 0.6, trapezius_upper: 0.5, erector_spinae: 0.5 },
-    phases: [['touch', 0, 0.45], ['up', 0.45, 2.0], ['hold', 2.0, 2.85], ['top', 2.85, 4.05], ['down', 4.05, 7.0]].map(([id, from, to]) => ({ id, from, to })),
+    phases: [['touch', 0, 0.45], ['up', 0.45, 2.5], ['hold', 2.5, 3.25], ['top', 3.25, 4.65], ['down', 4.65, 7.85]].map(([id, from, to]) => ({ id, from, to })),
     keys: [
-      { t: 0, name: 'у пола', stop: true, floor: 0.06, knee: 95, lean: 56, flex: 20, nod: -26, phi: 0, psi: 0, slide: 0.047, pr: 8, up: -4, prL: 8, upL: -4, ax: -1, ay: 0.1, az: -0.6, bx: -1, by: 0.1, bz: -0.6, wrist: -4 },
-      { t: 0.45, name: 'у пола', stop: true, floor: 0.06, knee: 95, phi: 0 },
-      { t: 0.95, name: 'у колен', floor: undefined, hang: 0.08, knee: 58, lean: 44, flex: 14, nod: -16, phi: 8 },
-      { t: 1.27, name: 'у бёдер', hang: undefined, knee: 16, lean: 12, flex: 2, nod: -4, rx: 0.17, ry: -0.5, rz: 0.24, phi: 50, pr: 4, up: 4, prL: 4, upL: 4, ax: -1, ay: -0.3, az: -0.6, bx: -1, by: -0.3, bz: -0.6 },
-      { t: 1.47, name: 'у живота', knee: 5, lean: -4, heel: 12, flex: 0, nod: 0, rx: 0.12, ry: -0.24, rz: 0.29, phi: 92, up: 8, ax: -0.7, ay: -1, az: -0.3, bx: -0.6, by: -1, bz: -0.2 },
-      { t: 1.64, name: 'у груди', knee: 10, lean: -3, heel: 5, rx: -0.03, ry: -0.02, rz: 0.24, phi: 135, psi: -8, ax: -0.5, ay: -1, az: 0.1 },
-      { t: 1.85, name: 'на плече', knee: 26, lean: 1, heel: 0, rx: -0.12, ry: 0.1, rz: 0.03, phi: 180, psi: -14, up: 4, upL: 0, ax: -0.45, ay: -1, az: 0.3, bx: 0.3, by: -1, bz: 0.4 },
-      { t: 2.2, name: 'стоя с гантелью', stop: true, free: true, knee: 6, lean: 0, slide: 0.0, prL: 0 },
-      { t: 2.5, name: 'перед подседом', stop: true, knee: 6 },
-      { t: 2.82, name: 'подсед', knee: 34, lean: 0 },
-      { t: 3.05, name: 'толчок', knee: 4, heel: 9, rx: -0.12, ry: 0.27, rz: 0.02, up: 6, side: 3, tilt: -1, ax: -1, ay: -0.5, az: 0.3 },
-      { t: 3.4, name: 'наверху', stop: true, knee: 5, heel: 0, rx: -0.02, ry: 0.56, rz: 0.0, pr: 8, up: 10, side: 9, tilt: -4, hx: 0.02, psi: -24, ax: -1, ay: 0, az: 0.3 },
-      { t: 4.05, name: 'наверху', stop: true },
-      { t: 4.72, name: 'снова на плече', knee: 24, rx: -0.12, ry: 0.1, rz: 0.03, pr: 4, up: 4, side: 0, tilt: 0, hx: 0, psi: -14, ax: -0.45, ay: -1, az: 0.3 },
-      { t: 5.15, name: 'взяться двумя', stop: true, knee: 8, slide: 0.047 },
-      { t: 5.5, name: 'у груди', knee: 10, lean: -2, rx: -0.03, ry: -0.02, rz: 0.24, phi: 135, psi: -8, prL: 4, ax: -0.5, ay: -1, az: 0.1, bx: -0.2, by: -1, bz: 0.1 },
-      { t: 5.72, name: 'у живота', knee: 12, lean: 0, rx: 0.12, ry: -0.24, rz: 0.29, phi: 92, psi: 0, ax: -0.7, ay: -1, az: -0.3, bx: -0.6, by: -1, bz: -0.2 },
-      { t: 5.98, name: 'у бёдер', knee: 24, lean: 16, flex: 2, nod: -4, rx: 0.17, ry: -0.5, rz: 0.24, phi: 50, ax: -1, ay: -0.3, az: -0.6, bx: -1, by: -0.3, bz: -0.6 },
-      { t: 6.36, name: 'у колен', hang: 0.08, knee: 60, lean: 44, flex: 14, nod: -16, phi: 8, up: -4, upL: -4, pr: 8, prL: 8, ax: -1, ay: 0.1, az: -0.6, bx: -1, by: 0.1, bz: -0.6 },
-      { t: 7.0, name: 'у пола', stop: true, hang: undefined, floor: 0.06, knee: 95, lean: 56, flex: 20, nod: -26, phi: 0 },
+      { t: 0, name: 'у пола', stop: true, floor: 0.09, knee: 95, lean: 56, flex: 20, nod: -26, phi: 0, psi: 0, slide: 0.047, pr: 8, up: -4, prL: 8, upL: -4, ax: -1, ay: 0.1, az: -0.6, bx: -1, by: 0.1, bz: -0.6, wrist: -4 },
+      { t: 0.45, name: 'у пола', stop: true, floor: 0.09, knee: 95, phi: 0 },
+      { t: 1.05, name: 'у колен', hang: 0.1, knee: 58, lean: 44, flex: 14, nod: -16, phi: 8 },
+      { t: 1.42, name: 'у бёдер', knee: 16, lean: 12, flex: 2, nod: -4, rx: 0.17, ry: -0.47, rz: 0.225, phi: 42, pr: 4, up: 4, prL: 4, upL: 4, ax: -1, ay: -0.3, az: -0.6, bx: -1, by: -0.3, bz: -0.6 },
+      { t: 1.68, name: 'у живота', knee: 5, lean: -4, heel: 12, flex: 0, nod: 0, rx: 0.12, ry: -0.24, rz: 0.29, phi: 84, up: 8, ax: -0.7, ay: -1, az: -0.3, bx: -0.6, by: -1, bz: -0.2 },
+      { t: 1.92, name: 'у груди', knee: 10, lean: -3, heel: 5, rx: -0.03, ry: -0.01, rz: 0.265, phi: 126, psi: -8, prL: 10, ax: -0.5, ay: -1, az: 0.1, bx: 0, by: -0.7, bz: 1 },
+      { t: 2.06, name: 'через плечо', knee: 18, lean: -1, heel: 1, rx: -0.09, ry: 0.105, rz: 0.165, phi: 154, psi: -11, prL: 8, ax: -0.48, ay: -1, az: 0.2 },
+      { t: 2.2, name: 'на плече', knee: 26, lean: 1, heel: 0, rx: -0.12, ry: 0.1, rz: 0.03, phi: 180, psi: -14, up: 4, upL: 0, ax: -0.45, ay: -1, az: 0.3, bx: 0, by: -0.7, bz: 1 },
+      { t: 2.6, name: 'стоя с гантелью', stop: true, free: true, knee: 6, lean: 0, slide: 0.0, prL: 0 },
+      { t: 2.85, name: 'перед подседом', stop: true, knee: 6 },
+      { t: 3.25, name: 'подсед', knee: 34, lean: 0 },
+      { t: 3.53, name: 'толчок', knee: 4, heel: 9, rx: -0.12, ry: 0.16, rz: 0.03, up: 5, side: 2, tilt: -1, ax: -0.7, ay: -0.8, az: 0.3 },
+      { t: 4.0, name: 'наверху', stop: true, knee: 5, heel: 0, rx: -0.02, ry: 0.592, rz: 0.0, pr: 8, up: 10, side: 9, tilt: -4, hx: 0.02, psi: -24, ax: -1, ay: 0, az: 0.3 },
+      { t: 4.65, name: 'наверху', stop: true },
+      { t: 5.35, name: 'снова на плече', knee: 24, rx: -0.12, ry: 0.1, rz: 0.03, pr: 4, up: 4, side: 0, tilt: 0, hx: 0, psi: -14, ax: -0.45, ay: -1, az: 0.3 },
+      { t: 5.75, name: 'взяться двумя', stop: true, knee: 8, slide: 0.047 },
+      { t: 5.95, name: 'через плечо', knee: 9, lean: -1, rx: -0.09, ry: 0.105, rz: 0.165, phi: 154, psi: -11, prL: 6, ax: -0.48, ay: -1, az: 0.2 },
+      { t: 6.15, name: 'у груди', knee: 10, lean: -2, rx: -0.03, ry: -0.01, rz: 0.265, phi: 126, psi: -8, prL: 10, ax: -0.5, ay: -1, az: 0.1, bx: 0, by: -0.7, bz: 1 },
+      { t: 6.42, name: 'у живота', knee: 12, lean: 0, rx: 0.12, ry: -0.24, rz: 0.29, phi: 84, psi: 0, ax: -0.7, ay: -1, az: -0.3, bx: -0.6, by: -1, bz: -0.2 },
+      { t: 6.72, name: 'у бёдер', knee: 24, lean: 16, flex: 2, nod: -4, rx: 0.17, ry: -0.47, rz: 0.225, phi: 42, ax: -1, ay: -0.3, az: -0.6, bx: -1, by: -0.3, bz: -0.6 },
+      { t: 7.15, name: 'у колен', hang: 0.1, knee: 60, lean: 44, flex: 14, nod: -16, phi: 8, up: -4, upL: -4, pr: 8, prL: 8, ax: -1, ay: 0.1, az: -0.6, bx: -1, by: 0.1, bz: -0.6 },
+      { t: 7.85, name: 'у пола', stop: true, floor: 0.09, knee: 95, lean: 56, flex: 20, nod: -26, phi: 0 },
     ],
   }),
 };

@@ -2,13 +2,12 @@
 // Тело и гантель идут каналами через узлы по времени, центр тяжести вместе с гантелью — над серединой стоп.
 // Рукоять стоит вдоль стоп, ладони друг к другу: пока гантель летит на плечо, она переворачивается, и передняя голова оказывается за плечом.
 import * as THREE from 'three';
-import { cycle } from './cycle.mjs';
 import { gripFor } from './grip.mjs';
 import { openHand } from './hands.mjs';
 import { legLength } from './jumps-air.mjs';
 import { root } from './solve.mjs';
 import { onChest } from './squat-body.mjs';
-import { shifted } from './swings.mjs';
+import { fast, shifted } from './swings.mjs';
 import { arm } from './dbpress.mjs';
 import { Doll, V, X, Y, cm, flip, lerp, mix, rad, ride, round, s5, spin } from './dbpress-rig.mjs';
 
@@ -21,7 +20,7 @@ const NUM = ['knee', 'lean', 'heel', 'flex', 'side', 'turn', 'nod', 'tilt', 'fac
 
 /** keys — узлы: t, stop и числа NUM (не названные берутся из прошлого узла); release и grab — [от, до], когда левая рука отпускает и снова берёт рукоять. */
 export function circus(fig, log, { keys, phases, release, grab, feet, share = 0.35, levels, first = 0 }) {
-  const G = gripFor(fig, CIRCUS.r, 12, log), b = new Doll(fig, { ...G, slant: 12 }), soft = openHand(fig, { spread: 0, curl: [22, 26, 14] }).fingers, mid = b.arch(feet), total = keys.at(-1).t;
+  const slant = 22, b = new Doll(fig, { ...gripFor(fig, CIRCUS.r, slant, log), slant }), soft = openHand(fig, { spread: 0, curl: [22, 26, 14] }).fingers, mid = b.arch(feet), total = keys.at(-1).t;
   const J = (n) => b.joint(n), feetAt = (heel) => ({ ...feet, heel });
   b.trunk({ spine: [0, 0, 0], neck: [0, 0, 0] }); b.hipsAt(V(0, 0.87, 0));
   const ref = onChest(b, J('upper_arm_r'));
@@ -46,27 +45,31 @@ export function circus(fig, log, { keys, phases, release, grab, feet, share = 0.
     set(z);
     return legs;
   };
-  const rel = (v) => ref().add(V(v.rx, v.ry, v.rz)), handle = (v) => { const c = rel(v), d = axisOf(v.phi, v.psi); return { c, d, r: c.clone().addScaledVector(d, v.slide) }; };
+  const rel = (v) => { const c = ref().add(V(v.rx, v.ry, v.rz)); return c.setY(Math.max(c.y, CIRCUS.head)); }, handle = (v) => { const c = rel(v), d = axisOf(v.phi, v.psi); return { c, d, r: c.clone().addScaledVector(d, v.slide) }; };
   const pole = (v, s) => (s === 'r' ? V(v.ax, v.ay, v.az) : V(v.bx, v.by, v.bz));
   const right = (v, o) => { const h = handle(v); return arm(b, 'r', { p: h.r, axis: h.d, pole: pole(v, 'r'), wrist: v.wrist, k: 60, free: 0, hard: 90 }, { iters: 60, ...o }); };
   /** Где рукоять на самом деле: гантель сидит в правой руке. */
   const held = (v) => { const h = b.hand('r'); return { d: h.dir.clone().normalize(), c: h.hold.clone().addScaledVector(h.dir, -v.slide) }; };
-  const left = (v, o) => { const { c, d } = held(v), p = c.clone().addScaledVector(d, -HANDS); return { p, r: arm(b, 'l', { p: flip(p), axis: flip(d), pole: pole(v, 'l'), wrist: -4, k: 60, free: 0, hard: 90 }, { iters: 60, ...o }) }; };
+  const left = (v, o, at) => { const { c, d } = at ?? held(v), p = c.clone().addScaledVector(d, -HANDS); return { p, r: arm(b, 'l', { p: flip(p), axis: flip(d), pole: pole(v, 'l'), wrist: -4, k: 60, free: 0, hard: 90 }, { iters: 60, ...o }) }; };
 
   // ---------- узлы: у пола колени согнуты так, чтобы прямые руки доставали до рукояти; ниже бёдер руки прямые ----------
   let last = {};
-  const full = keys.map((k) => (last = { ...last, ...k })), LONG = 0.572;
+  const full = keys.map((k) => (last = { ...last, stop: false, free: false, floor: undefined, hang: undefined, ...k })), LONG = 0.565;
   const far = (v, s) => { const h = handle(v); return (s === 'r' ? h.r : h.c.clone().addScaledVector(h.d, -HANDS)).distanceTo(J('upper_arm_' + s)); };
-  for (const v of full) {
-    if (v.floor) {
-      const C = V(0, CIRCUS.head, mid + v.floor), try1 = (k) => { v.knee = k; for (let i = 0; i < 3; i++) body(v, () => C); const q = C.clone().sub(ref()); [v.rx, v.ry, v.rz] = q.toArray(); return Math.max(far(v, 'r'), far(v, 'l')) - LONG; };
-      try1(root(try1, v.knee, v.knee + 3, 1e-5, 14));
-    } else if (v.hang !== undefined) { // прямые руки: hang — где гантель вдоль, от середины стоп
-      const place = (y) => { const q = V(0, y, mid + v.hang).sub(ref()); [v.rx, v.ry, v.rz] = q.toArray(); return Math.max(far(v, 'r'), far(v, 'l')) - LONG; };
-      for (let i = 0; i < 4; i++) { body(v, () => V(0, 0.5, mid + v.hang)); place(root(place, J('upper_arm_r').y - 0.54, J('upper_arm_r').y - 0.53, 1e-5)); }
+  const settle = () => {
+    for (const v of full) {
+      if (v.floor) {
+        const C = V(0, CIRCUS.head, mid + v.floor), try1 = (k) => { v.knee = k; for (let i = 0; i < 3; i++) body(v, () => C); const q = C.clone().sub(ref()); [v.rx, v.ry, v.rz] = q.toArray(); return Math.max(far(v, 'r'), far(v, 'l')) - LONG; };
+        try1(root(try1, v.knee, v.knee + 3, 1e-5, 14));
+      } else if (v.hang !== undefined) { // прямые руки: hang — где гантель вдоль, от середины стоп
+        const place = (y) => { const q = V(0, y, mid + v.hang).sub(ref()); [v.rx, v.ry, v.rz] = q.toArray(); return Math.max(far(v, 'r'), far(v, 'l')) - LONG; };
+        for (let i = 0; i < 4; i++) { body(v, () => V(0, 0.5, mid + v.hang)); place(root(place, J('upper_arm_r').y - 0.54, J('upper_arm_r').y - 0.53, 1e-5)); }
+      }
     }
-  }
-  const go = ride(full.map((v) => [v.t, NUM.map((n) => v[n] ?? 0), ...(v.stop ? [NUM.map(() => 0)] : [])])), at = (t) => { const l = go(t); return Object.fromEntries(NUM.map((n, i) => [n, l[i]])); };
+    return ride(full.map((v) => [v.t, NUM.map((n) => v[n] ?? 0), ...(v.stop ? [NUM.map(() => 0)] : [])]));
+  };
+  let go = settle();
+  const at = (t) => { const l = go(t); return Object.fromEntries(NUM.map((n, i) => [n, l[i]])); };
 
   // ---------- свободная левая рука: чуть в стороне, для равновесия ----------
   body({ ...full.find((k) => k.free), }, () => rel(full.find((k) => k.free)));
@@ -74,6 +77,8 @@ export function circus(fig, log, { keys, phases, release, grab, feet, share = 0.
   const FREE = copy(b.arm.l), bent = (a, c, k) => Object.fromEntries([...new Set([...Object.keys(a), ...Object.keys(c)])].map((n) => [n, Object.fromEntries(['flexion', 'abduction', 'rotation'].map((x) => [x, lerp(a[n]?.[x] ?? 0, c[n]?.[x] ?? 0, k)]))]));
   const grasp = b.fingers.l;
   const on = (t) => (t <= release[0] || t >= grab[1] ? 1 : t < release[1] ? 1 - s5((t - release[0]) / (release[1] - release[0])) : t > grab[0] ? s5((t - grab[0]) / (grab[1] - grab[0])) : 0);
+  /** Отпуская, левая кисть ещё немного идёт за рукоятью и отстаёт от неё; возвращаясь — ждёт там, куда рукоять придёт. */
+  const LAG = 0.2, lag = (x) => LAG * (1 - Math.exp(-x / LAG)), near = (t) => (t < grab[0] ? release[0] + lag(t - release[0]) : grab[1] - lag(grab[1] - t));
   let LEFT = null;
   const place = (t) => {
     const v = at(t);
@@ -82,7 +87,7 @@ export function circus(fig, log, { keys, phases, release, grab, feet, share = 0.
     const g = on(t);
     if (g > 0) {
       b.arm.l = { ...copy(LEFT), protraction: v.prL, elevation: v.upL };
-      l = left(v); LEFT = copy(b.arm.l);
+      l = g < 1 ? left(at(near(t)), {}, handle(at(near(t)))) : left(v); LEFT = copy(b.arm.l);
       if (g < 1) { const m = Object.fromEntries(['elbow', 'supination', 'hand', 'deviation'].map((n) => [n, lerp(FREE[n], LEFT[n], g)])); b.arm.l = { ...LEFT, ...m, quat: mix(FREE.quat, LEFT.quat, g), protraction: v.prL * g, elevation: v.upL * g }; }
     } else b.arm.l = { ...copy(FREE), protraction: v.prL, elevation: v.upL };
     b.fingers.l = g >= 1 ? grasp : bent(soft, grasp, s5(Math.max(0, (g - 0.55) / 0.45)));
@@ -103,12 +108,14 @@ export function circus(fig, log, { keys, phases, release, grab, feet, share = 0.
     b.arm[s] = best.a; if (s === 'l') LEFT = copy(best.a);
     log(`рука ${s} у пола: ошибка ${best.e.toFixed(1)}, ${b.text(s)}`);
   }
+  go = settle(); // теперь руки держат гантель, и центр тяжести считается вместе с ними
   for (const v of full) { const { legs, r, l } = place(v.t), h = b.hand('r'); log(`${v.t.toFixed(2)} ${v.name ?? ''}: колени ${legs.map((x) => x.knee.toFixed(0)).join('/')}, таз ${p3(b.hips())}, плечо п ${p3(h.shoulder)}, рукоять ${p3(h.hold)}, локоть ${p3(h.elbow)}, гантель ${p3(held(v).c)}, ошибки ${r.error.toFixed(1)} ${l ? l.r.error.toFixed(1) : '—'}; п ${b.text('r')}; л ${b.text('l')}`); }
 
   const rows = [], bar = (v) => { const { c, d } = held(v), e = X.clone().negate().applyQuaternion(spin(Y, v.psi)), zz = e.addScaledVector(d, -e.dot(d)).normalize(), q = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(d, zz.clone().cross(d), zz)); return [...c.toArray().map((x) => round(x)), ...q.toArray().map((x) => round(x, 1e5))]; };
   const rhythm = shifted({ total, phases, u: () => 0 }, first);
+  const low = { y: 1, s: 0 };
   let was = null;
-  const res = cycle(b, log, {
+  const res = fast(b, log, {
     rhythm, levels, gear: () => [{ kind: 'circusbell', ...CIRCUS }],
     pose: (_, t) => {
       const s = (t + first) % total, r = place(s), h = b.hand('r'), bell = bar(r.v);
@@ -116,9 +123,11 @@ export function circus(fig, log, { keys, phases, release, grab, feet, share = 0.
       was = bell;
       const off = r.l && r.g === 1 ? b.hand('l').hold.distanceTo(r.l.p) * 1000 : 0;
       rows.push(`${s.toFixed(2)} к ${r.legs.map((l) => l.knee.toFixed(0)).join('/')} гантель ${p3(V(...bell))} φ ${r.v.phi.toFixed(0)} п локоть ${b.arm.r.elbow.toFixed(0)} суп ${b.arm.r.supination.toFixed(0)} кисть ${b.arm.r.hand.toFixed(0)}/${b.arm.r.deviation.toFixed(0)} ош ${r.r.error.toFixed(1)}; л ${b.arm.l.elbow.toFixed(0)} ${b.arm.l.supination.toFixed(0)} ${b.arm.l.hand.toFixed(0)}/${b.arm.l.deviation.toFixed(0)} съехала ${off.toFixed(1)}`);
-      return { tracks: { bell }, at: { r: handle(r.v).r, ...(r.l && r.g === 1 ? { l: r.l.p } : {}) } };
+      for (const e of [1, -1]) { const d = held(r.v).d, y = bell[1] + d.y * e * (CIRCUS.half + CIRCUS.thick / 2) - CIRCUS.head * Math.hypot(d.x, d.z) - (Math.abs(d.y) * CIRCUS.thick) / 2; if (y < low.y) Object.assign(low, { y, s }); }
+      return { tracks: { bell }, at: { r: V(...bell).addScaledVector(held(r.v).d, r.v.slide), ...(r.l && r.g === 1 ? { l: r.l.p } : {}) } };
     },
   });
-  log('ход: ' + rows.slice(-Math.round(total * 15)).filter((_, i) => i % 2 === 0).join('\n     '));
+  log(`гантель ниже всего над полом: ${cm(low.y)} см на ${low.s.toFixed(2)} с`);
+  log('ход: ' + rows.slice(-Math.round(total * 30)).filter((_, i) => i % 4 === 0).join('\n     '));
   return res;
 }
