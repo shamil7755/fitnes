@@ -11,7 +11,7 @@ import { LOOSE } from './lib/posterior-arms.mjs';
 import { chestDown } from './lib/raises-chest.mjs';
 import { axisOf, curve, press, row, trunk } from './lib/row.mjs';
 import { only } from './lib/still-raises.mjs';
-import { FLAT, SLIGHT, benchOf, browOn, flat, inTrunk, legOf, onPost, rear } from './lib/reardelt.mjs';
+import { FLAT, HANG, SLIGHT, astride, benchOf, between, browOn, flat, inTrunk, legOf, onPost, rear, stood, thumbsUp } from './lib/reardelt.mjs';
 import { hipPull } from './lib/reardelt-pull.mjs';
 import { fly, road } from './lib/sideraise.mjs';
 import { Girdle } from './lib/traps-shrug.mjs';
@@ -65,6 +65,18 @@ const UPRIGHT = { deltoid_lateral: 1, trapezius_upper: 0.9, trapezius_middle: 0.
 const FEET = { x: 0.13, z: 0, yaw: 10 };
 /** Лопатки в протяжке поднимаются и поворачиваются вместе с локтями. */
 const turning = (b, up = 12) => (u) => { for (const s of SIDES) b.arm[s].upward = lerp(0, up, u); };
+
+/** Маленькие гантели для подъёмов большими пальцами вверх. */
+const light = (kg) => (b, frames) => dumbbells(8)(b, frames).map((g) => (g.kind === 'dumbbells' ? { ...g, kind: 'lightbells', kg } : g));
+/** Буква «Y» стоит на задних и средних дельтах, на середине и низе трапеций. */
+const YRAISE = { trapezius_lower: 1, trapezius_middle: 0.8, deltoid_lateral: 0.9, deltoid_posterior: 0.8, deltoid_anterior: 0.5, rhomboids: 0.35, infraspinatus: 0.35 };
+/** Лечь грудью на наклонную скамью: ноги прямые, носки в полу. */
+function onIncline(fig, log, S, kg) {
+  const b = new Girdle(fig, held(fig, log));
+  b.setArms({ flexion: 60, abduction: 6, elbow: 14, supination: -90, protraction: 10 });
+  onDesk(b, S, { over: 0.05, neck: [0, 0, 0], feet: { x: 0.4, yaw: 14, heel: 50, knee: 5 } }, log);
+  return { b, T: inTrunk(S.tilt), gear: (frames) => [...light(kg)(b, frames), deskGear(S)] };
+}
 
 export const moves = {
   // Скамья 30°, носки в полу. Внизу гантели в одну линию, по дороге кисти поворачиваются большими пальцами к голове
@@ -179,4 +191,39 @@ export const moves = {
   'n952': (fig, log) => hipPull(new Girdle(fig, { slant: 14 }), log, {
     feet: FEET, levels: { gluteus_maximus: 1, deltoid_lateral: 0.9, trapezius_upper: 1, trapezius_middle: 0.8, quadriceps: 0.5, hamstring: 0.5, lower_back: 0.5, deltoid_anterior: 0.35, calves: 0.3, forearm: 0.3 }, gear: () => [{ kind: 'barbell', plates: [10] }],
   }),
+
+  // Сидя верхом лицом к спинке 45°, стопы на полу: руки поднимаются вперёд и в стороны почти до горизонтали
+  'n1546': (fig, log) => {
+    const b = new Girdle(fig, held(fig, log));
+    b.setArms({ flexion: 45, abduction: 6, elbow: 14, supination: -90, protraction: 10 });
+    const S = astride(b, { top: 0.45, width: 0.27, thick: 0.07, tilt: 45, seat: 0.4, rise: 4 }, { behind: 0.11, sink: 0.03, feet: { x: 0.42, z: 0.13, yaw: 38 } }, log);
+    const a = rad(33), e = rad(16), way = thumbsUp({ low: HANG.d, out: V(-Math.sin(a) * Math.cos(e), Math.sin(e), Math.cos(a) * Math.cos(e)), bend: 13, girdle: [HANG.girdle, [0, 8, 10]] });
+    return fly(b, log, {
+      road: road([{ id: 'up', dur: 1.6, way, a: 0, b: 1 }, { id: 'top', dur: 0.8, way, a: 1 }, { id: 'down', dur: 2.2, way, a: 1, b: 0 }, { id: 'touch', dur: 0.3, way, a: 0 }], 1.6),
+      hang: way(0), lead: [[way, 0, 1]], begin: [-45, 0, 45], levels: { ...YRAISE, deltoid_anterior: 0.8, deltoid_posterior: 0.5 }, gear: (frames) => [...light(3)(b, frames), deskGear(S)],
+    });
+  },
+
+  // Лёжа грудью на скамье 35°, ноги прямые: прямые руки поднимаются на одну линию с корпусом
+  'n1502': (fig, log) => {
+    const { b, T, gear } = onIncline(fig, log, { top: 0.41, width: 0.27, thick: 0.07, back: 0.72, seat: 0.36, rise: 4, tilt: 35 }, 3), way = thumbsUp({ low: HANG.d, out: T(Math.sin(rad(37)), Math.cos(rad(37)), 0.03), bend: 7, girdle: [HANG.girdle, [-6, 8, 14]] });
+    return fly(b, log, {
+      road: road([{ id: 'up', dur: 1.6, way, a: 0, b: 1 }, { id: 'top', dur: 1, way, a: 1 }, { id: 'down', dur: 2.2, way, a: 1, b: 0 }, { id: 'touch', dur: 0.3, way, a: 0 }], 1.6),
+      hang: way(0), lead: [[way, 0, 1]], begin: [-45, 0, 45], levels: YRAISE, gear,
+    });
+  },
+
+  // Четыре буквы подряд, между ними руки возвращаются в вис
+  'n1550': (fig, log) => {
+    const { b, T, gear } = onIncline(fig, log, { top: 0.41, width: 0.27, thick: 0.07, back: 0.72, seat: 0.36, rise: 4, tilt: 35 }, 2);
+    const hang = stood(b, HANG, -45), up = (out, girdle) => thumbsUp({ low: HANG.d, out, bend: HANG.bend, girdle: [HANG.girdle, girdle] });
+    const y = up(T(0.7, 0.71, 0.03), [-8, 8, 14]), t = up(T(1, 0, 0.03), [-14, 2, 4]), w = between(hang, { upper: T(0.8, -0.45, 0.22), fore: T(0.45, 0.8, 0.12), axis: T(0.5, -0.1, -0.85), girdle: [-18, -4, 0] });
+    const side = { upper: T(0.2, -0.98, 0.02), fore: T(0.05, 0, -1), axis: T(0, -1, 0), girdle: [-6, -4, 0] }, l0 = between(hang, side), l = between(side, { ...side, fore: T(0.966, 0.03, -0.2), girdle: [-14, -5, 0] });
+    const letter = (id, way) => [{ id, dur: 1.4, way, a: 0, b: 1 }, { id, dur: 0.8, way, a: 1 }, { id, dur: 1.5, way, a: 1, b: 0 }, { id, dur: 0.2, way, a: 0 }];
+    return fly(b, log, {
+      road: road([...letter('hold', y), ...letter('t', t), ...letter('w', w), { id: 'l', dur: 1.1, way: l0, a: 0, b: 1 }, { id: 'l', dur: 1.1, way: l, a: 0, b: 1 }, { id: 'l', dur: 0.8, way: l, a: 1 }, { id: 'l', dur: 1.1, way: l, a: 1, b: 0 }, { id: 'l', dur: 1.1, way: l0, a: 1, b: 0 }, { id: 'l', dur: 0.2, way: l0, a: 0 }], 1.4),
+      hang: y(0), lead: [[y, 0, 1]], begin: [-45, 0, 45], gear,
+      levels: { trapezius_lower: 1, trapezius_middle: 0.9, rhomboids: 0.6, deltoid_posterior: 0.6, infraspinatus: 0.5, teres_minor: 0.5, deltoid_lateral: 0.4 },
+    });
+  },
 };

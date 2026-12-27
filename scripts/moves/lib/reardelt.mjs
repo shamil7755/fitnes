@@ -1,8 +1,9 @@
 // Задняя дельта: разводки лёжа грудью на скамье, рука на ножке скамьи, лоб на краю спинки, подъёмы рук буквами Y, T, W, L.
-import { V, deg, lerp, rad, round } from './kit.mjs';
+import { Quaternion } from 'three';
+import { V, lerp, rad, round } from './kit.mjs';
 import { SIDES, Y, along, at, cm, elbowTo } from './body.mjs';
-import { arc } from './sideraise.mjs';
-import { chestOn, slopeOf } from './rows-chest.mjs';
+import { arc, limb } from './sideraise.mjs';
+import { slopeOf } from './rows-chest.mjs';
 import { root } from './solve.mjs';
 
 // ---------- скамьи ----------
@@ -38,24 +39,24 @@ export function flat(b, { top, width }, { edge = -0.05, sink = 0.014, spine = 0,
 }
 
 /**
- * Сесть верхом лицом к наклонной скамье: грудь на спинке, стопы целиком на полу по сторонам. s — скамья { top, tilt, width, rise }, длина спинки подбирается так,
- * чтобы таз лёг на сиденье, а плечевые суставы были на over выше края. Возвращает скамью с этой длиной; место сгиба — z = 0.
+ * Сесть верхом лицом к наклонной скамье: таз на сиденье, на behind позади сгиба, грудь лежит на верху спинки, стопы целиком на полу по сторонам. s — скамья { top, tilt, width, rise }; наклон корпуса подбирается,
+ * длина спинки — такая, чтобы плечевые суставы были на over выше её края. Возвращает скамью с этой длиной; место сгиба — z = 0.
  */
-export function astride(b, s, { over = 0.03, spine = [0, -1, -1, -1, 0], neck = [-6, -6, -6], sink = 0.016, feet }, log) {
-  const a = rad(s.tilt), r = rad(s.rise ?? 0), m = V(0, Math.cos(r), Math.sin(r)); // сиденье уходит от сгиба к −z и чуть приподнято
-  const under = b.patch('under', /^(pelvis|thigh)/, (p) => Math.abs(p[0]) < s.width / 2 && p[1] > 0.6 && p[1] < 0.95);
-  let back = s.back ?? 0.56, legs;
-  const lay = (say) => chestOn(b, { edge: V(0, s.top + back * Math.sin(a), back * Math.cos(a)), slope: s.tilt, width: s.width, length: back }, { over, spine, neck, sink: 0.01 }, say);
-  for (let i = 0; i < 6; i++) {
-    lay(i === 5 ? log : null);
-    legs = b.steps(feet);
-    // сколько от таза до сиденья: по коже, которая лежит за сгибом
-    const P = b.surface(under);
-    let low = Infinity;
-    for (let k = 0; k < P.length; k += 3) if (P[k + 2] < 0.02 && P[k + 2] > -0.34) low = Math.min(low, (P[k + 1] - s.top) * m.y + P[k + 2] * m.z);
-    if (i < 5) back -= (low + sink) / Math.sin(a);
-  }
-  log?.(`верхом на скамье: спинка ${cm(back)} см, таз ${b.hips().toArray().map(cm).join(' ')}, колени ${legs[0].knee.toFixed(0)}° ${b.joint('shin_r').toArray().map(cm).join(' ')}${legs.some((l) => l.miss > 0.5) ? ', НОГА НЕ ДОСТАЁТ' : ''}`);
+export function astride(b, s, { behind = 0.1, over = 0.03, spine = [0, -1, -1, -1, 0], neck = [-2, -2, -2], sink = 0.015, press = 0.01, feet }, log) {
+  const { n, d } = slopeOf(s.tilt), r = rad(s.rise ?? 0), m = V(0, Math.cos(r), Math.sin(r)), fold = V(0, s.top, 0); // сиденье уходит от сгиба к −z и чуть приподнято
+  const under = b.patch('under', /^(pelvis|thigh)/, (p) => Math.abs(p[0]) < s.width / 2 && p[1] > 0.6 && p[1] < 0.95), chest = b.patch('front', /^(spine|scapula|clavicle)/, (p, k) => k[2] > 0.2 && Math.abs(p[0]) < s.width / 2);
+  const lowest = (part, k, from, to) => { const P = b.surface(part); let low = Infinity; for (let i = 0; i < P.length; i += 3) { const y = P[i + 1] - fold.y, q = P[i + 2], l = y * d.y + q * d.z; if (k === m ? q > from && q < to : l > from && l < to) low = Math.min(low, y * k.y + q * k.z); } return low; };
+  let back, legs;
+  b.spine = { ...b.spine, flexion: spine }; b.neck = { ...b.neck, flexion: neck };
+  const lay = (pitch) => {
+    b.pitch = pitch;
+    for (let i = 0; i < 5; i++) { b.hipsAt(b.hips().setX(0).setZ(-behind)); legs = b.steps(feet); b.shift.y -= (lowest(under, m, -0.4, 0) + sink) / m.y; }
+    back = b.joint('upper_arm_r').sub(fold).dot(d) - over;
+    return (lowest(chest, n, 0.08, back) + press) * 100;
+  };
+  b.hipsAt(V(0, s.top + 0.12, -behind));
+  lay(root(lay, 90 - s.tilt, 90 - s.tilt + 4, 1e-3, 14));
+  log?.(`верхом на скамье: наклон таза ${b.pitch.toFixed(1)}°, спинка ${cm(back)} см, таз ${b.hips().toArray().map(cm).join(' ')}, плечи ${b.joint('upper_arm_r').toArray().map(cm).join(' ')}, колени ${legs[0].knee.toFixed(0)}° ${b.joint('shin_r').toArray().map(cm).join(' ')}, голеностоп ${b.joint('foot_r').toArray().map(cm).join(' ')}${legs.some((l) => l.miss > 0.5) ? ', НОГА НЕ ДОСТАЁТ' : ''}`);
   return { ...s, back: round(back) };
 }
 
@@ -91,24 +92,37 @@ export function onPost(b, { x, z, y, pole = V(0.35, -1, 0.3), start = -90, free 
 // ---------- руки ----------
 /**
  * Подъём почти прямой руки в стороны из виса: рука идёт по дуге от low до out (направления от плеча к запястью), локоть смотрит по ходу дуги и чуть к тазу (back).
- * axis — рукоять внизу и наверху (от большого пальца к мизинцу) или функция (k, d, go): go — куда сейчас идёт рука. girdle — лопатка внизу и наверху; сводится она в конце подъёма.
+ * axis — рукоять внизу и наверху (от большого пальца к мизинцу) или функция (k, d, go): go — куда сейчас идёт рука. girdle — лопатка внизу и наверху; сводится она в конце подъёма. elbow(k, d, go) — куда смотрит локоть, если не к тазу.
  */
-export function rear({ low = V(-0.1, -1, 0.04), out = V(-1, -0.05, 0.06), bend = 15, back = 0.6, axis = [V(-0.04, 0.15, -1), V(0.1, 0.06, -1)], girdle = [[10, 0], [-8, 0]] } = {}) {
+export function rear({ low = V(-0.1, -1, 0.04), out = V(-1, -0.05, 0.06), bend = 15, back = 0.6, elbow = (k, d, go) => go.clone().setZ(-back), axis = [V(-0.04, 0.15, -1), V(0.1, 0.06, -1)], girdle = [[10, 0], [-8, 0]] } = {}) {
   const a = low.clone().normalize(), b = out.clone().normalize(), all = Math.acos(a.dot(b)), side = b.addScaledVector(a, -b.dot(a)).normalize();
   return (k) => {
     const c = Math.cos(all * k), s = Math.sin(all * k), d = a.clone().multiplyScalar(c).addScaledVector(side, s), go = side.clone().multiplyScalar(c).addScaledVector(a, -s);
-    return { d, bend, pole: go.clone().setZ(-back), axis: typeof axis === 'function' ? axis(k, d, go) : axis[0].clone().lerp(axis[1], k), girdle: girdle[0].map((v, i) => lerp(v, girdle[1][i], k ** 1.6)) };
+    return { d, bend, pole: elbow(k, d, go), axis: typeof axis === 'function' ? axis(k, d, go) : axis[0].clone().lerp(axis[1], k), girdle: girdle[0].map((v, i) => lerp(v, girdle[1][i], k ** 1.6)) };
   };
 }
+
+/** Рука свободно висит, ладонь смотрит внутрь: с этого начинаются и этим кончаются подъёмы большими пальцами вверх. */
+export const HANG = { d: V(-0.05, -1, 0.03), bend: 10, pole: V(-0.3, 0, -1), axis: V(0, 0, -1), girdle: [8, 0, 0] };
+/** Подъём рук вперёд и в стороны большими пальцами вверх: внизу ладони смотрят друг на друга, дальше большой палец показывает, куда идёт рука, а локоть — откуда. */
+export const thumbsUp = (set) => { const back = (from) => (k, d, go) => from.clone().normalize().lerp(go.clone().negate(), k); return rear({ ...set, elbow: back(HANG.pole), axis: back(HANG.axis) }); };
 
 /** Направления у тела, лежащего грудью на подушке с наклоном slope: out — от середины наружу (правая рука), head — к голове, up — от подушки вверх. */
 export const inTrunk = (slope) => { const { n, d } = slopeOf(slope); return (out, head, up) => V(-out, 0, 0).addScaledVector(d, head).addScaledVector(n, up); };
 
-/**
- * Дорога между двумя положениями руки a и b — { upper, fore, axis, girdle }: плечо, предплечье и рукоять поворачиваются кратчайшим путём каждое. lag — на сколько предплечье отстаёт от плеча (0 — идут вместе).
- */
-export function between(a, b, { lag = 0 } = {}) {
-  const n = (v) => v.clone().normalize(), turn = (p, q) => (n(p).angleTo(n(q)) < 1e-4 ? () => n(q) : arc(p, q)), [u, f, x] = ['upper', 'fore', 'axis'].map((k) => turn(a[k], b[k])), late = (k) => (lag ? Math.max(0, (k - lag) / (1 - lag)) : k);
-  return (k) => ({ upper: u(k), fore: f(late(k)), axis: x(k), girdle: a.girdle.map((v, i) => lerp(v, b.girdle[i], k)) });
+/** Поставить правую руку в положение w (d, bend, pole, axis) и записать, как она встала: плечо, предплечье, рукоять. У почти прямой руки предплечье отклонено вбок самим суставом — на глаз эти направления не задать. */
+export function stood(b, w, twist = 0) {
+  b.aim('r', { u: w.d, m: w.pole.clone().negate(), bend: w.bend, twist });
+  for (let i = 0; i < 4; i++) limb(b, w, 120);
+  const h = b.hand('r');
+  return { upper: h.elbow.clone().sub(h.shoulder).normalize(), fore: h.wrist.clone().sub(h.elbow).normalize(), axis: h.dir.clone(), girdle: w.girdle };
 }
-export { deg };
+/**
+ * Дорога между двумя положениями руки a и b — { upper, fore, axis, girdle }: плечо и предплечье поворачиваются кратчайшим путём каждое, а кисть едет вместе с предплечьем и по дороге доворачивается вокруг него,
+ * поэтому рукоять всё время почти поперёк предплечья.
+ */
+export function between(a, b) {
+  const n = (v) => v.clone().normalize(), turn = (p, q) => (n(p).angleTo(n(q)) < 1e-4 ? () => n(q) : arc(p, q)), upper = turn(a.upper, b.upper), fore = turn(a.fore, b.fore), f0 = n(a.fore), f1 = n(b.fore), p0 = n(a.axis).dot(f0), p1 = n(b.axis).dot(f1);
+  const across = (x, f) => n(x.clone().addScaledVector(f, -x.dot(f))), x0 = across(a.axis, f0), x1 = across(b.axis, f1), carry = (f) => x0.clone().applyQuaternion(new Quaternion().setFromUnitVectors(f0, f)), c = carry(f1), roll = Math.atan2(c.clone().cross(x1).dot(f1), c.dot(x1));
+  return (k) => { const f = fore(k), p = lerp(p0, p1, k); return { upper: upper(k), fore: f, axis: carry(f).applyAxisAngle(f, roll * k).multiplyScalar(Math.sqrt(1 - p * p)).addScaledVector(f, p), girdle: a.girdle.map((v, i) => lerp(v, b.girdle[i], k)) }; };
+}
