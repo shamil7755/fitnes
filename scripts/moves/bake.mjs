@@ -7,6 +7,7 @@ import path from 'node:path';
 import * as THREE from 'three';
 import { loadFigure, ROOT } from './lib/figure.mjs';
 import { solver } from './lib/list.mjs';
+import { strange } from './lib/muscles.mjs';
 import { turn } from './lib/queue.mjs';
 
 const args = process.argv.slice(2), opt = Object.fromEntries(args.filter((a) => a.startsWith('--')).map((a) => a.slice(2).split('=')));
@@ -19,6 +20,8 @@ const round = (v, k = 1e5) => Math.round(v * k) / k;
 for (const name of names) {
   if (names.length > 1) console.log(`\n— ${name}`);
   const res = (await solver(name))(fig, console.log), { frames } = res;
+  const odd = strange(res.extra?.levels);
+  if (odd.length) throw new Error(`${name}: в levels незнакомые мышцы: ${odd.join('; ')}`);
   const rig = fig.rig, poses = frames.map((f) => f.q);
   const one = new THREE.Quaternion(), mirror = (q) => new THREE.Quaternion(q.x, -q.y, -q.z, q.w);
   const moving = [], still = {};
