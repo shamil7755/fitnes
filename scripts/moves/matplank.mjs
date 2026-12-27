@@ -132,7 +132,7 @@ export const moves = {
     b.feet = { r: { ...foot }, l: { ...foot } };
     const R = rollOver(b, log, { H, hands, spot, how, at, phi, foot }), aside = 0.2;
     for (const u of [0, 0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 0.95, 1]) { R.pose(u); log(`поворот ${u}: ${R.text()}`); }
-    const time = clock([['top', 0.8], ['down', 3.4], ['touch', 0.4], ['up', 3.4]], { first: 2.2 });
+    const time = clock([['top', 1], ['down', 3.4], ['touch', 0.4], ['up', 3.4]], { first: 2.2 }); // показ начинается посреди поворота; 123 кадра — чтобы рука вверху попала в рамку кадра
     // весь путь — от одного края коврика до другого: он сдвинут так, чтобы середина коврика была посередине
     const pose = (u) => { R.pose(u); b.shift.x -= aside; };
     return film(b, log, {
