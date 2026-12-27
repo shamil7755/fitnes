@@ -1,5 +1,6 @@
 import * as THREE from 'three';
-import { creased, SIDES, type Kit, type P3 } from './kit';
+import { column, hands, type Column } from './cable';
+import { creased, SIDES, type Kit, type P3, type Sample } from './kit';
 
 // Снаряды: сгибания со штангой и на блоке, армрестлинг на блоке.
 
@@ -63,6 +64,65 @@ export function curlreverse(k: Kit, g: CurlReverse) {
   beam(group, F, [0, 0.06, zc + 0.2], [0, 0.32, zc + 0.03], 0.045, 0.045);
 }
 
+/** Волна изогнутой рукояти: [от середины, насколько отклонена], м. Кисти лежат на внешних скосах. */
+const WAVE: [number, number][] = [[0.045, 0], [0.16, -0.0275], [0.27, 0], [0.315, 0]];
+/**
+ * Блочная стойка (как column), на тросе — изогнутая рукоять под хват сверху: большие пальцы выше мизинцев (в wrists2.ts такая же — под хват снизу).
+ * wave — насколько она отклонена от середины там, где её держат, м.
+ */
+export interface CurlEz extends Omit<Column, 'kind' | 'hold' | 'width' | 'half' | 'cuff'> { kind: 'curlez'; wave: number }
+
+export function curlez(k: Kit, g: CurlEz) {
+  const { rod, mat } = k, own: Kit = { ...k, poses: [], reach: [] }, had = new Set(k.group.children);
+  column(own, { ...g, kind: 'column', hold: 'bar', width: 0.5 });
+  // от прямой рукояти остаются вертлюг посередине, скоба и карабин: первые пять деталей — сам гриф, насечка и наконечники
+  const swivel = k.group.children.find((o) => !had.has(o) && o.userData.moving)!;
+  for (const o of swivel.children.slice(0, 5)) { (o as THREE.Mesh).geometry.dispose(); swivel.remove(o); }
+  const o = new THREE.Group(), [last] = WAVE.at(-1)!;
+  o.userData.moving = true;
+  k.group.add(o);
+  k.tube(o, mat('steel'), [...WAVE].reverse().map(([x, y]) => [-x, y, 0] as const).concat(WAVE.map(([x, y]) => [x, y, 0] as const)), g.r, 0.03, 28);
+  for (const s of SIDES) {
+    const [[x0, y0], [x1, y1]] = [WAVE[1], WAVE[2]], at = (f: number) => [s * (x0 + (x1 - x0) * f), y0 + (y1 - y0) * f, 0] as const;
+    k.bar(o, mat('knurl'), at(0.1), at(0.9), g.r + 0.0004, 28);
+    rod(o, mat('rubber'), g.r * 1.45, 0.016, s * (last + 0.004));
+  }
+  const X = new THREE.Vector3(1, 0, 0), y = new THREE.Vector3(), z = new THREE.Vector3(), m = new THREE.Matrix4();
+  /** Поставить волну по кистям; возвращает середину рукояти. */
+  const put = (s: Sample) => {
+    const [a, b] = hands(s);
+    y.copy(a.d).setX(0).normalize(); // концы рукояти опущены туда же, куда мизинцы
+    o.position.copy(a.p).add(b.p).multiplyScalar(0.5).addScaledVector(y, g.wave);
+    o.quaternion.setFromRotationMatrix(m.makeBasis(X, y, z.crossVectors(X, y)));
+    return o.position;
+  };
+  k.poses.push((s) => {
+    const p = put(s).clone(), { q } = s.grip!;
+    for (const f of own.poses) f({ ...s, grip: { p, q }, gripL: undefined }); // трос тянет за середину
+  });
+  k.reach.push((s) => { const p = put(s); return SIDES.map((e) => new THREE.Vector3(e * (last + 0.02), p.y, p.z)); });
+}
+
+/**
+ * Два упора под стопы на раме блочной стойки, между ними проходит трос: z — плоскость, в которую упираются подошвы (человек со стороны −z),
+ * x — [внутренний край, внешний], y — [низ, верх], base — передняя труба стойки (z).
+ */
+export interface Footrest { kind: 'footrest'; z: number; x: [number, number]; y: [number, number]; base: number }
+
+export function footrest(k: Kit, g: Footrest) {
+  const { group, box, beam, bar, mat } = k, F = mat('frame'), w = g.x[1] - g.x[0], h = g.y[1] - g.y[0], ym = (g.y[0] + g.y[1]) / 2;
+  for (const s of SIDES) {
+    const x = s * (g.x[0] + g.x[1]) / 2;
+    box(group, mat('rubber'), w, h, 0.012, x, ym, g.z + 0.006, 0.005);
+    box(group, F, w - 0.004, h - 0.006, 0.01, x, ym, g.z + 0.017, 0.004);
+    for (let i = 0; i < 5; i++) box(group, mat('rubber'), w - 0.024, 0.006, 0.004, x, g.y[0] + h * (0.14 + i * 0.18), g.z + 0.0005, 0.0015);
+    // держатель: от упора к поперечине стойки и подкос к её передней трубе
+    beam(group, F, [x, 0.05, g.z + 0.02], [x, 0.05, g.base], 0.05, 0.05);
+    beam(group, F, [x, g.y[1] - 0.05, g.z + 0.02], [s * 0.03, g.y[1] - 0.02, g.base], 0.035, 0.035);
+    bar(group, mat('steel'), [x - 0.022, 0.05, g.base - 0.037], [x + 0.022, 0.05, g.base - 0.037], 0.007, 12);
+  }
+}
+
 /** Всё, что собирает этот файл: вид снаряда → сборка. */
-export type CurlsmixGear = CurlReverse;
-export const CURLSMIX = { curlreverse };
+export type CurlsmixGear = CurlReverse | CurlEz | Footrest;
+export const CURLSMIX = { curlreverse, curlez, footrest };

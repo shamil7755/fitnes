@@ -1,12 +1,14 @@
 // Сгибания со штангой и на блоке, армрестлинг на блоке.
 import { V, lerp, round, tempo } from './lib/kit.mjs';
 import { Body, SIDES, X, Z, cm } from './lib/body.mjs';
-import { square, stand } from './lib/base.mjs';
+import { onBench, square, stand } from './lib/base.mjs';
 import { deskGear, onDesk } from './lib/chainbench.mjs';
 import { BI, curling, hang } from './lib/dbcurls1.mjs';
 import { toThighs } from './lib/elbow.mjs';
 import { INNER, backwards, barClear, ezHold, faceDown, straight, underOneFoot } from './lib/curlsmix.mjs';
+import { atFootrest, cableClear, elbowsDown, onCable } from './lib/curlsmix-cable.mjs';
 import { STANCE } from './biceps.mjs';
+import { FLAT, LYING } from './bench-press.mjs';
 
 const PALMS_UP = { supination: [-175, 20], deviation: [-28, 32] };
 /** Наверху — секунда: этого просит почти каждое описание. */
@@ -71,6 +73,51 @@ export const moves = {
     return curls(fig, log, {
       b, ...way, levels: BOTH, gear: () => [{ kind: 'ezbar', plates: [5] }, gear],
       near: (at, frames) => { clear(b, log)(at, frames); log(`локти в крутой стороне: ${frames.filter((_, i) => i % 6 === 0).map((f) => (deep(f.world) * 1000).toFixed(0)).join(' ')} мм`); },
+    });
+  },
+
+  // ---------- блок, обе руки ----------
+  // Нижний блок, изогнутая рукоять хватом сверху: большие пальцы выше мизинцев
+  'n1082': (fig, log) => {
+    const G = { x: 0.205, y: 0.0163, slope: -0.25, twist: -76 }, C = { kind: 'curlez', z: 0.72, pulley: 0.2, r: 0.0145, wave: 0.0163 };
+    const b = stand(new Body(fig, { slant: 14 }), { ...STANCE, lean: -1 }, log), u = hang(0.13, 0.1), way = ezHold(G, { u, m: square(u, Z), bend: (k) => lerp(18, 124, k), lean: 5, wrist: -8 });
+    /** Середина рукояти: руки держат её на скосах, чуть выше середины. */
+    const mid = ({ hold, dir }) => hold.clone().addScaledVector(dir.clone().setX(0).normalize(), 0.0163).setX(0);
+    return curls(fig, log, { b, arm: way.arm, grips: 'r', levels: BOTH, near: toThighs(b, log), gear: (body, frames) => [onCable(C, mid)(body, frames)] });
+  },
+
+  // Плечи всё время впереди на уровне плеч, рукоять идёт ко лбу
+  'n991': (fig, log) => {
+    const C = { kind: 'column', z: 1.5, pulley: 1.5, hold: 'bar', r: 0.0145, width: 0.5 };
+    const b = stand(new Body(fig, { slant: 14 }), { feet: { r: { x: 0.12, z: -0.13, yaw: 12 }, l: { x: 0.12, z: 0.15, yaw: 6 } }, hip: 0.858, lean: -3, spine: [0, 1, 1, 1, 0], neck: [1, 1, 1] }, log);
+    for (const s of SIDES) Object.assign(b.arm[s], { protraction: 10, elevation: -2 });
+    const u = V(-0.03, 0.02, 1).normalize(), m = square(u, V(0, 1, 0));
+    return curls(fig, log, {
+      b, grips: 'r', levels: BOTH, rhythm: tempo([{ id: 'top', dur: 0.7 }, { id: 'down', dur: 2.1 }, { id: 'touch', dur: 0.25 }, { id: 'up', dur: 1.35 }]),
+      arm: (k) => ({ u, m, bend: lerp(12, 104, k), twist: -90, axis: X.clone().negate(), half: 0.175, wrist: -6 }),
+      gear: (body, frames) => [onCable(C)(body, frames)], near: (_, frames) => cableClear(C, b, frames, log),
+    });
+  },
+
+  // Лёжа на скамье головой к верхнему блоку: плечи отвесны, рукоять идёт полукругом ко лбу, голова свешена за край
+  'n443': (fig, log) => {
+    const C = { kind: 'column', z: -0.66, pulley: 1.98, face: 1, hold: 'bar', r: 0.0145, width: 0.44 }, bench = { ...FLAT, from: -0.075, length: 1.18 };
+    const b = onBench(new Body(fig, { slant: 18, lim: PALMS_UP }), { bench, sink: LYING.sink, spine: LYING.arch, feet: LYING.feet, head: -13 }, log);
+    const u = V(-0.02, 1, 0).normalize(), m = square(u, V(0, 0, -1));
+    return curls(fig, log, {
+      b, grips: 'r', arm: (k) => ({ u, m, bend: lerp(12, 126, k), twist: 90, axis: X, half: 0.125, wrist: 2 }),
+      gear: (body, frames) => [onCable(C)(body, frames), { kind: 'bench', ...bench, alone: true }], near: (_, frames) => cableClear(C, b, frames, log, { half: 0.22 }),
+    });
+  },
+
+  // Лёжа на коврике ногами к нижнему блоку: стопы упираются в раму, локти на коврике у боков
+  'n441': (fig, log) => {
+    const floor = 0.012, b = new Body(fig, { slant: 14, lim: PALMS_UP }), rest = atFootrest(b, { floor, foot: { x: 0.12, z: 0.856, yaw: 6, up: 84 } }, log);
+    const C = { kind: 'column', z: round(rest.z + 0.1), pulley: 0.33, hold: 'bar', r: 0.0145, width: 0.5 }, bend = [40, 130];
+    const arm = (u, m, a) => ({ u, m, bend: a, twist: 90, axis: X, half: 0.19, wrist: 2 }), { u, m } = elbowsDown(b, { floor, side: 0.16, arm: (p, q) => arm(p, q, bend[0]) }, log);
+    return curls(fig, log, {
+      b, grips: 'r', arm: (k) => arm(u, m, lerp(bend[0], bend[1], k)),
+      gear: (body, frames) => [rest.mat, { kind: 'footrest', z: rest.z, x: [0.055, 0.19], y: [0.03, 0.27], base: C.z }, onCable(C)(body, frames)], near: (_, frames) => cableClear(C, b, frames, log),
     });
   },
 };
