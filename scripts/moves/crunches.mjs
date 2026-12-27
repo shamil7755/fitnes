@@ -1,19 +1,20 @@
 // Скручивания и подъёмы корпуса: разные ноги, руки над головой, на груди и накрест за головой, повороты к колену, наклонная скамья, на боку, сидя.
-import { V, lerp, rad, round, s5, tempo } from './lib/kit.mjs';
+import { V, deg, lerp, rad, round, tempo } from './lib/kit.mjs';
 import { Body, SIDES, Y, Z, cm, flip, flipQ, taking } from './lib/body.mjs';
 import { cycle } from './lib/cycle.mjs';
 import { air, alongside, backOf, behindEars, liftsText, matGear } from './lib/supine.mjs';
 import { floorReport } from './lib/pilates-supine.mjs';
 import { armLine, evenly, glide, step } from './lib/pilates-roll.mjs';
-import { F, fromTop, longHand, share, toward } from './lib/situps-floor.mjs';
+import { F, fromTop, longHand, mix, share, toward } from './lib/situps-floor.mjs';
 import { dress, openHand } from './lib/hands.mjs';
 import { lay } from './lib/stretch-touch.mjs';
 import { headClasp } from './lib/posterior2-prone.mjs';
 import { armState, footTurn } from './lib/asana-pose.mjs';
 import { wristOf } from './lib/flow-limbs.mjs';
 import { fighter } from './lib/boxing.mjs';
-import { ARM_L, ARM_R, arc, armShape, between, blendHand, chestHug, curling, deep, diamond, handNow, lean, levelAt, limb, notBelow, onBench, overInsteps, reachTo, rides, say, sign, sitting, straightLegs, swingArm, turnOf, under } from './lib/crunches.mjs';
+import { ARM_L, ARM_R, arc, armShape, between, blendHand, chestHug, curling, deep, diamond, handNow, lean, legBy, levelAt, limb, notBelow, onBench, onSide, otherSide, overInsteps, reachTo, rides, say, sign, sitting, straightLegs, swingArm, turnOf, under } from './lib/crunches.mjs';
 import { crossedNape } from './lib/crunches-nape.mjs';
+import { floorText, legAlong, legDown, partOf, ray, matGear as sideMat, shellLeg, stacked } from './lib/sidelying.mjs';
 
 const HIPS = { iliacus: 0.35, psoas_major: 0.35, rectus_femoris: 0.3 };
 const ABS = { rectus_abdominis: 1, external_oblique: 0.45 }, SIDE = { external_oblique: 1, internal_oblique: 1, rectus_abdominis: 0.8 };
@@ -309,5 +310,74 @@ export const moves = {
     const pose = (u) => { trunk(u); return { r: [reachTo(b, 'r', head(), V(lerp(-1, -0.36, u ** 1.5), lerp(0.1, -0.6, u ** 1.5), lerp(0.15, 1, u ** 1.5)), 'spine_05'), reachTo(b, 'l', palm, V(-1, 0.15, -0.6))] }; };
     for (const u of [0, 0.5, 1]) { const { r } = pose(u); log(`u ${u}: корпус под ${lean(b).toFixed(0)}° к полу, локоть — колено ${cm(b.joint('forearm_r').distanceTo(b.joint('shin_l')))} (${say(b.joint('forearm_r'))} | ${say(b.joint('shin_l'))}), сгиб ${r.map((x) => x.bend.toFixed(0))}, не достаёт ${r.map((x) => x.miss.toFixed(0))}, запястья ${SIDES.map((s) => wristOf(b, s).map((v) => v.toFixed(0)).join('/')).join(' ')}`); }
     return cycle(b, log, { rhythm: fromTop(1, 2, 0.4, 1.6), pose, levels: { ...SIDE, ...HIPS }, gear: () => [S.G] });
+  },
+
+  // ---------- лёжа на боку ----------
+  // На правом боку, колени чуть согнуты, ноги лежат друг на друге: левый локоть идёт к потолку, от коврика отрываются только плечи. Решается на левом боку и отражается
+  'n484': (fig, log) => {
+    const b = new Body(fig), down = () => legDown(b, { ahead: 16, bend: 38, foot: -14 });
+    let top = null, phi = 6;
+    const legs = () => { const r = down(); if (top) top(phi); else b.leg.r = { thigh: { flexion: 34, abduction: -4 }, shin: { flexion: 38 }, foot: {}, toes: {} }; return r; };
+    const S = onSide(b, { legs, top: { side: [3.5, 4.5, 5, 5, 4], neck: 3, twist: [2, 4, 6, 7, 6] } }, log);
+    S.put(0);
+    top = shellLeg(b, { foot: -14 });
+    const knee = (s) => b.patch('knee ' + s, new RegExp(`^(thigh|shin)(_ease\\d)?_${s}$`), (p) => p[1] > 0.2 && p[1] < 0.6), gap = (a) => { top(a); return stacked(b, knee('r'), knee('l')); };
+    let lo = -4, hi = 40;
+    for (let i = 0; i < 10; i++) { const m = (lo + hi) / 2; if (gap(m) < -0.004) lo = m; else hi = m; }
+    phi = hi;
+    log(`верхнее колено поднято на ${phi.toFixed(1)}°, колени: зазор ${(gap(phi) * 1000).toFixed(0)} мм, бёдра ${(stacked(b, partOf(b, 'бедро r'), partOf(b, 'бедро l')) * 1000).toFixed(0)} мм`);
+    const pose = (u) => ({ r: S.put(u) });
+    for (const u of [0, 0.5, 1]) { const { r } = pose(u); log(`u ${u}: плечи ${say(b.joint('upper_arm_l'))} | ${say(b.joint('upper_arm_r'))}, локоть ${say(b.joint('forearm_r'))}, нижняя рука: сгиб ${r[1].bend.toFixed(0)}, скрутка ${r[1].supination.toFixed(0)}, не достаёт ${r[1].miss.toFixed(0)}, запястье ${wristOf(b, 'l').map((v) => v.toFixed(0)).join('/')}; ${floorText(b)}`); }
+    return otherSide(fig, cycle(b, log, { rhythm: fromTop(1, 2, 0.3, 1.4), pose, levels: { 'external_oblique@r': 1, 'internal_oblique@r': 1, 'quadratus_lumborum@r': 0.5, rectus_abdominis: 0.5 }, gear: () => [sideMat(0.05, 2)] }));
+  },
+
+  // На левом боку, ноги прямые: корпус и обе ноги поднимаются навстречу друг другу, на коврике остаются таз и нижняя рука
+  'n670': (fig, log) => {
+    const b = new Body(fig), LIFT = 25, AHEAD = [7, 15], leg0 = { bend: 3, foot: -18 };
+    let low = null, flat = null, over = null;
+    const legs = (u) => {
+      if (low === null) { const r = legDown(b, { ahead: AHEAD[0], ...leg0 }); b.leg.r = { thigh: { flexion: 7, abduction: -6 }, shin: { flexion: 3 }, foot: { dorsiflexion: -18 }, toes: {} }; return r; }
+      const up = low + LIFT * u, ahead = lerp(...AHEAD, u), r = legAlong(b, 'l', { dir: ray(ahead, up), ...leg0 });
+      b.leg.l.foot = { quat: flat.clone().slerp(b.leg.l.foot.quat, step(u, 0, 0.5)) };
+      legAlong(b, 'r', { dir: ray(ahead, up - over(u)), ...leg0 });
+      return r;
+    };
+    const S = onSide(b, { legs, top: { side: [6, 7, 8, 8, 6], neck: 3, twist: [1, 3, 5, 5, 4] }, elbow: [V(-1, 0.1, 0.1), V(-1, -0.4, 0.3)] }, log);
+    S.put(0);
+    const d = b.joint('foot_l').sub(b.joint('thigh_l')).normalize(); low = deg(Math.asin(d.y)); flat = b.leg.l.foot.quat.clone();
+    // верхняя нога лежит на нижней на всём пути
+    const SHIN = (s) => b.patch('calf and foot ' + s, new RegExp(`^(shin(_ease\\d)?|foot|toes)_${s}$`), (p) => p[1] < 0.42), list = [];
+    for (let i = 0; i <= 4; i++) { let lo = -16, hi = 14; for (let k = 0; k < 10; k++) { const m = (lo + hi) / 2; over = () => m; legs(i / 4); if (stacked(b, SHIN('r'), SHIN('l')) > 0.004) lo = m; else hi = m; } list.push((lo + hi) / 2); }
+    over = (u) => { const x = Math.min(3.999, u * 4), i = Math.floor(x); return lerp(list[i], list[i + 1], x - i); };
+    log(`нижняя нога на коврике под ${low.toFixed(1)}°, верхняя круче на ${list.map((v) => v.toFixed(1)).join(' ')}°`);
+    const pose = (u) => ({ r: S.put(u) });
+    for (const u of [0, 0.5, 1]) { const { r } = pose(u); log(`u ${u}: плечи ${say(b.joint('upper_arm_l'))} | ${say(b.joint('upper_arm_r'))}, локоть ${say(b.joint('forearm_r'))}, колени ${say(b.joint('shin_r'))} | ${say(b.joint('shin_l'))}, стопы ${say(b.joint('foot_r'))} | ${say(b.joint('foot_l'))}, ноги: голени ${(stacked(b, SHIN('r'), SHIN('l')) * 1000).toFixed(0)}, бёдра ${(stacked(b, partOf(b, 'бедро r'), partOf(b, 'бедро l')) * 1000).toFixed(0)} мм, нижняя рука: сгиб ${r[1].bend.toFixed(0)}, запястье ${wristOf(b, 'l').map((v) => v.toFixed(0)).join('/')}; ${floorText(b)}`); }
+    return cycle(b, log, { rhythm: fromTop(0.7, 2, 0.3, 1.5), pose, levels: { 'external_oblique@r': 1, 'internal_oblique@r': 1, rectus_abdominis: 0.5, 'quadratus_lumborum@r': 0.5, 'gluteus_medius@r': 0.35, 'adductor_magnus@l': 0.3, 'adductor_longus@l': 0.3 }, gear: () => [sideMat(0.05, 2)] });
+  },
+
+  // ---------- сидя ----------
+  // Ладони на полу позади таза: колени подтягиваются к груди и вбок, ноги выпрямляются на весу, потом то же в другую сторону
+  'n1325': (fig, log) => {
+    const b = new Body(fig), H = openHand(fig, { spread: 5 }), sit = b.patch('sit low', /^(pelvis|thigh)/, (p) => p[1] > 0.62 && p[1] < 1);
+    dress(b, H);
+    const LONG = { T: V(0, Math.sin(rad(15)), Math.cos(rad(15))), S: V(0, Math.sin(rad(11)), Math.cos(rad(11))) }, turn = [4, 5, 5, 4, 4], tilt = [4, 4, 3, 2, 1];
+    // u — насколько колени подтянуты, s = 1 — влево, −1 — вправо
+    const legs = (u, s) => SIDES.map((k) => { const m = sign(k), T = arc(LONG.T, V(0.42 * s, 0.9, 0.12), u).add(V(-m * lerp(0.034, 0.01, u), 0, 0)), S = arc(LONG.S, V(0.2 * s, -0.42, 0.85), u).add(V(-m * lerp(0.03, 0.016, u), 0, 0)); return legBy(b, k, { T, S, front: V(0.3 * s * u, 1, -0.1), point: lerp(34, 24, u) }); });
+    const body = (u, s) => {
+      const x = u * s;
+      b.pitch = lerp(-46, -54, u); b.roll = -7 * x; b.yaw = 10 * x;
+      b.spine = { flexion: mix([3, 3, 2, 1, 0], [8, 8, 7, 5, 3], u), rotation: turn.map((v) => -v * x), side_bend: tilt.map((v) => v * x) }; b.neck = { flexion: lerp(3, 4, u), rotation: 4 * x };
+      for (const k of SIDES) Object.assign(b.arm[k], { protraction: -8, elevation: lerp(-4, -7, u) });
+      let r;
+      for (let i = 0; i < 3; i++) { r = legs(u, s); b.rest(sit, Y, F, 0.012); b.hipsAt(V(0, b.hips().y, 0)); }
+      return legs(u, s) ?? r;
+    };
+    body(0, 1);
+    const sh = b.joint('upper_arm_r'), palm = { p: V(sh.x - 0.06, F + H.lift - 0.002, sh.z + 0.02), q: H.turn(Y, V(-0.45, 0, 1)), fingers: H.fingers }, hands = { r: palm, l: { p: flip(palm.p), q: flipQ(palm.q), fingers: H.fingers } };
+    const arms = () => SIDES.map((k) => reachTo(b, k, hands[k], V(-0.35, 0, -1)));
+    const rhythm = taking([{ id: 'up', dur: 1.1 }, { id: 'top', dur: 0.45 }, { id: 'down', dur: 1.3 }, { id: 'touch', dur: 0.25 }], { sides: ['l', 'r'], first: 1 });
+    const pose = (_, t) => { const l = rhythm.u(t, 'l'), r = rhythm.u(t, 'r'), leg = body(l + r, l >= r ? 1 : -1); return { leg, r: arms() }; };
+    for (const t of [0, 0.9, 1.9, 2.4, 3.1]) { const { r, leg } = pose(0, t), w = b.world(); log(`${t} с: корпус под ${lean(b).toFixed(0)}°, колени ${leg.map((x) => x.knee.toFixed(0)).join(' ')}° ${say(b.joint('shin_r', w))} | ${say(b.joint('shin_l', w))}, стопы ${say(b.joint('foot_r', w))} | ${say(b.joint('foot_l', w))}, плечи ${say(b.joint('upper_arm_r', w))} | ${say(b.joint('upper_arm_l', w))}, руки: сгиб ${r.map((x) => x.bend.toFixed(0))}, скрутка ${r.map((x) => x.supination.toFixed(0))}, не достаёт ${r.map((x) => x.miss.toFixed(0))}, запястья ${SIDES.map((k) => wristOf(b, k).map((v) => v.toFixed(0)).join('/')).join(' ')}; бедро в животе ${deep(b, /^(thigh)(_ease\d)?_[lr]$/, /^spine_0[2345]/, w).toFixed(0)}, ноги ${deep(b, /^(thigh_ease2|shin(_ease\d)?|foot|toes)_r$/, /^(thigh_ease2|shin(_ease\d)?|foot|toes)_l$/, w).toFixed(0)} мм`); }
+    return report(b, cycle(b, log, { rhythm, pose, levels: { ...SIDE, rectus_abdominis: 1, ...HIPS }, gear: () => [matGear(0.15, { length: 1.8, width: 0.86 })] }), log);
   },
 };
