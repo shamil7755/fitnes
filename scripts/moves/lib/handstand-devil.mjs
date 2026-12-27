@@ -71,8 +71,8 @@ export function devilPress(fig, log) {
   const s1 = seen(DOWN, AT.put, heel(AT.put)), s2 = seen(UP, AT.lift, heel(AT.lift));
 
   // ---------- гантели в руках ----------
-  const swing = curve([[AT.lift, s2.a], [AT.lift + 0.13, -6], [AT.deep, -35, 0], [AT.deep + 0.27, -4], [AT.deep + 0.47, 46], [AT.deep + 0.67, 112], [AT.deep + 0.83, 158], [AT.over, 177, 0], [AT.go, 177, 0], [AT.rack, 116], [AT.rack + 0.22, 66], [AT.side, 16], [AT.side + 0.4, 19], [AT.put, s1.a]]);
-  const far = curve([[AT.lift, s2.r], [AT.lift + 0.15, 0.57], [AT.deep, 0.572], [AT.deep + 0.27, 0.565], [AT.deep + 0.47, 0.48], [AT.deep + 0.67, 0.44], [AT.deep + 0.83, 0.53], [AT.over, 0.584, 0], [AT.go, 0.584, 0], [AT.go + 0.25, 0.42], [AT.rack, 0.25], [AT.rack + 0.22, 0.34], [AT.side, 0.565], [AT.put, s1.r]]);
+  const swing = curve([[AT.lift, s2.a], [AT.lift + 0.13, -6], [AT.deep, -32, 0], [AT.deep + 0.27, 8], [AT.deep + 0.47, 52], [AT.deep + 0.67, 112], [AT.deep + 0.83, 158], [AT.over, 177, 0], [AT.go, 177, 0], [AT.rack, 116], [AT.rack + 0.22, 66], [AT.side, 23], [AT.side + 0.4, 21], [AT.put, s1.a]]);
+  const far = curve([[AT.lift, s2.r], [AT.lift + 0.15, 0.57], [AT.deep, 0.574], [AT.deep + 0.24, 0.572], [AT.deep + 0.47, 0.48], [AT.deep + 0.67, 0.44], [AT.deep + 0.83, 0.53], [AT.over, 0.584, 0], [AT.go, 0.584, 0], [AT.go + 0.25, 0.42], [AT.rack, 0.25], [AT.rack + 0.22, 0.34], [AT.side, 0.565], [AT.put, s1.r]]);
   const side = curve([[AT.lift, BELL.x], [AT.lift + 0.2, 0.105], [AT.deep, 0.085, 0], [AT.deep + 0.27, 0.1], [AT.deep + 0.5, 0.16], [AT.over, 0.2, 0], [AT.go, 0.2, 0], [AT.rack, 0.205], [AT.side, 0.185], [AT.side + 0.45, 0.165], [AT.put, BELL.x]]);
   const pitch = { free: [[AT.lift, UP.pitch], [AT.deep, 65], [AT.deep + 0.27, 47], [AT.deep + 0.5, 12], [AT.over - 0.3, -1], [AT.over, 0, 0], [AT.go, 0, 0], [AT.rack, -1], [AT.side, 5], [AT.side + 0.33, 36], [AT.side + 0.6, 64], [AT.put, DOWN.pitch]] };
   const elbowOut = (a) => V(-0.45 - 0.45 * Math.min(1, Math.max(0, a / 180)), -0.9 * Math.sin(rad(a)), -0.9 * Math.cos(rad(a)));
@@ -129,11 +129,13 @@ export function devilPress(fig, log) {
   turn = curve([[AT.forth, c1, c2], [at(34.5), 86], [AT.near, 80], ...pitch.free, [AT.off, 75], [at(169.5), 86], [AT.land, a1, a2]]);
   hops = [curve([[AT.off, 40, 260], [at(169.5), 74], [AT.land, k1, k2]]), curve([[T + AT.forth, d1, d2], [T + at(34.5), 73], [T + AT.near, 38, -260]])];
 
-  const rows = [], thighs = b.patch('ноги', /^(thigh|shin|foot)/), pose = (t) => {
+  // показ начинается с позы, которая на картинке: упор на гантелях, грудь в десяти сантиметрах от пола
+  const START = at(13), rows = [], pose = (x) => {
+    const t = (x + START) % T;
     const l = t >= AT.put || t <= AT.lift ? planted(t >= AT.put ? t : t + T) : free(t), h = b.hand('r').hold, c = b.com(load());
-    rows.push(`${t.toFixed(2)}: корпус ${b.pitch.toFixed(0)}°, таз ${cm(b.hips().y)} ${cm(b.hips().z)}, колено ${l.knee.toFixed(0)}°${l.miss > 0.5 ? ` НОГА НЕ ДОСТАЁТ ${l.miss.toFixed(0)}` : ''}, пятка ${l.heel.toFixed(0)}°, грудь над полом ${cm(b.gapOf())}, ц.т. с гантелями ${cm(c.z)}, рукоять ${h.toArray().map(cm).join(' ')}, локоть ${b.arm.r.elbow.toFixed(0)}°${l.arm.miss > 0.5 ? ` РУКА НЕ ДОСТАЁТ ${l.arm.miss.toFixed(0)}` : ''}, предплечье ${b.arm.r.supination.toFixed(0)}`);
+    rows.push(`${x.toFixed(2)} (${t.toFixed(2)}): корпус ${b.pitch.toFixed(0)}°, таз ${cm(b.hips().y)} ${cm(b.hips().z)}, колено ${l.knee.toFixed(0)}°${l.miss > 0.5 ? ` НОГА НЕ ДОСТАЁТ ${l.miss.toFixed(0)}` : ''}, пятка ${l.heel.toFixed(0)}°, грудь над полом ${cm(b.gapOf())}, ц.т. с гантелями ${cm(c.z)}, рукоять ${h.toArray().map(cm).join(' ')}, локоть ${b.arm.r.elbow.toFixed(0)}°${l.arm.miss > 0.5 ? ` РУКА НЕ ДОСТАЁТ ${l.arm.miss.toFixed(0)}` : ''}, предплечье ${b.arm.r.supination.toFixed(0)}`);
   };
-  const plan = [['touch', 0, AT.press], ['up', AT.press, AT.plank], ['forth', AT.plank, AT.lift], ['swing', AT.lift, AT.deep], ['drive', AT.deep, AT.over], ['top', AT.over, AT.go], ['lower', AT.go, AT.side], ['down', AT.side, AT.put], ['back', AT.put, AT.settle], ['down', AT.settle, T]];
+  const plan = [['up', START, AT.plank], ['forth', AT.plank, AT.lift], ['swing', AT.lift, AT.deep], ['drive', AT.deep, AT.over], ['top', AT.over, AT.go], ['lower', AT.go, AT.side], ['down', AT.side, AT.put], ['back', AT.put, AT.settle], ['down', AT.settle, T], ['touch', T, T + AT.press], ['up', T + AT.press, T + START]];
   const res = film(b, log, {
     dur: T, fps: FPS, pose, phases: plan.map(([id, p, q]) => ({ id, dur: q - p })), gear: () => [],
     levels: { deltoid_anterior: 1, deltoid_lateral: 0.7, hamstring: 0.9, gluteal: 0.9, chest: 0.5, triceps: 0.6, quadriceps: 0.6, lower_back: 0.5 },

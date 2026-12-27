@@ -112,7 +112,7 @@ export const bearCrawl = (fig, log) => spiderCrawl(fig, log, {
  * Половина повтора считается для левой руки (гантель справа), вторая — её отражение.
  */
 export function bearDrag(fig, log) {
-  const T = { half: 0.2, kg: 10, x: 0.22, z: -0.18, chest: 0.532, sway: 0.075, follow: 0.7, roll: 12, pitch: 87, foot: { x: 0.18, z: -0.95, yaw: 5 }, phi: 58 }, TIME = { hold: 0.6, reach: 0.8, pull: 1.2, back: 10 / 15 }, y = BELL_Y[T.kg];
+  const T = { half: 0.2, kg: 10, x: 0.22, z: -0.18, chest: 0.532, sway: 0.075, follow: 0.7, roll: 12, pitch: 87, foot: { x: 0.18, z: -0.95, yaw: 5 }, phi: 58 }, TIME = { hold: 0.6, reach: 0.8, pull: 1.2, back: 12 / 15 }, y = BELL_Y[T.kg];
   const H = palm(fig, log, 6), b = new OnHands(fig, { hand: H, floor: 0 }), spot = placed(H, T.half, 0, 0), G = held(fig, log, KNURL, 6);
   b.grasp(G); const GRIP = b.fingers.r; b.fingers = { r: H.fingers, l: H.fingers };
   const lean = V(0.45, 0.1, -1), how = { straight: flip(lean), bent: flip(lean) }, cross = V(0.25, 0.05, -1), Z = V(0, 0, -1), half = TIME.hold + TIME.reach + TIME.pull + TIME.back;
@@ -126,15 +126,16 @@ export function bearDrag(fig, log) {
   const bell = (k) => V(lerp(-T.x, T.x, k), y, T.z), floor = { p: flip(spot.p), q: flipQ(spot.q) };
   /** Левая кисть на рукояти: где она, когда гантель в этом месте. */
   const onBell = (k) => { hang(b, 'l', { c: bell(k), axis: Z, pole: cross, follow: 0.85, straight: 2 }); const W = b.world(); return { p: b.joint('hand_l', W), q: new THREE.Quaternion().setFromRotationMatrix(W[b.id('hand_l')]) }; };
-  const go = (A, B, k, up, back) => { const e = ease(k, 0, 1), h = 16 * (k * (1 - k)) ** 2; return { p: A.p.clone().lerp(B.p, e).add(V(0, up * h, back * h)), q: A.q.clone().slerp(B.q, ease(k, 0.05, 0.95)), pole: lean.clone().lerp(cross, e) }; };
+  /** Кисть переносится над гранью гантели: rise и over — когда меняется высота и когда — место. */
+  const go = (A, B, k, up, back, rise, over) => { const e = ease(k, ...over), h = 16 * (k * (1 - k)) ** 2, p = A.p.clone().lerp(B.p, e).add(V(0, up * h, back * h)); p.y = lerp(A.p.y, B.p.y, ease(k, ...rise)) + up * h; return { p, q: A.q.clone().slerp(B.q, ease(k, 0.05, 0.95)), pole: lean.clone().lerp(cross, e) }; };
   const pose = (t) => {
     const [t1, t2, t3] = [TIME.hold, TIME.hold + TIME.reach, TIME.hold + TIME.reach + TIME.pull], drag = ease(t, t2 + 0.22, t3 - 0.12), w = ease(t, t1 + 0.05, t2) * (1 - ease(t, t2 + 0.35, t3));
     body(lerp(1, -1, ease(t, 0, t1)), w);
     b.prop('r', spot, how);
     if (t <= t1) { b.fingers.l = H.fingers; b.prop('l', spot, how); return drag; }
-    if (t < t2) { const k = (t - t1) / TIME.reach, B = onBell(0), g = go(floor, B, k, 0.075, -0.03); b.fingers.l = fingersBetween(H.fingers, GRIP, 0.35 * ease(k, 0.1, 0.8)); b.info.l = armTo(b, 'l', g, { straight: 0 }); return drag; }
+    if (t < t2) { const k = (t - t1) / TIME.reach, B = onBell(0), g = go(floor, B, k, 0.075, -0.03, [0, 0.75], [0.08, 1]); b.fingers.l = fingersBetween(H.fingers, GRIP, 0.35 * ease(k, 0.1, 0.8)); b.info.l = armTo(b, 'l', g, { straight: 0 }); return drag; }
     if (t < t3) { onBell(drag); b.fingers.l = fingersBetween(H.fingers, GRIP, lerp(0.35, 1, ease(t, t2, t2 + 0.22)) - 0.25 * ease(t, t3 - 0.16, t3)); return drag; }
-    const k = (t - t3) / TIME.back, C = onBell(1), g = go(C, floor, k, 0.05, -0.02);
+    const k = (t - t3) / TIME.back, C = onBell(1), g = go(C, floor, k, 0.055, -0.01, [0.3, 1], [0, 0.88]);
     g.pole = cross.clone().lerp(lean, ease(k, 0, 1)); b.fingers.l = fingersBetween(H.fingers, GRIP, 0.75 * (1 - ease(k, 0.12, 0.92))); b.info.l = armTo(b, 'l', g, { straight: 0 });
     return drag;
   };
