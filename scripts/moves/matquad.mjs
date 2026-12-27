@@ -89,7 +89,7 @@ export const moves = {
 
   // Петля от правой стопы к левому кулаку: чем дальше вытянуты рука и нога, тем сильнее она натянута
   'n100354': (fig, log) => {
-    const { b, pose, tracks, gear } = bandDog(fig, log, { free: { arm: { upper: V(0.13, -0.26, 1), fore: V(0.13, -0.24, 1), back: V(0, 1, 0.2), dir: V(0.12, -0.2, 1), pole: V(-1, -0.25, 0) }, leg: { thigh: V(-0.1, -0.15, -1), shin: V(-0.1, -0.14, -1), point: 2 } } });
+    const { b, pose, tracks, gear } = bandDog(fig, log, { free: { arm: { upper: V(0.13, -0.26, 1), fore: V(0.13, -0.24, 1), back: V(0, 1, 0.2), dir: V(0.12, -0.2, 1), pole: V(-1, -0.25, 0), lift: 0.075 }, leg: { thigh: V(-0.1, -0.15, -1), shin: V(-0.1, -0.14, -1), point: 2 } } });
     const rhythm = holding(2, 1.8, 0.8), off = offFloor(rhythm);
     const res = cycle(b, log, { rhythm, pose: (u, t) => { pose(u, off(t)); return { tracks: tracks() }; }, levels: DOG, gear: (_, list) => [mat(-0.2, 2.05, 0.7), gear(list, log)] });
     log(`лента до кожи, мм: ${bandGap(b, res, res.extra.gear[1], { skip: /^(foot|toes)_r|^(hand|index|middle|ring|little|thumb).*_l/ })}`);

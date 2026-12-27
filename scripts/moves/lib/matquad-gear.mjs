@@ -13,10 +13,11 @@ import { minimize, root } from './solve.mjs';
 import { F, FLAT, SHIN, THIGH, handOver, lean, legWay, overLine, quad, say, shape, wristOf } from './matquad.mjs';
 import { armSpan, kneel, legSpan } from './yoga-floor.mjs';
 
-/** Стоящая на коленях нога с подвёрнутыми пальцами: где голеностоп, если колено — в K, подошва наклонена на sole °. Для правой. */
-function tucked(fig, K, { x, yaw = 4, sole }) {
-  const at = tiptoe(fig, { x, z: 0, yaw, floor: F }), o = at.on(sole), dx = o.p.x - K.x, dy = o.p.y - K.y, z = K.z - Math.sqrt(SHIN ** 2 - dx * dx - dy * dy) - o.p.z;
-  return { K: K.clone(), p: o.p.clone().add(V(0, 0, z)), q: o.q, toes: o.toes, ball: at.ball.clone().add(V(0, 0, z)), at };
+const DIP = 0.0075, SAG = 2.3; // колено с подвёрнутыми пальцами стоит ниже, чем с лежащей стопой, м; для этого таз на этой стороне опускается, °
+/** Стоящая на коленях нога с подвёрнутыми пальцами: где голеностоп, если колено — над K, подошва наклонена на sole °. Для правой. */
+function tucked(fig, knee, { x, yaw = 4, sole }) {
+  const K = knee.clone().add(V(0, -DIP, 0)), at = tiptoe(fig, { x, z: 0, yaw, floor: F }), o = at.on(sole), dx = o.p.x - K.x, dy = o.p.y - K.y, z = K.z - Math.sqrt(SHIN ** 2 - dx * dx - dy * dy) - o.p.z;
+  return { K, p: o.p.clone().add(V(0, 0, z)), q: o.q, toes: o.toes, ball: at.ball.clone().add(V(0, 0, z)), at };
 }
 
 /**
@@ -30,7 +31,7 @@ export function slideDog(fig, log, { base = 0.47, hand = 0.17, half = 0.1, slide
     const far = lerp(Q.far, armSpan(fig, bow), u), reach = d0 === null ? null : lerp(d0, armSpan(fig, 2), s5(Math.min(1, 1.4 * u))), palmL = P.l.clone().add(V(0, 0, slide * u));
     shape(b, FLAT);
     Object.assign(b.arm.l, { protraction: lerp(FLAT.protraction, girdle.protraction, u), elevation: lerp(FLAT.elevation, girdle.elevation, u) });
-    const put = ([p, y, z, t]) => { b.pitch = p; lean(b, 0, t); b.shift.y = y / 100; b.shift.z = z / 100; b.shift.x -= b.hips().x; };
+    const sag = -SAG * (1 - s5(Math.min(1, 5 * u))), put = ([p, y, z, t]) => { b.pitch = p; lean(b, sag, t); b.shift.y = y / 100; b.shift.z = z / 100; b.shift.x -= b.hips().x; };
     for (let i = 0; i < 2; i++) {
       const m = minimize([b.pitch, b.shift.y * 100, b.shift.z * 100, twist], (v) => {
         put(v);
@@ -68,7 +69,7 @@ export function bandDog(fig, log, { base = 0.485, hand = 0.15, half = 0.13, foot
   let x = 0, k = 0;
   const pose = (u, off = 1) => {
     k = u;
-    const r = Q.stand({ x: x * u, tilt: shed * off * (1 - u), arms: { r: 1, l: 1 - s5(Math.min(1, 6 * u)) }, knees: { r: 0, l: 1 } });
+    const r = Q.stand({ x: x * u, tilt: lerp(-SAG, shed, off) * (1 - u), arms: { r: 1, l: 1 - s5(Math.min(1, 6 * u)) }, knees: { r: 0, l: 1 } });
     return { ...r, a: armMix(b, 'l', own, palm, pole, free.arm, u), l: legWay(b, 'r', start, free.leg, u, { toes: 0, slow: 1, out: 0.12, inward: 0.2, clear: 0.006 * Math.min(1, u * 12) }) }; // колено чуть наружу: лента проходит мимо него
   };
   pose(0, 0);
