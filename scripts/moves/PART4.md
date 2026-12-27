@@ -22,6 +22,7 @@ Read `GUIDE.md` first; everything there holds except what is said here. The owne
    A gear `kind` must be unique in the whole project: before you name a new one, `grep -rn "kind: '<name>'" src/body/gear`.
 7. Texts for the whole pack; `pictures.mjs`, `clash.mjs`, `ready.mjs` with all ids in one command each. Commit after each family, not only at the end.
    `clash.mjs` compares only the body with the gear. For free weights that come near each other, a bench or a rack, also run `node scripts/moves/gear.mjs n<id>…`: it finds one piece of gear inside another. Ignore its lines about cables, bands, chains, and plates on guide rods: those touch by design.
+   `node scripts/moves/support.mjs <ids or pack>` checks the opposite mistake, which no other program sees: a still foot or knee that nearly touches the floor, the mat or a step but hangs over it, and a part of the body that is more than 1 cm below the floor. It cannot tell a foot that is lifted on purpose: skip such a line, cure the others.
 
 One heavy command at a time. A pack normally takes 40–70 of your steps.
 
