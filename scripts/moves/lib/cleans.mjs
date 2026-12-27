@@ -204,7 +204,7 @@ export class Lifter {
   }
   /** Поставить руки на гриф в доле p пути. */
   arms(path, p, { iters = 40, from = path.armAt(p), long = false } = {}) {
-    const { b, half } = this, g = path.girdle(p), q = this.spot(path, p).setX(-half), a = rad(b.pitch * path.turn(p)), E = path.E(p).applyAxisAngle(X, a), k = path.tight(p), w = V(0, 0, 0);
+    const { b, half } = this, g = path.girdle(p), q = this.spot(path, p).setX(-half), a = rad(b.pitch * path.turn(p) * (1 - path.proud(p))), E = path.E(p).applyAxisAngle(X, a), k = path.tight(p), w = V(0, 0, 0);
     b.arm.r = { ...copy(from), protraction: g[0], elevation: g[1] };
     const errors = (h, y) => [at(h.hold, y === undefined ? q : w.copy(q).setY(q.y + y), 6000), along(h.dir, OVER, path.level), elbowTo(h, E, path.swivel(p)), k ? at(h.elbow, w.copy(E).multiplyScalar(0.2708).add(h.shoulder), k) : 0, y === undefined ? 0 : (h.a.elbow - path.bend) * 3];
     const r = b.reach('r', (h, [y]) => errors(h, y), { wrist: path.wrist(p), stiff: path.stiff(p), iters, extra: long ? [[0, -0.3, 0.3]] : [], lim: { hand: [-96, 40], deviation: [-32, 34] } });
@@ -214,14 +214,14 @@ export class Lifter {
   }
   /**
    * Путь грифа. rows — [p, вверх, вперёд от середины плеч (м), куда смотрит плечо [x, y, z], наклон кисти, лопатки [вперёд, вверх], хват раскрыт 0…1, поворот вместе с корпусом 0…1];
-   * start — рука, с которой путь начинается (в rows[0]); end — рука в конце: тогда путь ищется с двух сторон и сходится в доле meet. lean(p) — примерный наклон корпуса в этом месте, tune(p, наклон) — на сколько сдвинуть гриф [вверх, вперёд], если корпус наклонён. tight(p) — насколько твёрдо локоть стоит, где просили, stiff(p) — насколько твёрдо кисть держит заданный наклон.
+   * start — рука, с которой путь начинается (в rows[0]); end — рука в конце: тогда путь ищется с двух сторон и сходится в доле meet. lean(p) — примерный наклон корпуса в этом месте, tune(p, наклон) — на сколько сдвинуть гриф [вверх, вперёд], если корпус наклонён. tight(p) — насколько твёрдо локоть стоит, где просили, stiff(p) — насколько твёрдо кисть держит заданный наклон. proud(p) — какую долю наклона корпуса локти не повторяют: в глубоком подседе они остаются поднятыми.
    */
-  path(name, rows, { start, end = null, meet = 0.8, guard = 0, lean = () => 0, tune = null, level = 40, stiff = () => 1, bend = 6, tight = () => 0, swivel = () => 160, rolling = false, N = 60, loud = true }) {
+  path(name, rows, { start, end = null, meet = 0.8, guard = 0, lean = () => 0, tune = null, level = 40, stiff = () => 1, bend = 6, tight = () => 0, swivel = () => 160, proud = () => 0, rolling = false, N = 60, loud = true }) {
     const { b, log } = this, knots = rows.map(([p, dy, dz, e, w, g, k, t]) => { const u = V(...e).normalize(); return [p, [dy, dz, u.x, u.y, u.z, w, g[0], g[1], k, t]]; });
     if (rolling) knots[0].push(knots[1][1].map((v, i) => (v - knots[0][1][i]) / (knots[1][0] - knots[0][0])));
     const R = ride(knots);
     const path = {
-      name, level, stiff, bend, tight, swivel, guard, tune, arms: [],
+      name, level, stiff, bend, tight, swivel, proud, guard, tune, arms: [],
       off: (p) => { const v = R(p); return V(0, v[0], v[1]); }, E: (p) => { const v = R(p); return V(v[2], v[3], v[4]).normalize(); }, wrist: (p) => R(p)[5], girdle: (p) => R(p).slice(6, 8), open: (p) => clamp(R(p)[8]), turn: (p) => clamp(R(p)[9]),
       armAt: (p) => { const x = clamp(p) * N, i = Math.min(N - 1, Math.floor(x)); return mixArm(path.arms[i], path.arms[i + 1], x - i); },
     };

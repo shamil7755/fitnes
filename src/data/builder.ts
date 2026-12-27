@@ -94,7 +94,7 @@ const SEAT = ['bench', 'chair', 'sofa', 'armchair'], RAISED = ['bench', 'chair',
 const PACK = /присед|выпад|тяга (гантел|двух)|румын|станов|хип-траст|мост|носк|шраг|зашаг/;
 /** Что нужно для упражнения: каждая строка — одно требование, в ней — что подойдёт. 'gym' есть только в зале. */
 const OWN: Record<number, string[][]> = {
-  357: [['bar', 'table', 'trx']], 100728: [['bar', 'table']], 100693: [['bar', 'table']], 1078: [['sofa', 'bench']], 276: [['sofa', 'bench']], 1279: [['bench']], 1416: [['hammer']], 1084: [['smith'], ['bench']],
+  357: [['bar', 'table', 'trx']], 100728: [['bar', 'table']], 100693: [['bar', 'table'], RAISED], 1078: [['sofa', 'bench']], 276: [['sofa', 'bench']], 1279: [['bench']], 1416: [['hammer']], 1084: [['smith'], ['bench']],
   1412: [['dumbbells', 'backpack'], ['bench', 'sofa']], 1565: [['bench', 'sofa']], 1345: [['dumbbells', 'backpack']], 1510: [], 817: [['barbell']], 1019: [], 1427: [], 974: [['legcurl']], 333: [['hyper', 'bench']],
   1677: [['legpress']], 1176: [['other']], 1335: [['hyper']], 332: [['hyper']], 976: [['legpress']], 890: [['legext']], 1263: [['hammer']], 948: [['grip']], 1362: [['glute']], 1284: [['other']], 1459: [['hammer']], 910: [['hack']], 1068: [['dumbbells']], 1155: [['bar']], 995: [], 1061: [], 1250: [], 100415: [], 917: [], 547: [], 1277: [],
   177: [['dumbbells']], 1211: [['bar']], 1474: [['bar']], 920: [['bar']], 100694: [RAISED], 1640: [['chair', 'table', 'bench', 'sofa']], 1028: [['dumbbells', 'bottles']], 1100: [['gym']], 1024: [], 983: [], 1687: [], 926: [SEAT],
