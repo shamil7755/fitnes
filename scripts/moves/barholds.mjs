@@ -147,4 +147,17 @@ export const moves = {
     keys: over({ ...GERMAN, pitch: -250, spine: [10, 10, 8, 6, 4], neck: [3, 3, 3], pro: 8, up: -8, thigh: 118, knee: 112, foot: -15, spread: 1.5, turn: 9 }, GERMAN, { ...HANG, thigh: 48, knee: 114 }),
     levels: { deltoid_anterior: 1, chest: 0.8, biceps: 0.5, brachialis: 0.35, forearm: 0.35 }, gear: rig(1.79),
   }),
+
+  // ---------- подтягивания ----------
+  // Вниз головой: прямые ноги стоят отвесно по свою сторону перекладины, руки подтягивают к ней таз, пока бёдра её не коснутся
+  'n93': (fig, log) => throughKeys(fig, log, {
+    hold: held(fig, 15, log), P: V(-0.3, 1.35, 0), rhythm: tempo([{ id: 'top', dur: 0.6 }, { id: 'down', dur: 2 }, { id: 'touch', dur: 0.4 }, { id: 'up', dur: 1.5 }]), n: 16,
+    lead: [HANG, TUCKED, { ...TUCKED, pitch: -115, thigh: 104, knee: 60, foot: -36 }],
+    keys: [
+      { k: 0, ...FLAT, pitch: -130, spine: [0, 0, 0, 0, 0], neck: [4, 5, 5], pro: 2, up: -8, thigh: 50, knee: 3, spread: 0.5, y: null },
+      { k: 0.5, ...FLAT, pitch: -136, spine: [0, 0, -1, -1, -1], neck: [4, 5, 5], pro: -8, up: -10, thigh: 45, knee: 3, spread: 0.5, y: -0.5, pole: V(-1, -0.3, 0.3) },
+      { k: 1, ...FLAT, pitch: -142, spine: [0, -1, -1, -2, -2], neck: [4, 5, 5], pro: -14, up: -10, thigh: 40, knee: 3, spread: 0.5, y: -0.457, pole: V(-1, -0.4, 0.5) },
+    ],
+    levels: { latissimus_dorsi: 1, teres_major: 0.85, rhomboids: 0.55, trapezius_middle: 0.55, trapezius_lower: 0.45, deltoid_posterior: 0.6, biceps: 0.5, brachialis: 0.45, rectus_abdominis: 0.3, forearm: 0.35 }, gear: rig(1.35),
+  }),
 };
