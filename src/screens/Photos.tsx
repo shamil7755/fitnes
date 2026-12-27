@@ -4,6 +4,9 @@ import { db, type Photo } from '../data/db';
 import { Bar, Icon, useNav } from '../nav';
 import { DateInput, useDay } from '../components/DateInput';
 import { fullDate } from '../data/dates';
+import { drop } from '../data/drop';
+import { toast } from '../toast';
+import { explain } from '../components/Guard';
 
 /** Уменьшает фото до 1600 px по большей стороне, чтобы не забивать память телефона. */
 async function shrink(file: File): Promise<Blob> {
@@ -46,13 +49,7 @@ export function PhotoView({ id }: { id: number }) {
   const nav = useNav();
   const p = useLiveQuery(() => db.photos.get(id), [id]);
   if (!p) return <div className="screen"><Bar /></div>;
-  const remove = async () => {
-    if (!confirm('Удалить это фото?')) return;
-    nav.back();
-    await db.photos.delete(id);
-    URL.revokeObjectURL(urls.get(id)!);
-    urls.delete(id);
-  };
+  const remove = () => { nav.back(); void drop({ photos: [p] }, 'Фото удалено', fullDate(p.date)); };
   return (
     <div className="screen">
       <Bar title={fullDate(p.date)} right={<button className="icon-btn" aria-label="Удалить фото" onClick={remove}><Icon name="trash" /></button>} />
@@ -78,8 +75,15 @@ export function Photos() {
   const add = async (files: FileList | null) => {
     if (!files?.length) return;
     setBusy(true);
-    for (const f of Array.from(files)) await db.photos.add({ date: day(), blob: await shrink(f), note: '' } as Photo);
+    let bad = 0;
+    for (const f of Array.from(files)) {
+      const blob = await shrink(f).catch(() => null);
+      if (!blob) { bad++; continue; }
+      try { await db.photos.add({ date: day(), blob, note: '' } as Photo); }
+      catch (e) { toast('Фото не сохранилось', explain(e as Error), 'info', 7000, false); break; }
+    }
     setBusy(false);
+    if (bad) toast(bad > 1 ? `Не открылось снимков: ${bad}` : 'Снимок не открылся', 'Файл повреждён, или такой вид снимков телефон не читает. Попробуйте другой.', 'info', 7000, false);
   };
   const toggle = (id: number) => setPicked((x) => (x.includes(id) ? x.filter((i) => i !== id) : [...x.slice(-1), id]));
   const pair = (photos ?? []).filter((p) => picked.includes(p.id)).sort((a, b) => a.date.localeCompare(b.date));

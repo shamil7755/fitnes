@@ -11,7 +11,11 @@ import { unlockAudio } from './sound';
 import { watchAwake } from './awake';
 import { watchScreen } from './screen';
 import { App } from './App';
-import { ensureCatalog, ensureExtra, ensureKegel } from './data/db';
+import { Broken, Guard } from './components/Guard';
+import { watchUpdates } from './update';
+import { warmLater } from './warm';
+import { toast } from './toast';
+import { db, ensureCatalog, ensureExtra, ensureKegel } from './data/db';
 import { getSettings, subscribeSettings, THEMES } from './data/settings';
 
 /** Светлый ли фон темы — по яркости цвета. */
@@ -41,12 +45,18 @@ watchAwake();
 watchScreen();
 subscribeSettings(applyTheme);
 
-createRoot(document.getElementById('root')!).render(<App />);
-ensureCatalog()
-  .then(ensureExtra)
-  .then(ensureKegel)
-  .catch((e) => console.error('Каталог упражнений не загрузился', e));
-
-if ('serviceWorker' in navigator && import.meta.env.PROD) {
-  navigator.serviceWorker.register('./sw.js').catch(() => {});
-}
+const root = createRoot(document.getElementById('root')!);
+/** Не работает всё приложение: вместо него — объяснение и кнопка «Сохранить записи». */
+const fatal = (e: Error) => <div className="app"><div className="screen"><div className="top-pad" /><div className="body"><Broken error={e} again={() => {}} whole /></div></div></div>;
+root.render(<Guard fallback={fatal}><App /></Guard>);
+// Записи не открылись — экраны ждали бы их вечно, поэтому об этом говорим сразу.
+db.open().catch((e: Error) => { console.error('База не открылась', e); root.render(fatal(e)); });
+const fill = () => ensureCatalog().then(ensureExtra).then(ensureKegel);
+fill().catch((e: Error) => {
+  console.error('Каталог упражнений не загрузился', e);
+  if (!db.isOpen()) return; // об этом уже сказано на экране
+  toast('Упражнения не загрузились', 'Нужен интернет. Появится — загрузятся сами.', 'info', 7000, false);
+  window.addEventListener('online', () => void fill().catch(() => {}), { once: true });
+});
+watchUpdates();
+warmLater();

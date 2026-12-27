@@ -1,5 +1,6 @@
 import Dexie, { type EntityTable } from 'dexie';
 import { SEED_EXERCISES } from './catalog';
+import { EXTRA } from './extra';
 
 export interface Exercise {
   id: number;
@@ -12,6 +13,8 @@ export interface Exercise {
   catalogId?: number;
   /** Язык описания техники, если не русский. */
   howLang?: 'en';
+  /** Чем меряют подход, если человек поменял сам: повторения, время, расстояние. */
+  track?: 'reps' | 'time' | 'dist';
   /** Когда добавили в избранное; нет — не в избранном. */
   fav?: number;
 }
@@ -108,7 +111,6 @@ export async function ensureCatalog() {
       await new Promise((r) => setTimeout(r, 40));
     }
   } else {
-    const { EXTRA } = await import('./extra');
     const byId = new Map(rows.map((r) => [r[0], r]));
     // йога, пилатес и для девушек лежат отдельно, но обновляться должны вместе с каталогом
     EXTRA.forEach(([name, groups, equipment, howTo], i) => byId.set(90000 + i, [90000 + i, name, groups, equipment, howTo, 0]));
@@ -152,9 +154,9 @@ export async function ensureKegel() {
 
 /** Йога, пилатес и упражнения для девушек — номера каталога с 90000. */
 export async function ensureExtra() {
-  if ((await db.exercises.where('catalogId').between(90000, 99000).count()) > 0) return;
-  const { EXTRA } = await import('./extra');
-  await db.exercises.bulkAdd(EXTRA.map(([name, groups, equipment, howTo], i) => ({ name, groups, equipment, howTo, custom: false, catalogId: 90000 + i }) as Exercise));
+  const have = new Set(await db.exercises.where('catalogId').between(90000, 99000).uniqueKeys());
+  if (have.size >= EXTRA.length) return;
+  await db.exercises.bulkAdd(EXTRA.flatMap(([name, groups, equipment, howTo], i) => (have.has(90000 + i) ? [] : [{ name, groups, equipment, howTo, custom: false, catalogId: 90000 + i } as Exercise])));
 }
 
 const FIRST_PROGRAM = 'Всё тело: начало';
@@ -201,15 +203,15 @@ export async function exportAll() {
   return { app: 'fitnes', version: 1, exportedAt: new Date().toISOString(), exercises, sets, programs, days, dayItems, measures };
 }
 
+/** Заменить все записи разом: не получилось — остаются прежние. Файл проверяет backup.ts. */
 export async function importAll(data: Awaited<ReturnType<typeof exportAll>>) {
-  if (data?.app !== 'fitnes') throw new Error('Это не резервная копия дневника.');
   await db.transaction('rw', [db.exercises, db.sets, db.programs, db.days, db.dayItems, db.measures], async () => {
     await Promise.all([db.exercises.clear(), db.sets.clear(), db.programs.clear(), db.days.clear(), db.dayItems.clear(), db.measures.clear()]);
-    await db.exercises.bulkAdd(data.exercises);
-    await db.sets.bulkAdd(data.sets);
-    await db.programs.bulkAdd(data.programs);
-    await db.days.bulkAdd(data.days);
-    await db.dayItems.bulkAdd(data.dayItems);
-    await db.measures.bulkAdd(data.measures);
+    await db.exercises.bulkPut(data.exercises);
+    await db.sets.bulkPut(data.sets);
+    await db.programs.bulkPut(data.programs);
+    await db.days.bulkPut(data.days);
+    await db.dayItems.bulkPut(data.dayItems);
+    await db.measures.bulkPut(data.measures);
   });
 }

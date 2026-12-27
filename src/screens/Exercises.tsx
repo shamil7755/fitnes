@@ -9,6 +9,9 @@ import { MoveView } from '../body/MoveView';
 import { Bar, Icon, useAgain, useNav } from '../nav';
 import { Stopwatch } from '../components/Stopwatch';
 import { doneTyping, SplitWheel, Wheel, range } from '../components/Wheel';
+import { Popup, PopupClose, useClosing } from '../components/Popup';
+import { explain } from '../components/Guard';
+import { drop } from '../data/drop';
 import { click, signal } from '../sound';
 import { toast } from '../toast';
 import { timer } from '../data/timer';
@@ -35,22 +38,18 @@ export function rpeHint(v: number) {
 /** Окно «Что такое RPE». */
 function RpeHelp({ value, onClose }: { value: number; onClose: () => void }) {
   return (
-    <div className="popup-back" onClick={onClose}>
-      <div className="popup" role="dialog" aria-modal="true" aria-label="Что такое RPE" onClick={(e) => e.stopPropagation()}>
-        <PopupClose onClose={onClose} />
-        <div style={{ fontWeight: 700, fontSize: 17, paddingRight: 30 }}>Что такое RPE</div>
-        <div className="muted" style={{ fontSize: 14, lineHeight: 1.5 }}>
-          RPE — насколько тяжёлым был подход: сколько полных повторений с чистой техникой оставалось до отказа.
-          RPE 10 — отказ, больше ни одного повтора. RPE 9 — оставалось одно повторение, 8 — два, 7 — три.
-          Половинки: 9,5 — может быть, вышло бы ещё одно. 11 — сверх отказа, с помощью или читингом.
-        </div>
-        <div className="muted" style={{ fontSize: 14, lineHeight: 1.5 }}>
-          Пример: вы сделали 10 повторений, а максимум смогли бы 11 — это RPE 9.
-          Для роста мышц большинство подходов делают на RPE 7–9.
-        </div>
-        <div style={{ fontWeight: 600 }}>Сейчас выбрано {rpeText(value)}: {rpeHint(value).toLowerCase()}.</div>
+    <Popup label="Что такое RPE" title="Что такое RPE" onClose={onClose}>
+      <div className="muted" style={{ fontSize: 14, lineHeight: 1.5 }}>
+        RPE — насколько тяжёлым был подход: сколько полных повторений с чистой техникой оставалось до отказа.
+        RPE 10 — отказ, больше ни одного повтора. RPE 9 — оставалось одно повторение, 8 — два, 7 — три.
+        Половинки: 9,5 — может быть, вышло бы ещё одно. 11 — сверх отказа, с помощью или читингом.
       </div>
-    </div>
+      <div className="muted" style={{ fontSize: 14, lineHeight: 1.5 }}>
+        Пример: вы сделали 10 повторений, а максимум смогли бы 11 — это RPE 9.
+        Для роста мышц большинство подходов делают на RPE 7–9.
+      </div>
+      <div style={{ fontWeight: 600 }}>Сейчас выбрано {rpeText(value)}: {rpeHint(value).toLowerCase()}.</div>
+    </Popup>
   );
 }
 
@@ -276,11 +275,6 @@ export function GroupList({ id }: { id: string }) {
   );
 }
 
-/** Крестик в правом верхнем углу всплывающего окна. */
-export function PopupClose({ onClose }: { onClose: () => void }) {
-  return <button className="popup-x" aria-label="Закрыть" onClick={(e) => (e.stopPropagation(), onClose())}>×</button>;
-}
-
 /** Шапка дня в истории: дата цифрами, в углу карандаш — правка подходов этого дня. */
 export function DayHead({ date, onEdit }: { date: string; onEdit: () => void }) {
   return (
@@ -294,7 +288,7 @@ export function DayHead({ date, onEdit }: { date: string; onEdit: () => void }) 
 interface Draft { reps: number; weight: number; comment: string; rpe: number; date: string }
 
 /**
- * Окно правки подходов: повторения, вес, комментарий, дата; удаление — со вторым нажатием.
+ * Окно правки подходов: повторения, вес, комментарий, дата; удалённый подход можно вернуть кнопкой в сообщении.
  * sets — все подходы дня: между ними можно переключаться, правки сохраняются разом.
  * kegel — подход упражнений Кегеля: только число сжатий, без веса и RPE.
  */
@@ -309,12 +303,6 @@ export function SetEditor({ set, sets = [set], onClose, kegel }: { set: WorkSet;
   const of = (x: WorkSet) => drafts[x.id] ?? read(x);
   const { reps, weight, comment, rpe, date } = of(cur);
   const put = (p: Partial<Draft>) => setDrafts((all) => ({ ...all, [cur.id]: { ...(all[cur.id] ?? read(cur)), ...p } }));
-  const [sure, setSure] = useState(false);
-  useEffect(() => {
-    const esc = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
-    window.addEventListener('keydown', esc);
-    return () => window.removeEventListener('keydown', esc);
-  }, [onClose]);
   const save = async () => {
     // Открытый подход пишем всегда, остальные — только если их правда меняли.
     const list = sets.filter((x) => x.id === cur.id || JSON.stringify(of(x)) !== JSON.stringify(read(x)));
@@ -331,24 +319,18 @@ export function SetEditor({ set, sets = [set], onClose, kegel }: { set: WorkSet;
     onClose();
   };
   const remove = async () => {
-    if (!sure) return setSure(true);
     const next = sets.filter((x) => x.id !== cur.id).at(-1);
-    await db.sets.delete(cur.id);
-    toast('Подход удалён', undefined, 'info', 2500, false);
-    if (!next) return onClose();
-    setSure(false);
-    setId(next.id);
+    click('tap');
+    await drop({ sets: [cur] }, 'Подход удалён', kegel ? `Сжатий: ${cur.reps}` : `${cur.reps} повт × ${fmt(toMass(cur.weight, s))} ${massLabel(s)}`);
+    if (next) setId(next.id); else onClose();
   };
   return (
-    <div className="popup-back" onClick={onClose}>
-      <div className="popup" role="dialog" aria-modal="true" aria-label="Изменить подход" onClick={(e) => e.stopPropagation()}>
-        <PopupClose onClose={onClose} />
-        <div style={{ fontWeight: 700, fontSize: 17, lineHeight: 1.25, paddingRight: 30 }}>{sets.length > 1 ? `Подходы ${fullDate(set.date)}` : 'Изменить подход'}</div>
+    <Popup label="Изменить подход" title={sets.length > 1 ? `Подходы ${fullDate(set.date)}` : 'Изменить подход'} onClose={onClose}>
         {ex && <div className="muted" style={{ fontSize: 14, marginTop: -6 }}>{ex.name}</div>}
         {sets.length > 1 && (
           <div className="chips set-tabs" role="group" aria-label="Какой подход менять">
             {sets.map((x, i) => (
-              <button key={x.id} className="chip" aria-pressed={x.id === cur.id} onClick={() => (click('tick'), setId(x.id), setSure(false))}>
+              <button key={x.id} className="chip" aria-pressed={x.id === cur.id} onClick={() => (click('tick'), setId(x.id))}>
                 <b>#{i + 1}</b> {kegel ? of(x).reps : `${of(x).reps} × ${fmt(of(x).weight)}`}
               </button>
             ))}
@@ -368,9 +350,8 @@ export function SetEditor({ set, sets = [set], onClose, kegel }: { set: WorkSet;
           <span className="faint" style={{ fontSize: 13 }}>Дата подхода</span>
         </div>
         <button className="btn" onClick={save}>Сохранить</button>
-        <button className="btn danger" onClick={remove}>{sure ? 'Точно удалить? Нажмите ещё раз' : 'Удалить подход'}</button>
-      </div>
-    </div>
+        <button className="btn danger" onClick={remove}>Удалить подход</button>
+    </Popup>
   );
 }
 
@@ -406,6 +387,10 @@ export function ExerciseLog({ id, dayId, itemId }: { id: number; dayId?: number;
   const [rpe, setRpe] = useState(RPE_DEFAULT);
   const [picked, setPicked] = useState<WorkSet | null>(null);
   const [showHow, setShowHow] = useState(false);
+  /** Только что записанный подход: его можно отменить. */
+  const [just, setJust] = useState<{ id: number; text: string; comment: string; rest: boolean } | null>(null);
+  const tapped = useRef(0);
+  useEffect(() => { if (!just) return; const t = setTimeout(() => setJust(null), 8000); return () => clearTimeout(t); }, [just]);
   const closePicked = useCallback(() => setPicked(null), []);
   const start = useCardStart('card', !!ex && ex.catalogId !== KEGEL_CATALOG_ID, ex && moveOf(ex)?.id, () => setShowHow(true));
 
@@ -423,10 +408,18 @@ export function ExerciseLog({ id, dayId, itemId }: { id: number; dayId?: number;
   const w = Math.round(toMass(weight ?? lastSet?.weight ?? 0, s) / step) * step;
 
   const add = async () => {
+    if (Date.now() - tapped.current < 900) return; // палец дрогнул: второе касание подряд — не второй подход
+    tapped.current = Date.now();
     doneTyping();
-    const kg = fromMass(w, s), date = day();
-    const firstToday = date === today() && (await db.sets.where('date').equals(date).count()) === 0;
-    await db.sets.add({ exerciseId: id, date, reps: r, weight: kg, rpe, comment: comment.trim(), createdAt: Date.now() } as WorkSet);
+    const kg = fromMass(w, s), date = day(), note = comment.trim(), rest = s.autoRest && date === today();
+    let firstToday = false;
+    try {
+      firstToday = date === today() && (await db.sets.where('date').equals(date).count()) === 0;
+      const saved = (await db.sets.add({ exerciseId: id, date, reps: r, weight: kg, rpe, comment: note, createdAt: Date.now() } as WorkSet)) as number;
+      setJust({ id: saved, text: `${r} повт × ${fmt(w)} ${massLabel(s)}`, comment: note, rest });
+    } catch (e) {
+      return toast('Подход не записался', explain(e as Error), 'info', 7000, false);
+    }
     setComment('');
     setBurst((b) => b + 1);
     if (kg > best && best > 0) {
@@ -436,7 +429,15 @@ export function ExerciseLog({ id, dayId, itemId }: { id: number; dayId?: number;
       signal('workoutStart');
       toast('Тренировка началась', 'Первый подход записан. Хорошей тренировки!', 'win', 3500);
     } else click('tap');
-    if (s.autoRest && date === today()) timer.rest(ex.groups);
+    if (rest) timer.rest(ex.groups);
+  };
+  const cancel = async () => {
+    if (!just) return;
+    click('tap');
+    setJust(null);
+    await db.sets.delete(just.id);
+    if (just.rest) timer.reset();
+    if (just.comment && !comment) setComment(just.comment);
   };
 
   return (
@@ -471,6 +472,7 @@ export function ExerciseLog({ id, dayId, itemId }: { id: number; dayId?: number;
               <Icon name="plus" />
             </button>
           </div>
+          {just && <div className="just" role="status"><span>Записано: {just.text}</span><button className="link" onClick={cancel}>Отменить</button></div>}
         </div>
 
         <WorkoutStrip dayId={dayId} itemId={itemId} />
@@ -548,11 +550,11 @@ function HowPopup({ ex, record, first = false, onClose }: { ex: Exercise; record
   // Ссылка, чтобы перерисовка экрана не перезапускала 40 секунд.
   const close = useRef(look.leave);
   close.current = look.leave;
+  useClosing(look.leave);
   useEffect(() => {
-    const t = stays ? 0 : window.setTimeout(() => close.current(), 40000);
-    const esc = (e: KeyboardEvent) => e.key === 'Escape' && close.current();
-    window.addEventListener('keydown', esc);
-    return () => (clearTimeout(t), window.removeEventListener('keydown', esc));
+    if (stays) return;
+    const t = setTimeout(() => close.current(), 40000);
+    return () => clearTimeout(t);
   }, [stays]);
   const muscles = ex.groups.map((g) => groupById(g)?.name).filter(Boolean).join(', ');
   const all = useExercises(), called = useMemo(() => (all ? alsoCalled(all, ex.id) : []), [all, ex.id]);

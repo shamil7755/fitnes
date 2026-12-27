@@ -1,6 +1,11 @@
 import { useEffect, useRef, useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
-import { db, exportAll, importAll, type Measure } from '../data/db';
+import { db, type Measure } from '../data/db';
+import { keptCopy, putBack, readCopy, restore, saveCopy, sumNow, sumOf, type Copy, type Sum } from '../data/backup';
+import { drop } from '../data/drop';
+import { Popup } from '../components/Popup';
+import { explain } from '../components/Guard';
+import { updateNow } from '../update';
 import { MEASURE_RULES, MEASURES } from '../data/catalog';
 import { Bar, Icon, useNav, type Route } from '../nav';
 import { Stopwatch, TIMER_STYLES } from '../components/Stopwatch';
@@ -13,7 +18,7 @@ import { timer, useTimer } from '../data/timer';
 import { LineChart } from '../components/LineChart';
 import { DateInput, useDay } from '../components/DateInput';
 import { fmt, fromLength, fromMass, lengthLabel, massLabel, setSettings, SOUND_EVENTS, SOUNDS, THEMES, type SoundId, toLength, toMass, useSettings, type Settings } from '../data/settings';
-import { fullDate, today } from '../data/dates';
+import { fullDate } from '../data/dates';
 import { known, resetTours } from '../tour/state';
 import { TourButton } from '../tour/Tour';
 
@@ -175,7 +180,7 @@ export function MeasureDetail({ kind }: { kind: string }) {
                 <span className="grow">{fullDate(m.date)}</span>
                 <span className="num">{fmt(u.to(m.value))}</span>
                 <span className="faint" style={{ fontSize: 13 }}>{u.label}</span>
-                <button className="icon-btn" style={{ color: 'var(--faint)' }} aria-label="Удалить замер" onClick={() => db.measures.delete(m.id)}>
+                <button className="icon-btn" style={{ color: 'var(--faint)' }} aria-label="Удалить замер" onClick={() => void drop({ measures: [m] }, 'Замер удалён', `${fullDate(m.date)}: ${fmt(u.to(m.value))} ${u.label}`)}>
                   <Icon name="trash" size={18} />
                 </button>
               </div>
@@ -481,38 +486,82 @@ export function SettingsScreen() {
   );
 }
 
+/** Две колонки: что в файле и что сейчас. */
+function Compare({ file, now }: { file: Sum; now: Sum }) {
+  const rows: [string, (s: Sum) => string][] = [
+    ['Тренировок', (s) => fmt(s.days)], ['Подходов', (s) => fmt(s.sets)], ['Программ', (s) => fmt(s.programs)], ['Замеров', (s) => fmt(s.measures)], ['Последняя запись', (s) => (s.last ? fullDate(s.last) : 'нет')],
+  ];
+  return (
+    <table className="compare-copy">
+      <thead><tr><th /><th>В файле</th><th>Сейчас</th></tr></thead>
+      <tbody>{rows.map(([name, of]) => <tr key={name}><th>{name}</th><td>{of(file)}</td><td>{of(now)}</td></tr>)}</tbody>
+    </table>
+  );
+}
+
 export function BackupScreen() {
   const fileRef = useRef<HTMLInputElement>(null);
   const [msg, setMsg] = useState('');
-  const save = async () => {
-    const blob = new Blob([JSON.stringify(await exportAll())], { type: 'application/json' });
-    const a = document.createElement('a');
-    a.href = URL.createObjectURL(blob);
-    a.download = `дневник-тренировок-${fullDate(today())}.json`;
-    a.click();
-    URL.revokeObjectURL(a.href);
-    setMsg('Файл сохранён. Храните его в «Файлах» или iCloud.');
-  };
-  const load = async (f: File) => {
+  const [busy, setBusy] = useState(false);
+  const [found, setFound] = useState<{ copy: Copy; bad: number; sum: Sum; now: Sum } | null>(null);
+  const kept = useLiveQuery(keptCopy);
+  const open = async (f: File) => {
+    setMsg('');
     try {
-      await importAll(JSON.parse(await f.text()));
-      known();
-      setMsg('Данные восстановлены из файла.');
+      const { copy, bad } = readCopy(await f.text());
+      setFound({ copy, bad, sum: sumOf(copy), now: await sumNow() });
     } catch (e) {
-      setMsg(`Не получилось восстановить: ${(e as Error).message}`);
+      setMsg((e as Error).message);
     }
+  };
+  /** Подменить записи: work — из файла или те, что были. */
+  const change = async (work: () => Promise<void>, done: string) => {
+    setBusy(true);
+    try {
+      await work();
+      known();
+      setMsg(done);
+    } catch (e) {
+      setMsg(`Не получилось, записи остались прежними. ${/Error$/.test((e as Error).name) && (e as Error).name !== 'Error' ? explain(e as Error) : (e as Error).message}`);
+    }
+    setBusy(false);
+  };
+  const load = () => {
+    const { copy } = found!;
+    setFound(null);
+    void change(() => restore(copy), `Записи восстановлены${copy.exportedAt ? ` из копии от ${builtAt(copy.exportedAt)}` : ''}.`);
   };
   return (
     <div className="screen">
       <Bar title="Резервная копия" />
       <div className="body">
         <div className="muted" style={{ fontSize: 14 }}>
-          Все тренировки, программы и замеры — в одном файле. Восстановление заменяет текущие данные на данные из файла.
+          Все тренировки, программы и замеры — в одном файле. Фото и настройки в него не входят.
         </div>
-        <button className="btn" onClick={save}>Сохранить в файл</button>
-        <button className="btn ghost" onClick={() => fileRef.current?.click()}>Восстановить из файла</button>
-        <input ref={fileRef} type="file" accept="application/json,.json" hidden onChange={(e) => e.target.files?.[0] && load(e.target.files[0])} />
+        <button className="btn" disabled={busy} onClick={() => void saveCopy().then(setMsg)}>Сохранить в файл</button>
+        <button className="btn ghost" disabled={busy} onClick={() => fileRef.current?.click()}>{busy ? 'Восстанавливаю…' : 'Восстановить из файла'}</button>
+        <input ref={fileRef} type="file" accept="application/json,.json" hidden onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) void open(f); }} />
         {msg && <div className="card" role="status">{msg}</div>}
+        {kept && (
+          <section className="card" aria-label="Прежние записи" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+            <b>Прежние записи сохранены</b>
+            <div className="muted" style={{ fontSize: 14 }}>
+              То, что было до восстановления {builtAt(new Date(kept.at).toISOString())}: тренировок {fmt(kept.sum.days)}, подходов {fmt(kept.sum.sets)}, программ {fmt(kept.sum.programs)}, замеров {fmt(kept.sum.measures)}.
+            </div>
+            <button className="btn ghost" disabled={busy} onClick={() => void change(putBack, 'Прежние записи вернулись.')}>Вернуть как было</button>
+          </section>
+        )}
+        {found && (
+          <Popup label="Восстановить из файла" title="Восстановить из файла?" onClose={() => setFound(null)}>
+            {found.copy.exportedAt && <div className="muted" style={{ fontSize: 14, marginTop: -6 }}>Копия от {builtAt(found.copy.exportedAt)}</div>}
+            <Compare file={found.sum} now={found.now} />
+            {found.now.sets > found.sum.sets && <div className="warn">В файле записей меньше, чем сейчас.</div>}
+            {found.bad > 0 && <div className="warn">Испорченных строк в файле: {fmt(found.bad)}. Они не восстановятся.</div>}
+            <div className="muted" style={{ fontSize: 14, lineHeight: 1.5 }}>Нынешние записи заменятся записями из файла. Если передумаете, их вернёт кнопка «Вернуть как было».</div>
+            <button className="btn" onClick={load}>Восстановить</button>
+            <button className="btn ghost" onClick={() => setFound(null)}>Отмена</button>
+          </Popup>
+        )}
       </div>
     </div>
   );
@@ -525,6 +574,7 @@ const builtAt = (iso: string) =>
 function VersionInfo() {
   const [state, setState] = useState<'checking' | 'latest' | 'offline' | { version: string; built: string }>('checking');
   const [busy, setBusy] = useState(false);
+  const [late, setLate] = useState(false);
   useEffect(() => {
     fetch('./version.json', { cache: 'no-store' })
       .then((r) => r.json() as Promise<{ version: string; built: string }>)
@@ -533,9 +583,9 @@ function VersionInfo() {
   }, []);
   const update = async () => {
     setBusy(true);
-    const reg = await navigator.serviceWorker?.getRegistration();
-    await reg?.update().catch(() => {});
-    location.reload();
+    if (await updateNow()) return; // страница перезагрузится сама
+    setBusy(false);
+    setLate(true);
   };
   const sc = screenInfo();
   return (
@@ -551,6 +601,7 @@ function VersionInfo() {
         <>
           <div style={{ fontSize: 13 }}>На сайте есть новая версия от {builtAt(state.built)}.</div>
           <button className="btn" onClick={update} disabled={busy}>{busy ? 'Обновляю…' : 'Обновить'}</button>
+          {late && <div className="faint" style={{ fontSize: 13 }}>Пока не скачалась. Проверьте интернет и попробуйте через пару минут.</div>}
         </>
       )}
       {sc && (

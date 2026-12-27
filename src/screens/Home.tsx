@@ -2,7 +2,7 @@ import { tipOfDay } from '../data/tips';
 import { click } from '../sound';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { db } from '../data/db';
-import { BodyMap, PART_NAMES } from '../body/BodyMap';
+import { BodyMap, FlatFigure, PART_NAMES } from '../body/BodyMap';
 import { exerciseCount, groupShare, muscleLevels, sinceDays, tonnage, weeklyTonnage, workoutDates } from '../data/stats';
 import { fmt, massLabel, toMass, useSettings } from '../data/settings';
 import { fullDate, today } from '../data/dates';
@@ -15,7 +15,7 @@ import { TourButton } from '../tour/Tour';
 const SPANS = [['last', 'Последняя'], ['7', 'Неделя'], ['30', 'Месяц'], ['all', 'Всё время']] as const;
 type Span = (typeof SPANS)[number][0];
 /** Голова, кисти, колени и стопы — не мышцы, подходов по ним не считаем. */
-const Body3D = lazy(() => import('../body/Body3D'));
+const Body3D = lazy(() => import('../body/Body3D').catch((e) => { console.error('Фигура не скачалась', e); return { default: FlatFigure as typeof import('../body/Body3D').default }; }));
 
 /** Фигура на главной — объёмная, из 3D-модели. */
 function Figure({ levels, info, onPick }: { levels?: Record<string, number>; info?: (part: string) => string | undefined; onPick?: (part: string | null) => void }) {

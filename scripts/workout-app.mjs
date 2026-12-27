@@ -11,7 +11,7 @@ await p.addInitScript(() => localStorage.setItem('fitnes.tour', '{"auto":false}'
 const must = (ok, t) => { console.log(ok ? 'ДА ' : 'НЕТ', t); ok || bad.push(t); };
 const wait = (n = 450) => p.waitForTimeout(n), btn = (t) => p.locator('button:visible', { hasText: t }).first(), title = () => p.locator('h1:visible').first().innerText();
 let k = 0; const shot = (n) => p.screenshot({ path: `${out}/${engine}-${String(++k).padStart(2, '0')}-${n}.png` });
-const add = async (n) => { for (let i = 0; i < n; i++) { await p.locator('button[aria-label="Записать подход"]:visible').tap(); await wait(300); } };
+const add = async (n) => { for (let i = 0; i < n; i++) { await p.locator('button[aria-label="Записать подход"]:visible').tap(); await wait(1000); } };
 const strip = () => p.locator('.work-strip:visible').innerText();
 await p.goto(url); await p.getByText('Начать первую тренировку').tap(); await p.locator('[data-tour=dy-items]').waitFor({ timeout: 40000 }); await wait();
 // WebKit на Windows пишет в базу по 15 мс на строку: ждём каталог, иначе проверяется скорость движка, а не тренировка.

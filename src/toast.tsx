@@ -1,7 +1,9 @@
 import { useRef, useSyncExternalStore } from 'react';
-import { trackPlays } from './sound';
+import { click, trackPlays } from './sound';
 
-export interface Toast { id: number; title: string; text?: string; kind?: 'tip' | 'win' | 'info' }
+/** Кнопка внутри сообщения: «Отменить», «Обновить». */
+export interface Action { label: string; run: () => void }
+export interface Toast { id: number; title: string; text?: string; kind?: 'tip' | 'win' | 'info'; action?: Action }
 
 let list: Toast[] = [];
 const ls = new Set<() => void>();
@@ -12,9 +14,10 @@ let n = 0;
  * Всплывающее сообщение внутри приложения. Если приложение свёрнуто и push = true —
  * системное уведомление (если разрешено); оно само убирается чуть позже.
  */
-export function toast(title: string, text?: string, kind: Toast['kind'] = 'info', ms = 5000, push = true) {
-  const t = { id: ++n, title, text, kind };
-  list = [...list.slice(-1), t];
+export function toast(title: string, text?: string, kind: Toast['kind'] = 'info', ms = 5000, push = true, action?: Action) {
+  const t = { id: ++n, title, text, kind, action };
+  // На экране не больше двух; сообщение с кнопкой уступает место последним.
+  list = [...(list.length > 1 ? [list.findLast((x) => x.action) ?? list[1]] : list), t];
   emit();
   setTimeout(() => dismiss(t.id), ms);
   if (push && document.visibilityState === 'hidden') systemNotify(title, text, ms + 10000);
@@ -24,6 +27,9 @@ export function dismiss(id: number) {
   list = list.filter((t) => t.id !== id);
   emit();
 }
+
+/** Сделано, но можно передумать: «Подход удалён · Отменить». */
+export const undo = (title: string, back: () => unknown, text?: string) => toast(title, text, 'info', 7000, false, { label: 'Отменить', run: () => void back() });
 
 async function systemNotify(title: string, body: string | undefined, ms: number) {
   if (!('Notification' in window) || Notification.permission !== 'granted') return;
@@ -69,6 +75,7 @@ function ToastItem({ t }: { t: Toast }) {
       <button className="toast-x" aria-label="Закрыть" onPointerDown={(e) => e.stopPropagation()} onClick={() => dismiss(t.id)}>×</button>
       <b>{t.title}</b>
       {t.text && <span>{t.text}</span>}
+      {t.action && <button className="toast-act" onPointerDown={(e) => e.stopPropagation()} onClick={() => { click('tap'); dismiss(t.id); t.action!.run(); }}>{t.action.label}</button>}
     </div>
   );
 }

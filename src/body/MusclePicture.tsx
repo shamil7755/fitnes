@@ -8,11 +8,15 @@ import { GROUP_SHOTS, PAIR_ASPECT } from './groupShots';
 // Если картинка не загрузилась (нет сети), вместо неё — рисованная фигура BodyMap.
 const picture = (file: string, theme: string) => `${import.meta.env.BASE_URL}${file}-${theme}.webp`;
 
-/** Группа мышц; 'all' — «Все упражнения». category — список категорий: там вместо фигуры может стоять упражнение (move в groupShots.ts). */
+/** Картинка группы; category — список категорий: там вместо фигуры может стоять упражнение (move в groupShots.ts). */
+export const groupLink = (id: string, theme: string, category?: boolean) => {
+  const shot = GROUP_SHOTS[id];
+  return picture(category && shot?.move ? `moves/${shot.move}` : `groups/${shot?.muscles.length ? id : 'all'}`, theme);
+};
+/** Группа мышц; 'all' — «Все упражнения». */
 export function GroupPicture({ id, category }: { id: string; category?: boolean }) {
-  const { theme } = useSettings(), shot = GROUP_SHOTS[id];
+  const { theme } = useSettings(), src = groupLink(id, theme, category);
   const [broken, setBroken] = useState('');
-  const src = picture(category && shot?.move ? `moves/${shot.move}` : `groups/${shot?.muscles.length ? id : 'all'}`, theme);
   if (broken === src) return <BodyMap muscles={groupById(id)?.muscles ?? []} size={48} icon />;
   return <img className="group-pic" src={src} alt="" onError={() => setBroken(src)} />;
 }

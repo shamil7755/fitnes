@@ -7,8 +7,9 @@ import { Bar, Icon } from '../nav';
 import { today } from '../data/dates';
 import { kegelCue, kegelSound } from '../sound';
 import { holdAwake } from '../awake';
-import { toast } from '../toast';
-import { DayHead, PopupClose, SetEditor, SetList } from './Exercises';
+import { toast, undo } from '../toast';
+import { DayHead, SetEditor, SetList } from './Exercises';
+import { Popup } from '../components/Popup';
 import { TourLink } from '../tour/Tour';
 import { useCardStart } from '../tour/look';
 
@@ -182,14 +183,6 @@ function aboutOf(p: Program) {
   };
 }
 
-function useEsc(onClose: () => void) {
-  useEffect(() => {
-    const esc = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
-    window.addEventListener('keydown', esc);
-    return () => window.removeEventListener('keydown', esc);
-  }, [onClose]);
-}
-
 function Num({ label, value, set, min, max }: { label: string; value: number; set: (v: number) => void; min: number; max: number }) {
   return (
     <div className="item">
@@ -204,12 +197,8 @@ function Num({ label, value, set, min, max }: { label: string; value: number; se
 }
 
 function Help({ onClose }: { onClose: () => void }) {
-  useEsc(onClose);
   return (
-    <div className="popup-back" onClick={onClose}>
-      <div className="popup" role="dialog" aria-modal="true" aria-label="Как делать" onClick={(e) => e.stopPropagation()}>
-        <PopupClose onClose={onClose} />
-        <div style={{ fontWeight: 700, fontSize: 17, paddingRight: 30 }}>Как делать упражнения Кегеля</div>
+    <Popup label="Как делать" title="Как делать упражнения Кегеля" onClose={onClose}>
         <div className="muted" style={{ fontSize: 14, lineHeight: 1.5 }}>
           Сожмите мышцы тазового дна — как будто останавливаете мочеиспускание и сдерживаете газы — и подтяните их вверх и внутрь.
           Ягодицы, бёдра и пресс не напрягайте, дыхание не задерживайте. Расслабление так же важно, как сжатие: отпускайте полностью.
@@ -221,20 +210,15 @@ function Help({ onClose }: { onClose: () => void }) {
         <div className="muted" style={{ fontSize: 14, lineHeight: 1.5 }}>
           Заметный результат — через 6–12 недель регулярных занятий. Если есть боль или проблемы со здоровьем — сначала к врачу.
         </div>
-      </div>
-    </div>
+    </Popup>
   );
 }
 
 /** Окно «?» у программы: как устроена и когда её выбирать. */
 function About({ p, onClose }: { p: Program; onClose: () => void }) {
-  useEsc(onClose);
   const a = aboutOf(p);
   return (
-    <div className="popup-back" onClick={onClose}>
-      <div className="popup" role="dialog" aria-modal="true" aria-label={`Программа «${p.name}»`} onClick={(e) => e.stopPropagation()}>
-        <PopupClose onClose={onClose} />
-        <div style={{ fontWeight: 700, fontSize: 17, paddingRight: 30 }}>{p.name}</div>
+    <Popup label={`Программа «${p.name}»`} title={p.name} onClose={onClose}>
         <div className="muted" style={{ fontSize: 14, marginTop: -6 }}>{describe(p)}</div>
         <div className="faint" style={{ fontSize: 13, marginTop: -6 }}>{summary(phasesOf([p]))}</div>
         <div className="kegel-about">
@@ -244,8 +228,7 @@ function About({ p, onClose }: { p: Program; onClose: () => void }) {
           <p>{a.when}</p>
           {a.notes.map((n) => <p key={n} className="note">{n}</p>)}
         </div>
-      </div>
-    </div>
+    </Popup>
   );
 }
 
@@ -253,17 +236,12 @@ function About({ p, onClose }: { p: Program; onClose: () => void }) {
 function Editor({ start, isNew, onSave, onDelete, onClose }: {
   start: Program; isNew: boolean; onSave: (p: Program) => void; onDelete?: () => void; onClose: () => void;
 }) {
-  useEsc(onClose);
   const [p, setP] = useState(() => copy(start));
-  const [sure, setSure] = useState(false);
   const base = PRESETS.find((x) => x.id === start.id);
   const setBlock = (i: number, patch: Partial<Block>) => setP({ ...p, blocks: p.blocks.map((b, j) => (j === i ? { ...b, ...patch } : b)) });
   const title = isNew ? 'Новая программа' : 'Изменить программу';
   return (
-    <div className="popup-back" onClick={onClose}>
-      <div className="popup" role="dialog" aria-modal="true" aria-label={title} onClick={(e) => e.stopPropagation()}>
-        <PopupClose onClose={onClose} />
-        <div style={{ fontWeight: 700, fontSize: 17, paddingRight: 30 }}>{title}</div>
+    <Popup label={title} title={title} onClose={onClose}>
         <input className="input" aria-label="Название программы" placeholder="Название" maxLength={40} value={p.name} onChange={(e) => setP({ ...p, name: e.target.value })} />
         {p.blocks.map((b, i) => (
           <div key={i} className="card flush list">
@@ -309,11 +287,8 @@ function Editor({ start, isNew, onSave, onDelete, onClose }: {
         </div>
         <button className="btn" onClick={() => onSave({ ...p, name: p.name.trim() || 'Без названия' })}>Сохранить</button>
         {base && !(same(base, p) && same(base, start)) && <button className="btn ghost" onClick={() => onSave(copy(base))}>Вернуть как было</button>}
-        {onDelete && (
-          <button className="btn danger" onClick={() => (sure ? onDelete() : setSure(true))}>{sure ? 'Точно удалить? Нажмите ещё раз' : 'Удалить программу'}</button>
-        )}
-      </div>
-    </div>
+        {onDelete && <button className="btn danger" onClick={onDelete}>Удалить программу</button>}
+    </Popup>
   );
 }
 
@@ -342,8 +317,10 @@ export function KegelLog({ ex, strip }: { ex: Exercise; strip?: ReactNode }) {
     toast('Программа сохранена', `${p.name}: ${describe(p).toLowerCase()}`, 'info', 3000, false);
   };
   const remove = (id: string) => {
+    const was = saved;
     setStore((s) => ({ ...s, programs: s.programs.filter((x) => x.id !== id), selected: s.selected.filter((x) => x !== id) }));
     setEdit(null);
+    undo('Программа удалена', () => setStore(() => was), was.programs.find((x) => x.id === id)?.name);
   };
 
   const byDate = new Map<string, WorkSet[]>();

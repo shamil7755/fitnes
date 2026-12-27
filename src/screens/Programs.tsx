@@ -12,6 +12,7 @@ import { ExercisePicture, listClass, SearchField } from './Exercises';
 import { addPlan, finder, PLANS } from '../data/plans';
 import { Quick } from '../components/Quick';
 import { toast } from '../toast';
+import { drop, dropDay, dropProgram } from '../data/drop';
 
 const daysText = (n: number) => `${n} ${n === 1 ? 'день' : n < 5 ? 'дня' : 'дней'}`;
 
@@ -48,12 +49,6 @@ export function Programs() {
   const [edit, setEdit] = useState(false);
   useAgain(() => setEdit(false));
   const list = useLiveQuery(() => db.programs.orderBy('order').toArray());
-  const remove = async (p: Program) => {
-    const days = await db.days.where('programId').equals(p.id).toArray();
-    await db.dayItems.where('dayId').anyOf(days.map((d) => d.id)).delete();
-    await db.days.where('programId').equals(p.id).delete();
-    await db.programs.delete(p.id);
-  };
   return (
     <div className="screen">
       <div className="top-pad" />
@@ -67,7 +62,7 @@ export function Programs() {
                   <span className="grow">{p.name}</span>
                   {!edit && <span className="chev"><Icon name="chev" size={18} /></span>}
                 </button>
-                {edit && <DelBtn label={`Удалить программу ${p.name}`} onClick={() => remove(p)} />}
+                {edit && <DelBtn label={`Удалить программу ${p.name}`} onClick={() => void dropProgram(p)} />}
               </div>
             ))}
           </div>
@@ -155,12 +150,7 @@ export function ProgramDays({ id }: { id: number }) {
                   <span className="grow">{d.name}</span>
                   {!edit && <span className="chev"><Icon name="chev" size={18} /></span>}
                 </button>
-                {edit && (
-                  <DelBtn
-                    label={`Удалить ${d.name}`}
-                    onClick={async () => (await db.dayItems.where('dayId').equals(d.id).delete(), await db.days.delete(d.id))}
-                  />
-                )}
+                {edit && <DelBtn label={`Удалить ${d.name}`} onClick={() => void dropDay(d)} />}
               </div>
             ))}
           </div>
@@ -237,7 +227,7 @@ export function DayPlan({ id }: { id: number }) {
                       <button className="icon-btn" aria-label="Выше" onClick={() => move(idx, -1)} disabled={idx === 0} style={{ transform: 'rotate(90deg)' }}><Icon name="back" size={18} /></button>
                       <button className="icon-btn" aria-label="Ниже" onClick={() => move(idx, 1)} disabled={idx === items.length - 1} style={{ transform: 'rotate(-90deg)' }}><Icon name="back" size={18} /></button>
                     </div>
-                    <DelBtn label={`Убрать ${ex?.name}`} onClick={() => db.dayItems.delete(it.id)} />
+                    <DelBtn label={`Убрать ${ex?.name}`} onClick={() => void drop({ dayItems: [it] }, 'Упражнение убрано из дня', ex?.name)} />
                   </>
                 ) : (
                   <button className="item" style={{ borderTop: 0 }} onClick={() => open(items[idx])}>

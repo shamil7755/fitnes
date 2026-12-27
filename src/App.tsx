@@ -6,7 +6,8 @@ import { show } from './components/Stopwatch';
 import { click } from './sound';
 import { Activity, memo, useEffect, useLayoutEffect, useMemo, useRef, useState, type Dispatch, type ReactNode, type RefObject, type SetStateAction } from 'react';
 import { useSettings } from './data/settings';
-import { Icon, NavContext, type Nav, type Route, type Tab } from './nav';
+import { Bar, Icon, NavContext, type Nav, type Route, type Tab } from './nav';
+import { Broken, Guard } from './components/Guard';
 import { Home } from './screens/Home';
 import { ExerciseEdit, ExerciseLog, GroupList, Groups } from './screens/Exercises';
 import { DayPlan, PickExercise, PlanView, ProgramDays, Programs } from './screens/Programs';
@@ -93,7 +94,9 @@ const Screen = memo(function Screen({ tab, entry, root, shown, setStacks }: {
   return (
     <Activity mode={shown ? 'visible' : 'hidden'}>
       <NavContext.Provider value={nav}>
-        <Main place={entry.place} again={entry.again}><Content route={entry.route} shown={shown} /></Main>
+        <Main place={entry.place} again={entry.again}>
+          <Guard fallback={(e, again) => <div className="screen"><Bar /><div className="body"><Broken error={e} again={again} /></div></div>}><Content route={entry.route} shown={shown} /></Guard>
+        </Main>
       </NavContext.Provider>
     </Activity>
   );

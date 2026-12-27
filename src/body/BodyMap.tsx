@@ -78,8 +78,8 @@ function cropBox(polys: Poly[], hot: Set<string>): string {
  * interactive — касание мышцы подсвечивает её и подписывает; при ведении пальцем подсветка идёт за пальцем.
  * info — дополнительная строка к подписи (например, сколько было подходов на эту мышцу).
  */
-export function BodyMap({ muscles, size = 160, icon, levels, interactive, info }: {
-  muscles: string[]; size?: number; icon?: boolean; levels?: Record<string, number>; interactive?: boolean; info?: (part: string) => string | undefined;
+export function BodyMap({ muscles, size = 160, icon, levels, interactive, info, onPick }: {
+  muscles: string[]; size?: number; icon?: boolean; levels?: Record<string, number>; interactive?: boolean; info?: (part: string) => string | undefined; onPick?: (part: string | null) => void;
 }) {
   const [pick, setPick] = useState<string | null>(null);
   const current = useRef<string | null>(null);
@@ -93,6 +93,7 @@ export function BodyMap({ muscles, size = 160, icon, levels, interactive, info }
     if (p === current.current) return;
     current.current = p;
     setPick(p);
+    onPick?.(p);
     if (p) click('tick');
   };
   // Палец «захвачен» элементом, где коснулся, поэтому мышцу под пальцем ищем по координатам.
@@ -130,6 +131,16 @@ export function BodyMap({ muscles, size = 160, icon, levels, interactive, info }
         )}
       </div>
       {figures}
+    </div>
+  );
+}
+
+/** Вместо объёмной фигуры, если телефон её не показал: те же мышцы и те же подписи на рисунке. */
+export function FlatFigure({ levels, info, onPick }: { levels?: Record<string, number>; info?: (part: string) => string | undefined; onPick?: (part: string | null) => void }) {
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+      <BodyMap muscles={[]} levels={levels} size={300} interactive info={info} onPick={onPick} />
+      <div className="faint" style={{ fontSize: 12, textAlign: 'center' }}>Объёмная фигура не загрузилась, поэтому здесь рисунок. Обычно помогает открыть дневник заново с интернетом.</div>
     </div>
   );
 }

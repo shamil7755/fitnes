@@ -4,6 +4,7 @@ import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { MeshBVH, acceleratedRaycast } from 'three-mesh-bvh';
+import { FlatFigure } from './BodyMap';
 import { CELL_MUSCLE, MUSCLES_3D } from './muscles3d';
 import { lightFigure, makePalette, paintFigure, sculptMaterial, type LineUniforms } from './sculpt';
 import { click } from '../sound';
@@ -59,7 +60,13 @@ export default function Body3D({ levels, info, size = 360, onPick }: {
   useEffect(() => {
     const el = box.current!;
     const w = el.clientWidth, h = size;
-    const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, premultipliedAlpha: false });
+    let renderer: THREE.WebGLRenderer;
+    try {
+      renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, premultipliedAlpha: false });
+    } catch (e) {
+      console.error('Телефон не дал показать объёмную фигуру', e);
+      return setState('fail');
+    }
     renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
     renderer.setSize(w, h);
     renderer.setClearColor(0x000000, 0);
@@ -195,6 +202,7 @@ export default function Body3D({ levels, info, size = 360, onPick }: {
 
   const part = pick ? MUSCLES_3D[pick][1] : null;
   const extra = part ? info?.(part) : undefined;
+  if (state === 'fail') return <FlatFigure levels={levels} info={info} onPick={onPick} />;
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
       <div className="pick-label" aria-live="polite">
@@ -205,7 +213,7 @@ export default function Body3D({ levels, info, size = 360, onPick }: {
           </>
         ) : (
           <span className="faint">
-            {state === 'fail' ? 'Не удалось загрузить фигуру. Нужен интернет при первом открытии.' : state === 'load' ? 'Загружаю фигуру…' : 'Вращайте пальцем, приближайте двумя. Коснитесь мышцы.'}
+            {state === 'load' ? 'Загружаю фигуру…' : 'Вращайте пальцем, приближайте двумя. Коснитесь мышцы.'}
           </span>
         )}
       </div>
