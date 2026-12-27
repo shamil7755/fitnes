@@ -1,10 +1,11 @@
 import * as THREE from 'three';
+import { cssColor, lum } from '../sculpt';
 import { SIDES, type Kit, type P3, type Sample } from './kit';
 
 // Снаряды: раскатка мячом: мяч, который катится в любую сторону, два мяча в носке, стол.
 
 /**
- * Массажный мяч радиуса r с рёбрами и шипами: по ним видно, как он катится. На тёмном фоне он светлый, на светлом — тёмный.
+ * Массажный мяч радиуса r с тёмными рёбрами и шипами: по ним видно, как он катится. Сам мяч светлее коврика и темнее светлой стены.
  * Путь ball: [x, y, z] середины и поворот (четыре числа).
  */
 export interface MfrBall { kind: 'mfrball'; r: number }
@@ -26,9 +27,28 @@ function rolling(k: Kit, track: string) {
   return { o, put };
 }
 
+/** Ровный светло-серый цвет: на светлой теме чуть темнее, чтобы мяч был виден и на светлой стене, и на тёмном коврике. */
+const pale = () => {
+  const cv = document.createElement('canvas'), x = cv.getContext('2d')!;
+  cv.width = cv.height = 4;
+  x.fillStyle = lum(cssColor('--bg')) > 0.5 ? 'rgb(172,178,188)' : 'rgb(186,192,202)';
+  x.fillRect(0, 0, 4, 4);
+  const t = new THREE.CanvasTexture(cv);
+  t.colorSpace = THREE.SRGBColorSpace;
+  return t;
+};
+/** Деталь этого цвета. */
+function light(k: Kit, to: THREE.Object3D, geo: THREE.BufferGeometry, x = 0, y = 0, z = 0) {
+  const o = k.badge(to, geo, pale);
+  Object.assign(o.material, { transparent: false, polygonOffset: false });
+  o.castShadow = true;
+  o.position.set(x, y, z);
+  return o;
+}
+
 export function mfrball(k: Kit, g: MfrBall) {
-  const { o, put } = rolling(k, 'ball'), R = g.r, B = k.mat('cord'), S = k.mat('frame');
-  k.add(o, new THREE.SphereGeometry(R, 48, 32), B);
+  const { o, put } = rolling(k, 'ball'), R = g.r, S = k.mat('rubber');
+  light(k, o, new THREE.SphereGeometry(R, 48, 32));
   // три больших круга и восемь шипов между ними
   const t = R * 0.075;
   for (const [x, y] of [[0, 0], [Math.PI / 2, 0], [0, Math.PI / 2]]) { const c = new THREE.TorusGeometry(R - t * 0.55, t, 10, 64); c.rotateX(x); c.rotateY(y); k.add(o, c, S); }
@@ -46,7 +66,7 @@ const sockR = (x: number, r: number, half: number) => {
 };
 
 export function mfrpair(k: Kit, { r, half }: MfrPair) {
-  const { o, put } = rolling(k, 'sock'), B = k.mat('cord'), S = k.mat('frame'), T = 0.0011, N = 56, end = half + r;
+  const { o, put } = rolling(k, 'sock'), S = k.mat('rubber'), T = 0.0011, N = 56, end = half + r;
   // ткань: вдоль — мелкая вязаная резинка, поэтому поверхность строится сама, а не точением
   const seg = 96, ribs = 24, pos: number[] = [], idx: number[] = [], x = Array.from({ length: N + 1 }, (_, i) => -end * Math.cos((i / N) * Math.PI));
   for (let i = 0; i <= N; i++) for (let j = 0; j <= seg; j++) {
@@ -58,8 +78,8 @@ export function mfrpair(k: Kit, { r, half }: MfrPair) {
   cloth.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
   cloth.setIndex(idx);
   cloth.computeVertexNormals();
-  k.add(o, cloth, B);
-  // шесть цветных полосок вдоль: по ним видно, что носок с мячами катится
+  light(k, o, cloth);
+  // шесть тёмных полосок вдоль: по ним видно, что носок с мячами катится
   for (let j = 0; j < 6; j++) {
     const a = (j / 6) * Math.PI * 2, line = Array.from({ length: 33 }, (_, i) => { const u = -(half + r * 0.93) + (i / 32) * 2 * (half + r * 0.93), q = sockR(u, r, half) - 0.0006; return new THREE.Vector3(u, Math.cos(a) * q, Math.sin(a) * q); });
     k.add(o, new THREE.TubeGeometry(new THREE.CatmullRomCurve3(line), 72, 0.0019, 8), S);
@@ -70,7 +90,7 @@ export function mfrpair(k: Kit, { r, half }: MfrPair) {
   for (let i = 0; i < p.count; i++) { const h = p.getY(i) / 0.04 + 0.5, a = Math.atan2(p.getZ(i), p.getX(i)), m = 1 + 0.16 * h * Math.cos(a * 5), flat = 1 - 0.45 * h; p.setX(i, p.getX(i) * m); p.setZ(i, p.getZ(i) * m * flat); }
   tail.computeVertexNormals();
   tail.rotateZ(-Math.PI / 2);
-  k.add(o, tail, B, end + 0.03, 0, 0);
+  light(k, o, tail, end + 0.03);
   k.reach.push((s) => { put(s); o.updateMatrixWorld(true); return [[-end, 0, 0], [end + 0.05, 0, 0], [0, r, 0], [0, -r, 0]].map(([a, b, c]) => new THREE.Vector3(a, b, c).applyMatrix4(o.matrixWorld)); });
 }
 
