@@ -59,7 +59,7 @@ export const moves = {
   'n974': (fig, log) => standingCurl(fig, log, { z: 0.27, lean: 9, hand: [0.22, 0.27, 0.34, 55], levels: HAMS, rhythm: tempo([{ id: 'top', dur: 1.0 }, { id: 'down', dur: 2.0 }, { id: 'touch', dur: 0.3 }, { id: 'up', dur: 1.35 }]) }),
 
   // Петля за голенями тянет стопы вперёд к стойке у пола, руки держат скамью за бока
-  'n624': (fig, log) => bandCurl(fig, log, { bend: [7, 98], foot: [4, 10], thigh: 3, spine: [1, 1, 1, 0, 0], anchor: [0.1, 1.5], levels: { hamstring: 1, gastrocnemius: 0.35 }, rhythm: tempo([{ id: 'top', dur: 0.7 }, { id: 'down', dur: 2.0 }, { id: 'touch', dur: 0.3 }, { id: 'up', dur: 1.35 }]) }),
+  'n624': (fig, log) => bandCurl(fig, log, { bend: [7, 98], foot: [4, 10], thigh: 3, spine: [1, 1, 1, 0, 0], anchor: [0.1, 1.5], levels: { hamstring: 1, gastrocnemius_medial: 0.35, gastrocnemius_lateral: 0.35 }, rhythm: tempo([{ id: 'top', dur: 0.7 }, { id: 'down', dur: 2.0 }, { id: 'touch', dur: 0.3 }, { id: 'up', dur: 1.35 }]) }),
 
   // Рука партнёра лежит на пятке и давит навстречу всё движение; левая нога лежит прямо
   'n562': (fig, log) => partnerCurl(fig, log, { end: 104, levels: HAMS, rhythm: tempo([{ id: 'top', dur: 0.8 }, { id: 'down', dur: 2.2 }, { id: 'touch', dur: 0.4 }, { id: 'up', dur: 1.8 }]) }),
