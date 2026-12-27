@@ -6,6 +6,7 @@ import { spin } from './lib/body.mjs';
 import { V } from './lib/kit.mjs';
 import { CALVES, QUADS, heels } from './lib/hops2-jump.mjs';
 import { chestBell, course, crate, light, mirrored, sitting } from './lib/plyobox.mjs';
+import { dropBetween, ontoPlatforms } from './lib/plyobox-push.mjs';
 import { KNURL } from './lib/elbow.mjs';
 
 const side = (levels, s) => Object.fromEntries(Object.entries(levels).map(([k, v]) => [`${k}@${s}`, v]));
@@ -297,4 +298,10 @@ export const moves = {
       levels: { ...LEG, front_deltoids: 0.2, biceps: 0.3 },
     });
   },
+
+  // Упор лёжа на двух низких тумбах: оттолкнуться, обе ладони разом на пол между ними, согнутые руки тормозят; отжаться и вернуть ладони по одной
+  'n220': (fig, log) => dropBetween(fig, log, { chest: 1, front_deltoids: 0.6, triceps: 0.55, abs: 0.25 }),
+
+  // Стопы на тумбе: взрывной толчок от пола, обе ладони разом на платформы по бокам, локти смягчают; так же обратно на пол
+  'n350': (fig, log) => ontoPlatforms(fig, log, { chest: 1, front_deltoids: 0.6, triceps: 0.6, abs: 0.3 }),
 };
