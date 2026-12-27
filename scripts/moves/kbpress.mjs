@@ -14,7 +14,8 @@ import { openHand } from './lib/hands.mjs';
 import { onLap } from './lib/yoga-floor.mjs';
 import { armText, handTo, longLeg, mat, sitDown } from './lib/yoga4.mjs';
 import { along, from, press, route, timed } from './lib/kbpress.mjs';
-import { ring, track } from './lib/kbpress-halo.mjs';
+import { overhead, ring, track } from './lib/kbpress-halo.mjs';
+import { pendulum } from './lib/kbpress-sway.mjs';
 
 const FRONT = { deltoid_anterior: 1, deltoid_lateral: 0.8, triceps: 0.6, trapezius_upper: 0.35, serratus_anterior: 0.35 };
 /** Работает одна правая рука, живот удерживает корпус от наклона. */
@@ -38,15 +39,19 @@ const jerk = (b, { feet = stance({ x: 0.17, yaw: 14, knee: 18 }), dip = 44 } = {
 };
 const JERK = { quadriceps: 0.8, gluteus_maximus: 0.5, trapezius_upper: 0.45 };
 
-/** Путь гири вокруг головы для гало: от верха груди мимо уха за голову. */
+/** Путь гири вокруг головы для гало: от верха груди мимо уха за голову. Дальнее предплечье проходит над лбом и теменем, поэтому кисти на полпути поднимаются почти до макушки. */
 const RING = {
   path: {
-    x: [[0, 0, -0.56], [0.25, -0.145], [0.5, -0.24], [0.75, -0.165], [1, 0, 0.8]], y: [[0, -0.11, 0], [0.25, 0.05], [0.5, 0.21], [0.75, 0.31], [1, 0.2, 0]], z: [[0, 0.275, 0], [0.25, 0.22], [0.5, 0.03], [0.75, -0.15], [1, -0.2, 0]],
-    tip: [[0, 12, 0], [0.25, 45], [0.5, 92], [0.75, 140], [1, 182, 0]], roll: [[0, 0, 110], [0.25, 27], [0.5, 42], [0.75, 30], [1, 0, -140]],
+    x: [[0, 0, -0.56], [0.25, -0.135], [0.5, -0.205], [0.6, -0.19], [0.7, -0.15], [0.85, -0.08], [1, 0, 0.6]], y: [[0, -0.11, 0], [0.25, 0.11], [0.45, 0.31], [0.57, 0.362], [0.72, 0.35], [0.86, 0.306], [1, 0.265, 0]], z: [[0, 0.275, 0], [0.25, 0.225], [0.5, 0.06], [0.6, -0.02], [0.7, -0.1], [0.85, -0.175], [1, -0.19, 0]],
+    tip: [[0, 12, 0], [0.25, 45], [0.5, 92], [0.6, 115], [0.7, 138], [0.85, 164], [1, 178, 0]], roll: [[0, 0, 90], [0.25, 21], [0.5, 37], [0.6, 42], [0.7, 39], [0.85, 22], [1, 0, -160]],
   },
-  near: { protraction: [[0, 6], [0.5, -4], [1, 4]], elevation: [[0, -2], [0.5, 4], [1, 12]] }, far: { protraction: [[0, 6], [0.5, 14], [1, 4]], elevation: [[0, -2], [0.5, 9], [1, 12]] },
-  pole: (s, at) => (s === 'r' ? V(-0.45, -1, 0.1).lerp(V(-1, -0.2, -0.3), step(0, 0.5, at)).lerp(V(-0.35, 1, 0.5), step(0.5, 1, at)) : V(-0.45, -1, 0.1).lerp(V(-0.2, 0.2, 1), step(0, 0.5, at)).lerp(V(-0.35, 1, 0.5), step(0.5, 1, at))),
+  near: { protraction: [[0, 6], [0.5, -4], [1, 4]], elevation: [[0, -2], [0.5, 6], [1, 12]], elbow: [[0, [-0.16, -0.27, 0.01]], [0.2, [-0.27, -0.23, 0.07]], [0.4, [-0.375, -0.09, 0.13]], [0.5, [-0.385, 0.01, 0.15]], [0.6, [-0.35, 0.1, 0.18]], [0.7, [-0.3, 0.185, 0.18]], [0.85, [-0.23, 0.28, 0.14]], [1, [-0.15, 0.33, 0.08]]] },
+  far: { protraction: [[0, 6], [0.5, 14], [0.7, 7], [1, 4]], elevation: [[0, -2], [0.25, 8], [0.45, 18], [0.7, 18], [1, 12]], elbow: [[0, [-0.16, -0.27, 0.01]], [0.2, [-0.14, -0.16, 0.22]], [0.33, [-0.09, 0.04, 0.27]], [0.45, [-0.09, 0.2, 0.235]], [0.55, [-0.11, 0.29, 0.17]], [0.65, [-0.14, 0.33, 0.1]], [0.8, [-0.16, 0.335, 0.06]], [1, [-0.15, 0.33, 0.08]]] },
 };
+/** Стоит ровно, ноги на ширине таза, гиря 8 кг в двух руках — вверх дном. */
+const upturned = (fig, log) => { const slant = 10, b = new Body(fig, { ...gripFor(fig, 0.015, slant, log), slant }); stand(b, { feet: { x: 0.11, z: 0, yaw: 8 }, hip: 0.875, lean: 0, spine: 0, neck: 0, load: [[0.05, V(0, 1.4, 0.2)]] }); return b; };
+/** Отрезки подряд: [[имя, длительность], …]. */
+const rows = (list) => { let t = 0; return { phases: list.map(([id, dur]) => ({ id, from: round(t), to: round(t += dur) })), total: round(t) }; };
 
 export const moves = {
   // Две гири: ладони от плеч доворачиваются вперёд; когда гири проходят голову, грудь подаётся под них
@@ -122,15 +127,41 @@ export const moves = {
     return timed(b, log, { path: PATH, ...jerk(b), levels: { ...FRONT, triceps: 0.8, ...JERK } });
   },
 
-  // Гиря вверх дном идёт вокруг неподвижной головы: круг в одну сторону, потом в другую
+  // Гиря вверх дном идёт вокруг неподвижной головы: круг в одну сторону, потом в другую. На картинке гиря у уха
   'n377': (fig, log) => {
-    const kg = 8, slant = 10, b = new Body(fig, { ...gripFor(fig, 0.015, slant, log), slant }), feet = { x: 0.11, z: 0, yaw: 8 };
-    stand(b, { feet, hip: 0.875, lean: 0, spine: 0, neck: 0, load: [[0.05, V(0, 1.4, 0.2)]] });
-    const R = ring(b, log, { kg, ...RING }), turn = 4.4, rest = 0.4, T = 2 * (turn + rest), ease = cruise(0.35);
+    const kg = 8, b = upturned(fig, log), R = ring(b, log, { kg, ...RING }), turn = 5, rest = 0.4, half = turn + rest, T = 2 * half, t0 = rest + 1.2, ease = cruise(0.18);
     return cycle(b, log, {
-      rhythm: { total: T, u: () => 0, phases: [{ id: 'hold', from: 0, to: rest }, { id: 'right', from: rest, to: rest + turn }, { id: 'hold', from: rest + turn, to: 2 * rest + turn }, { id: 'left', from: 2 * rest + turn, to: T }].map((p) => ({ ...p, from: round(p.from), to: round(p.to) })) },
-      levels: { front_deltoids: 0.9, deltoid_lateral: 0.9, back_deltoids: 0.6, triceps: 0.5, trapezius: 0.5, serratus_anterior: 0.35, abs: 0.3 }, gear: () => [{ kind: 'kettlebell', kg }],
-      pose: (_, time) => { const t = ((time % T) + T) % T, half = turn + rest, x = 2 * ease(Math.max(0, (t % half - rest) / turn)), way = t < half ? 1 : -1, { hold, bell } = R.at(x < 1 ? x : 2 - x, x < 1 ? way : -way); return { at: hold, tracks: { bell: track(bell) } }; },
+      rhythm: from(rows([['hold', rest], ['right', turn], ['hold', rest], ['left', turn]]), t0), gear: () => [{ kind: 'kettlebell', kg }],
+      levels: { front_deltoids: 0.9, deltoid_lateral: 0.9, back_deltoids: 0.6, triceps: 0.5, trapezius: 0.5, serratus_anterior: 0.35, abs: 0.3 },
+      pose: (_, time) => { const t = (time + t0) % T, x = 2 * ease(Math.max(0, (t % half - rest) / turn)), way = t < half ? 1 : -1, { hold, bell } = R.at(R.pace(x < 1 ? x : 2 - x), x < 1 ? way : -way); return { at: hold, tracks: { bell: track(bell) } }; },
+    });
+  },
+
+  // Полукруг за голову, пауза, руки распрямляются над головой, снова за голову и мимо другого уха к груди. Следующий повтор — в другую сторону
+  'n378': (fig, log) => {
+    const kg = 8, b = upturned(fig, log), R = ring(b, log, { kg, ...RING }), list = [['rest', 0.3], ['back', 2.4], ['hold', 0.5], ['press', 1.2], ['peak', 0.4], ['lower', 1.5], ['front', 2.4]], { phases, total: half } = rows(list), t0 = 0.3 + 2.4 + 0.5 + 0.7, ease = cruise(0.3);
+    const angle = (v) => lerp(-17.4, 86, v), up = overhead(b, log, R, { elbow: [[0, [-0.15, 0.301, 0.1]], [1, [-0.135, 0.315, 0.03]]], angle, tip: (v) => 180 - angle(v) - lerp(17, 10, v) });
+    return cycle(b, log, {
+      rhythm: from(rows([...list, ...list]), t0), gear: () => [{ kind: 'kettlebell', kg }],
+      levels: { front_deltoids: 0.9, deltoid_lateral: 0.8, back_deltoids: 0.5, triceps: 1, trapezius: 0.5, serratus_anterior: 0.35, abs: 0.3 },
+      pose: (_, time) => {
+        const t = (time + t0) % (2 * half), x = t % half, way = t < half ? 1 : -1, { id, from: a, to: z } = phases.find((p) => x < p.to - 1e-6) ?? phases.at(-1), k = Math.min(1, Math.max(0, (x - a) / (z - a)));
+        const { hold, bell } = id === 'press' || id === 'peak' || id === 'lower' ? up(id === 'press' ? s5(k) : id === 'peak' ? 1 : 1 - s5(k)) : R.at(id === 'rest' ? 0 : id === 'back' ? R.pace(ease(k)) : id === 'hold' ? 1 : R.pace(1 - ease(k)), id === 'front' ? -way : way);
+        return { at: hold, tracks: { bell: track(bell) } };
+      },
+    });
+  },
+
+  // Маятник: гиря на прямых руках идёт от одного плеча через низ к другому, корпус и дальняя стопа поворачиваются следом
+  'n383': (fig, log) => {
+    const bell = { kg: 12, ball: 0.09, drop: 0.162 }, slant = 10, b = new Body(fig, { ...gripFor(fig, 0.0165, slant, log), slant }), go = 1.4, stay = 0.3, half = go + stay, T = 2 * half;
+    /** 1 — гиря справа у головы, −1 — слева; между ними разгон вниз и торможение вверх, как у маятника. */
+    const path = (t) => { const x = ((t % T) + T) % T, k = Math.min(1, Math.max(0, (x % half - stay) / go)), w = lerp((1 - Math.cos(Math.PI * k)) / 2, s5(k), 0.5), v = 1 - 2 * w; return x < half ? v : -v; };
+    const phases = [0, half].flatMap((t) => [{ id: 'top', from: t, to: t + stay }, { id: 'down', from: t + stay, to: t + stay + go / 2 }, { id: 'up', from: t + stay + go / 2, to: t + half }]).map((p) => ({ ...p, from: round(p.from), to: round(p.to) }));
+    return pendulum(b, log, {
+      bell, half: 0.043, arm: [16, 105], lag: [4, 9], yaw: 48, chest: 24, hip: [0.795, 0.815], lean: [12, 1], neck: [-2, 0], feet: { x: 0.31, z: 0, yaw: 20 }, pivot: { yaw: -46, heel: 34, near: 8 }, sway: 0.13, load: 0.17,
+      path, rhythm: { total: T, phases, u: (t) => 1 - Math.cos(path(t) * Math.PI / 2) }, gear: () => [{ kind: 'swingbell', kg: 12 }],
+      levels: { deltoid_anterior: 1, deltoid_lateral: 0.8, obliques: 1, abs: 0.8, erector_spinae: 0.35, gluteus_maximus: 0.35, forearm: 0.3 },
     });
   },
 
