@@ -16,7 +16,9 @@ Read `GUIDE.md` first; everything there holds except what is said here. The owne
 2. Write the solvers of the whole pack as small parametric functions, then bake **all ids in one command**. Read the numbers.
 3. `node scripts/moves/review.mjs .shots/r <ids or pack>` → sheets with four exercises each: three views, both extreme poses. Look at them critically, fix, bake and render again **only the ids you changed**.
 4. Close-ups for every contact that is not inherited unchanged from a finished exercise: hands, feet, knees, pads, straps, chains. Collect them for the whole family in **one** `close.mjs` command (many ids, times and views → one captioned sheet, see its header); `shoot.mjs` is only for a single extra look.
-5. Texts for the whole pack; `pictures.mjs`, `clash.mjs`, `ready.mjs` with all ids in one command each. Commit after each family, not only at the end.
+5. **Judge the motion, not only the ends:** `node scripts/moves/strip.mjs .shots/strip <ids or pack> --name=<pack>` prints ten moments of the whole loop per exercise, one line each (18 moves take 8 seconds). Look for jerks, detours of the hands or the bar, lost contact, limbs that pass through each other.
+6. `node scripts/moves/frame.mjs <ids or pack>` tells whether gear or body leaves the frame at any moment (the frame is fitted to the body and to the gear during `up`). Cure: `fit: [seconds]` in `extra`, next to `levels`. `ready.mjs` runs it too.
+7. Texts for the whole pack; `pictures.mjs`, `clash.mjs`, `ready.mjs` with all ids in one command each. Commit after each family, not only at the end.
 
 One heavy command at a time. A pack normally takes 40–70 of your steps.
 

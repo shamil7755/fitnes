@@ -377,7 +377,7 @@ export const moves = {
     const stay = { land: -14, flat: 0.1, rise: 0.14, lift: 30, swing: [{ k: 0.5, up: 0.06 }] };
     let way;
     return player(fig, log, {
-      total: T, warm: false, r, body: { grip, offset, slant: 6 }, grips: 'r', start: (b) => { b.fingers.l = SOFT; },
+      total: T, warm: false, r, body: { grip, offset, slant: 6 }, grips: 'r', fit: [2.7], start: (b) => { b.fingers.l = SOFT; }, // в 2,7 с замах слева: ракетка дальше всего
       hips: (t) => V(hx(t), hy(t), hz(t)),
       posture(t, b) {
         const y = yaw(t), c = bump(m(t + 0.6), 0.2, 0.6, 0.7, 1.1) + bump(m(t + 0.6 - H), 0.2, 0.6, 0.7, 1.1);
