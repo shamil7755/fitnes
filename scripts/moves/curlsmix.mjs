@@ -2,10 +2,12 @@
 import { V, lerp, round, tempo } from './lib/kit.mjs';
 import { Body, SIDES, X, Z, cm } from './lib/body.mjs';
 import { onBench, square, stand } from './lib/base.mjs';
+import { arc, cables } from './lib/cablefly.mjs';
 import { deskGear, onDesk } from './lib/chainbench.mjs';
-import { BI, curling, hang } from './lib/dbcurls1.mjs';
+import { BI, curling, hang, held } from './lib/dbcurls1.mjs';
 import { toThighs } from './lib/elbow.mjs';
 import { INNER, backwards, barClear, ezHold, faceDown, straight, underOneFoot } from './lib/curlsmix.mjs';
+import { clocked, curlUnder, standing } from './lib/curlsmix-body.mjs';
 import { atFootrest, cableClear, elbowsDown, onCable } from './lib/curlsmix-cable.mjs';
 import { STANCE } from './biceps.mjs';
 import { FLAT, LYING } from './bench-press.mjs';
@@ -15,6 +17,8 @@ const PALMS_UP = { supination: [-175, 20], deviation: [-28, 32] };
 const HOLD = [{ id: 'top', dur: 1 }, { id: 'down', dur: 2.2 }, { id: 'touch', dur: 0.25 }, { id: 'up', dur: 1.35 }];
 /** Бицепс и предплечья работают наравне. */
 const BOTH = { biceps_brachii_long: 0.9, biceps_brachii_short: 0.9, brachialis: 1, brachioradialis: 1, extensor_carpi_radialis_longus: 0.8, extensor_carpi_radialis_brevis: 0.8, extensor_carpi_ulnaris: 0.8, extensor_digitorum: 0.8 };
+/** Держат груз пальцы и сгибатели кисти, помогают плечи, бицепс и трапеция. */
+const HOLDING = { flexor_carpi_radialis: 1, palmaris_longus: 1, flexor_carpi_ulnaris: 1, flexor_digitorum_superficialis: 1, brachioradialis: 0.8, extensor_carpi_radialis_longus: 0.8, extensor_carpi_radialis_brevis: 0.8, extensor_digitorum: 0.8, biceps_brachii_long: 0.5, biceps_brachii_short: 0.5, brachialis: 0.5, deltoid_anterior: 0.5, deltoid_lateral: 0.4, deltoid_posterior: 0.5, trapezius_middle: 0.5, trapezius_lower: 0.5 };
 const DESK = { top: 0.37, width: 0.27, thick: 0.07, back: 0.88, seat: 0.36, rise: 4, tilt: 45 };
 
 const curls = (fig, log, set) => curling(fig, log, { rhythm: tempo(HOLD), levels: BI, grips: '', ...set });
@@ -118,6 +122,44 @@ export const moves = {
     return curls(fig, log, {
       b, grips: 'r', arm: (k) => arm(u, m, lerp(bend[0], bend[1], k)),
       gear: (body, frames) => [rest.mat, { kind: 'footrest', z: rest.z, x: [0.055, 0.19], y: [0.03, 0.27], base: C.z }, onCable(C)(body, frames)], near: (_, frames) => cableClear(C, b, frames, log),
+    });
+  },
+
+  // ---------- двигается всё тело ----------
+  // Под перекладиной хватом снизу: тело прямое на пятках, локти высоко, гриф приходит ко лбу
+  'n1397': (fig, log) => {
+    const r = 0.016, b = new Body(fig, held(fig, 12, log, r));
+    return curlUnder(b, log, {
+      high: 41, bend: [7, 112], half: 0.19, r, protraction: [10, 6], elevation: [4, 2], spine: [0, -1, -1, -1, 0], neck: [1, 1, 1], wrist: 0,
+      rhythm: tempo([{ id: 'top', dur: 0.6 }, { id: 'down', dur: 2.4 }, { id: 'touch', dur: 0.3 }, { id: 'up', dur: 1.7 }]), levels: { ...BI, brachioradialis: 0.5 },
+      gear: (height) => [{ kind: 'lowbar', height, z: 0, half: 0.6, r }],
+    });
+  },
+
+  // Лицом к двум башням: из наклона с вытянутыми руками рукояти идут к поясу, и одновременно выпрямляется спина
+  'n1557': (fig, log) => {
+    const b = new Body(fig, held(fig, 14, log)), P = { x: 1.13, y: 1.12, z: 1.5 }, girdle = (u) => ({ protraction: lerp(16, -14, u), elevation: lerp(2, -6, u) });
+    const near = V(-0.12, -0.31, 0.12), { body, shoulder } = standing(b, {
+      feet: { x: 0.16, z: 0, yaw: 10 }, girdle, hands: [V(-0.36, -0.02, 0.42), near],
+      from: { hip: 0.8, lean: 42, spine: [0, 1, 2, 2, 1], neck: -9 }, to: { hip: 0.864, lean: -4, spine: [0, 0, 0, 0, 0], neck: 0 },
+    }, log), far = V(-P.x, P.y, P.z).sub(shoulder(0)).normalize();
+    return cables(b, log, {
+      way: (u) => ({ p: shoulder(u).addScaledVector(arc(far, near, u), lerp(0.58, near.length(), u)), pole: arc(V(-0.5, -0.8, -0.2), V(-0.3, 0.1, -1), u), axis: V(0, -1, 0) }),
+      body, pulley: P, shoulders: [girdle(0), girdle(1)], rhythm: tempo([{ id: 'touch', dur: 0.4 }, { id: 'up', dur: 1.6 }, { id: 'top', dur: 0.6 }, { id: 'down', dur: 2.2 }]),
+      levels: { latissimus_dorsi: 1, teres_major: 0.8, deltoid_posterior: 0.5, biceps_brachii_long: 0.5, biceps_brachii_short: 0.5, brachialis: 0.4, trapezius_middle: 0.5, trapezius_lower: 0.5, rhomboids: 0.5, lower_back: 0.6, gluteus_maximus: 0.3 },
+    });
+  },
+
+  // Между двумя башнями: руки разведены и чуть согнуты, оба троса натянуты — и так держать
+  'n950': (fig, log) => {
+    const b = stand(new Body(fig, held(fig, 14, log)), { feet: { x: 0.18, z: 0, yaw: 14 }, hip: 0.856, lean: 0, spine: [0, 0, 0, 0, 0], neck: 0 }, log), z = b.joint('upper_arm_r').z, HOLD_FOR = 3.4;
+    const rhythm = clocked(tempo([{ id: 'hold', dur: HOLD_FOR }, { id: 'down', dur: 1.1 }, { id: 'touch', dur: 0.4 }, { id: 'up', dur: 1.1 }]));
+    /** Вдох и выдох за время удержания; вместе с ним руки чуть уступают тросам и возвращаются. */
+    const wave = () => (rhythm.t < HOLD_FOR ? (1 - Math.cos((2 * Math.PI * rhythm.t) / HOLD_FOR)) / 2 : 0);
+    return cables(b, log, {
+      way: (u) => ({ dir: arc(V(-1, -0.1, 0.02), V(-1, -0.14, 0.1), u), elbow: lerp(8, 30 - 5 * wave(), u), pole: V(0, -0.6, -1), axis: V(0, -1, -0.15) }),
+      body: () => { const k = wave(); b.spine.flexion = [0, -0.4 * k, -0.9 * k, -0.9 * k, -0.4 * k]; b.neck = { flexion: 0.6 * k }; },
+      pulley: { x: 1.36, y: 1.26, z: round(z) }, shoulders: [{ protraction: 2, elevation: 4 }, { protraction: -4, elevation: -5 }], rhythm, levels: HOLDING, picked: 8,
     });
   },
 };
