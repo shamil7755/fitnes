@@ -20,7 +20,7 @@ import { proneRest } from './lib/legmach-curls.mjs';
 import { floorText, legAlong, legDown, lieOnArm, matGear as sideMat, palmAhead, ray } from './lib/sidelying.mjs';
 import { palms as onFloor } from './posterior.mjs';
 
-const F = 0.012, ring = () => [RING], CORE = { rectus_abdominis: 1, transversus_abdominis: 0.9, external_oblique: 0.5, internal_oblique: 0.5 };
+const F = 0.012, ring = () => [RING], HIPS = (k) => ({ iliacus: k, psoas_major: k, rectus_femoris: k }), CORE = { rectus_abdominis: 1, transversus_abdominis: 1, external_oblique: 0.6, internal_oblique: 0.6, ...HIPS(0.5) };
 /** Направление рук, когда человек лежит или сидит головой к −z: a — от горизонтали вперёд, ° (90 — вверх, 180 — за голову). */
 const armsAt = (a) => V(0, Math.sin((a * Math.PI) / 180), Math.cos((a * Math.PI) / 180));
 /** Стопы на коврике, колени согнуты. */
@@ -105,7 +105,7 @@ export const moves = {
     const hold = clasped(b, { what: 'колени', range: [-10, 70], steps: 13, spot: () => atKnees(b, { up: 0.01, lean: -4 }), open: (k) => { turn.v = k; return body(u0); } });
     const pose = (u) => { u0 = u; const r = hold(lerp(2, 8, u)); return { r, tracks: track(r.at, r.s) }; };
     for (const u of [1, 0.5, 0]) { const { r } = pose(u); tell(b, log, `u ${u}`, foot); log(`  кольцо ${say(r.at.c)}, в накладку ${cm(r.deep)} см, колени наружу ${r.k.toFixed(1)}°`); }
-    const res = cycle(b, log, { rhythm: tempo([{ id: 'touch', dur: 0.3 }, { id: 'up', dur: 1.5 }, { id: 'top', dur: 0.5 }, { id: 'down', dur: 2 }]), pose, levels: { rectus_femoris: 1, vastus_lateralis: 1, vastus_medialis: 1, vastus_intermedius: 1, gluteus_maximus: 0.8, ...inner(0.8) }, gear: ring });
+    const res = cycle(b, log, { rhythm: tempo([{ id: 'touch', dur: 0.3 }, { id: 'up', dur: 1.5 }, { id: 'top', dur: 0.5 }, { id: 'down', dur: 2 }]), pose, levels: { rectus_femoris: 1, vastus_lateralis: 1, vastus_medialis: 1, vastus_intermedius: 1, gluteus_maximus: 0.8, ...inner(0.8), lower_back: 0.4 }, gear: ring });
     steadyText(b, res.frames, 0, log, { load: () => [] });
     return res;
   },
@@ -206,7 +206,7 @@ export const moves = {
     };
     for (const [u, c] of [[0.8, 0], [1, 1]]) { const { at, r } = pose(u, c); log(`подъём ${u}, поворот ${c}: корпус под ${lean(b).toFixed(0)}°, кольцо ${say(at.c)}, колени ${say(b.joint('shin_r'))}, ${armsText(b, r)}, ${liftsText(b, F)}`); }
     const side = (way, next) => [{ id: 'top', dur: 0.5, way }, { id: 'down', dur: 1.3, way }, { id: 'touch', dur: 0.25, way }, { id: 'up', dur: 1.3, way: next }], rhythm = pace([...side(-1, 1), ...side(1, -1)], s5);
-    const res = cycle(b, log, { rhythm, pose: (u, t) => ({ tracks: pose(lerp(0.82, 1, u), rhythm.now(t).way * u).tracks }), levels: { external_oblique: 1, internal_oblique: 1, rectus_abdominis: 1, transversus_abdominis: 0.6 }, gear: () => [RING, matGear(-0.1, { length: 1.72 })] });
+    const res = cycle(b, log, { rhythm, pose: (u, t) => ({ tracks: pose(lerp(0.82, 1, u), rhythm.now(t).way * u).tracks }), levels: { external_oblique: 1, internal_oblique: 1, rectus_abdominis: 1, transversus_abdominis: 0.6, ...HIPS(0.4) }, gear: () => [RING, matGear(-0.1, { length: 1.72 })] });
     floorReport(b, res.frames.filter((_, i) => i % 8 === 0), F, log);
     return res;
   },
@@ -252,7 +252,7 @@ export const moves = {
     const share = (t) => { const p = rhythm.phases.find((k) => t < k.to - 1e-9) ?? rhythm.phases.at(-1), x = (t - p.from) / (p.to - p.from); return p.id === 'top' ? 1 : p.id === 'touch' ? 0 : p.id === 'up' ? x : 1 - x; };
     const pose = (_, t) => { V45.pose(V45.way(share(t))); return { tracks: track(last.at, last.s) }; };
     for (const u of [0, 0.3, 0.6, 1]) { V45.pose(u); log(`${u}: руки под ${line(u).toFixed(0)}°, кольцо ${say(last.at.c)}, плечи ${say(b.joint('upper_arm_r'))}, ${armsText(b, last.r)}`); }
-    const res = cycle(b, log, { rhythm, warm: false, pose, levels: { ...CORE, iliacus: 0.5, psoas_major: 0.5 }, gear: () => [RING, matGear(-0.26, { length: 1.95 })] });
+    const res = cycle(b, log, { rhythm, warm: false, pose, levels: CORE, gear: () => [RING, matGear(-0.26, { length: 1.95 })] });
     floorReport(b, res.frames.filter((_, i) => i % 6 === 0), F, log);
     return res;
   },
