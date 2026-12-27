@@ -76,10 +76,35 @@ export function lowPlank(fig, log, { line = LINE, foot = { x: 0.1 }, sole = 64, 
     const H = b.joint('thigh_' + s), a = root((v) => (H.distanceTo(side(s, P.toe.on(v).p)) - span) * 100, sole, sole + 1, 1e-6), o = P.toe.on(a);
     return { p: side(s, o.p), q: sideQ(s, o.q), toes: sideQ(s, o.toes), a };
   };
-  const leg = (s, k = 0, free = null, more = {}) => { const o = spot(s); return { ...legMix(b, s, o, free, k, { clear: 0.006, ...more }), sole: o.a }; };
+  const hinge = Object.fromEntries(SIDES.map((s) => [s, fig.rig.joints[b.id('shin_' + s)].dof.find(([n]) => n === 'flexion')[1]])); // ось колена
+  const leg = (s, k = 0, free = null, more = {}) => {
+    const o = spot(s), r = { ...legMix(b, s, o, free, k, { clear: 0.006, ...more }), sole: o.a };
+    if (k > 0 && k < 0.4 && free) { // пока стопа только отрывается, ось колена переходит от той, что была на полу, плавно, а не сразу
+      const w = b.world(), n = (j) => w[b.id(`${j}_${s}`)], e = hinge[s].clone().transformDirection(n('thigh'));
+      if (e.x < 0) e.negate();
+      legBy(b, s, { p: b.joint('foot_' + s, w), q: turnOf(n('foot')), toes: turnOf(n('toes')), axis: X.clone().lerp(e, s5(k / 0.4)) }, w[b.id('pelvis')]);
+    }
+    return r;
+  };
   /** На сколько центр тяжести не доходит до линии между опорным предплечьем и дальней опорной стопой, см (минус — за ней, внутри опоры). */
   const steady = (s) => { const c = b.com(), a = s === 'r' ? 1 : -1, e = E.clone().lerp(W, 0.5).setX(-a * E.x), f = P.toe.ball.clone().setX(a * P.toe.ball.x), k = (c.z - f.z) / (e.z - f.z); return cm(a * (lerp(f.x, e.x, k) - c.x)); };
   return { b, E, W, Q, toe: P.toe, set, arm, leg, spot, steady };
+}
+
+/**
+ * Пятка стоит на полу и перекатывается по своему скруглению, когда стопа наклоняется от from до to, °: точка касания не проскальзывает. o — как в Body.heelOn, без z и up.
+ * Возвращает roll(up): где по z голеностоп, если при наклоне from пятка касалась пола в нуле.
+ */
+export function heelRoll(b, o, from, to, n = 200) {
+  const at = (up) => b.heelOn('r', { ...o, z: 0, up }).p, list = [], d = rad((to - from) / n), floor = o.y ?? 0;
+  let was = at(from), touch = 0;
+  for (let i = 0; i <= n; i++) {
+    const p = at(lerp(from, to, i / n));
+    if (i) touch += was.z * Math.cos(d) - (was.y - floor) * Math.sin(d) - p.z;
+    list.push(touch + p.z);
+    was = p;
+  }
+  return (up) => { const k = Math.min(n - 1e-6, Math.max(0, ((up - from) / (to - from)) * n)), i = Math.floor(k); return lerp(list[i], list[i + 1], k - i); };
 }
 
 /**
@@ -90,11 +115,13 @@ export function lowPlank(fig, log, { line = LINE, foot = { x: 0.1 }, sole = 64, 
 export function reverse(b, { up, sit, hand, lead = 0.05, foot = 0.08, bend = 3, knee = 3, sink = 0.006 }, log) {
   const palm = palmDown(hand, { x: 0.2, z: 0, yaw: 4 }), far = armSpan(b.fig, bend), seat = b.patch('seat', /^(pelvis|thigh)/, (p, n) => p[1] > 0.7 && p[1] < 1.0 && n[2] < 0.2);
   b.fingers.r = b.fingers.l = hand.fingers;
+  const roll = heelRoll(b, { x: foot, y: F, yaw: 6 }, up.sole, sit.sole);
   let z = 0.95, arm, leg;
   const place = (o, u) => {
     b.spine = { flexion: o.spine }; b.neck = { flexion: o.neck };
     for (const s of SIDES) { Object.assign(b.arm[s], { protraction: o.protraction, elevation: o.elevation }); b.leg[s] = { thigh: { flexion: o.thigh }, shin: { flexion: knee }, foot: {}, toes: {} }; }
     const heel = b.heelOn('r', { x: foot, z, y: F, yaw: 6, up: o.sole });
+    heel.p.z = z + roll(o.sole);
     const put = ([p, y, d]) => { b.pitch = p; b.shift.y = y / 100; b.shift.z = d / 100; };
     for (let i = 0; i < 2; i++) {
       const m = minimize([b.pitch, b.shift.y * 100, b.shift.z * 100], (v) => { put(v); const w = b.world(), S = b.joint('upper_arm_r', w), A = b.joint('foot_r', w); return [(S.distanceTo(palm.p) - far) * 1000, (A.y - heel.p.y) * 1000, (A.z - heel.p.z) * 1000]; }, [], { iters: 25, h: 1e-3 });
@@ -247,7 +274,7 @@ export function onToes(fig, log, { base = 0.48, hand = 0.19, foot = 0.095, bend 
  */
 export function walkOut(res, log, { fold, plank, from, levels }) {
   const FPS = 15, at = (t) => Math.round(t * FPS), P = res.tempo.phases, find = (id, last) => (last ? [...P].reverse() : P).find((p) => p.id === id), cut = (p) => res.frames.slice(at(p.from), at(p.to));
-  const [mid, back, first] = [find('out'), find('back'), find('out', true)], hold = (f, t) => Array(at(t)).fill(f), rest = res.frames[at(mid.to)], bow = res.frames[at(back.to)];
+  const [mid, back, first] = [find('out'), find('back'), find('out', true)], hold = (f, t) => Array(at(t)).fill(f), rest = res.frames[at(mid.to)], bow = res.frames[at(first.from)]; // наклон — тот, из которого ладони начинают шагать: ладони стоят там же, куда их вернули шаги назад
   const parts = [['down', [...cut(first), ...cut(mid)]], ['touch', hold(rest, plank)], ['up', cut(back)], ['top', hold(bow, fold)]], list = parts.flatMap(([, f]) => f), n = list.length, lead = Math.round(parts[0][1].length * from);
   const all = parts.map(([id, f]) => ({ id, n: f.length })), phases = [{ id: 'down', n: all[0].n - lead }, ...all.slice(1), { id: 'down', n: lead }];
   let t = 0;

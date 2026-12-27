@@ -103,18 +103,21 @@ export function ballTap(fig, log, { line, s0 = 0.1, x = 0.05, wide = 0.34, shift
   const P = ballPlank(fig, log, { line, s0, x, knee, ...more }), { b, C } = P, { n, t } = P.axes(P.th0), A0 = V(-x, P.A0.y, P.A0.z), LEG = legSpan(fig, knee), q0 = P.sole(n, t), tips = { r: b.patch('носок r', /^(foot|toes)_r$/), l: b.patch('носок l', /^(foot|toes)_l$/) };
   const from = [Math.atan2(x, A0.y - C.y), Math.hypot(x, A0.y - C.y)];
   let low = 0.17; // высота голеностопа, когда носок на полу
-  const ball = [0, round(C.y), round(C.z), 0];
+  const ball = [0, round(C.y), round(C.z), 0], lean = { ahead: 1 };
   const free = (s, k) => {
     const H = side(s, b.joint('thigh_' + s)), end = [Math.atan2(wide, low - C.y), Math.hypot(wide, low - C.y)], a = lerp(from[0], end[0], k), rr = lerp(from[1], end[1], k) + 0.012 * Math.sin(Math.PI * k) ** 2;
-    const A = V(-rr * Math.sin(a), C.y + rr * Math.cos(a), 0); A.z = H.z - Math.sqrt(LEG ** 2 - (A.x - H.x) ** 2 - (A.y - H.y) ** 2);
-    if (k <= 0) A.copy(A0);
+    const long = lerp(H.distanceTo(A0), LEG, Math.min(1, k * 3)), A = V(-rr * Math.sin(a), C.y + rr * Math.cos(a), 0); // колено с мяча и до пола согнуто одинаково
+    A.z = H.z - Math.sqrt(long ** 2 - (A.x - H.x) ** 2 - (A.y - H.y) ** 2);
     // голень продолжает бедро; носок вытянут, к полу — меньше, и чуть развёрнут наружу
     const T = H.clone().sub(A).normalize(), N = V(-Math.sin(rad(out * k)), Math.cos(rad(out * k)), 0), q = k <= 0 ? q0 : q0.clone().slerp(P.sole(N.addScaledVector(T, -N.dot(T)).normalize(), T, lerp(P.point, toe, k)), Math.min(1, k * 4));
     return { ...b.legTo(s, { p: side(s, A), q: sideQ(s, q), pole: side(s, N.clone().negate()) }), A };
   };
   /** k — { r, l }: нога на полпути к полу; w — куда ушёл вес: 1 — влево. */
   const pose = (k, w) => {
-    P.trunk(line, P.p0, { ahead: 0.01 - 0.0055 * w * w, sx: shift * 0.4 * w, hx: shift * w }); // чуть назад — чтобы опорная нога доставала до мяча
+    // таз сдвинут на shift; плечи — вбок и вперёд ровно на столько, чтобы оба тазобедренных сустава остались на одном расстоянии от своих мест на мяче
+    const set = ([ahead, sx]) => P.trunk(line, P.p0, { ahead: ahead / 100, sx: sx / 100, hx: shift * w }), far = (s, W) => (b.joint('thigh_' + s, W).distanceTo(side(s, A0)) - LEG) * 1000;
+    const m = minimize([lean.ahead, shift * w * 100], (v) => { set(v); const W = b.world(); return [far('r', W), far('l', W)]; }, [], { iters: 12, h: 1e-2 });
+    set(m.x); lean.ahead = m.x[0];
     const legs = Object.fromEntries(SIDES.map((s) => [s, free(s, k[s])]));
     return { legs, tracks: { ball } };
   };
