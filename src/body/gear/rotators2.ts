@@ -7,7 +7,7 @@ import { corners, creased, place, SIDES, type Kit } from './kit';
 /** Лёгкая гантель в одной руке (hand; без него — в правой): kg — от 1 до 5, r — радиус рукояти, spin — поворот вокруг неё, чтобы надпись стояла прямо, радианы. */
 export interface LightBell { kind: 'lightbell'; kg: number; r: number; spin?: number; hand?: 'r' | 'l' }
 /** Полотенце, свёрнутое валиком: at — середина, q — поворот (вдоль валика — x), r — радиус, long — длина, flat — во сколько раз его сжали поперёк (вдоль своей оси y). */
-export interface TowelRoll { kind: 'towelroll'; at: [number, number, number]; q: [number, number, number, number]; r: number; long: number; flat?: number }
+export interface ElbowRoll { kind: 'elbowroll'; at: [number, number, number]; q: [number, number, number, number]; r: number; long: number; flat?: number }
 
 /** Лёгкие гантели: вес → [половина размера «под ключ», длина головы]; рукоять между головами — LIGHT_GRIP. Их знает и scripts/moves/lib/rotators2.mjs. */
 export const LIGHT: Record<number, [number, number]> = { 1: [0.027, 0.032], 2: [0.032, 0.039], 3: [0.036, 0.044], 4: [0.04, 0.049], 5: [0.043, 0.053] };
@@ -34,7 +34,7 @@ export function lightbell(k: Kit, g: LightBell) {
   k.reach.push((s) => { place(hand, side, s); return corners(hand); });
 }
 
-export function towelroll(k: Kit, g: TowelRoll) {
+export function elbowroll(k: Kit, g: ElbowRoll) {
   const o = new THREE.Group(), turns = 4.5, t = g.r / turns, N = 150, out: THREE.Vector2[] = [], back: THREE.Vector2[] = [];
   // виток за витком: между слоями остаётся тонкая щель, с торца видно, что полотенце свёрнуто
   for (let i = 0; i <= N; i++) {
@@ -111,5 +111,5 @@ const weight = (kg: number) => canvas(256, 256, (x) => {
 });
 
 /** Всё, что собирает этот файл: вид снаряда → сборка. */
-export type Rotators2Gear = LightBell | TowelRoll;
-export const ROTATORS2 = { lightbell, towelroll };
+export type Rotators2Gear = LightBell | ElbowRoll;
+export const ROTATORS2 = { lightbell, elbowroll };

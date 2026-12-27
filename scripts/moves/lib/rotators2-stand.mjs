@@ -16,7 +16,7 @@ export function ready(b, { feet = { x: 0.12, z: 0, yaw: 10 }, hip = 0.875 } = {}
 
 /**
  * Локоть у бока. thick — толщина мягкого валика, который зажат между рукой и боком (0 — рука просто прижата к телу), k — место от плеча (0) до локтя (1), ahead — на сколько ° локоть впереди плеча.
- * r и long — радиус и длина валика; он лежит вдоль z, с торца видно, что полотенце свёрнуто. Возвращает { u, roll }: направление плеча и снаряд towelroll.
+ * r и long — радиус и длина валика; он лежит вдоль z, с торца видно, что полотенце свёрнуто. Возвращает { u, roll }: направление плеча и снаряд elbowroll.
  */
 export function tucked(b, { thick = 0, k = 0.86, ahead = 2, r = 0.036, long = 0.2, shift = 0.01 } = {}, log) {
   const arm = b.patch('внутренняя сторона руки', /^(upper_arm|forearm)(_ease\d)?_r$/), trunk = b.patch('бок у руки', /^(spine|pelvis)/), dir = (a) => V(-Math.sin(rad(a)), -Math.cos(rad(a)), Math.sin(rad(ahead))).normalize();
@@ -31,7 +31,7 @@ export function tucked(b, { thick = 0, k = 0.86, ahead = 2, r = 0.036, long = 0.
   for (let i = 0; i < 14; i++) { const a = (lo + hi) / 2, g = look(a); if (g.side - g.hand > (thick || -0.003)) hi = a; else lo = a; }
   const { c, hand, side } = look(hi), q = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(V(0, 0, 1), V(1, 0, 0), V(0, 1, 0)));
   log?.(`локоть у бока: плечо отведено на ${hi.toFixed(1)}°, между рукой и боком ${cm(side - hand)} см, место ${xyz(c)}`);
-  return { u: dir(hi), roll: thick ? { kind: 'towelroll', at: [round((hand + side) / 2), round(c.y), round(c.z + shift)], q: q.toArray().map((v) => round(v, 1e5)), r, long, flat: round((side - hand + 0.008) / 2 / r, 1e3) } : null };
+  return { u: dir(hi), roll: thick ? { kind: 'elbowroll', at: [round((hand + side) / 2), round(c.y), round(c.z + shift)], q: q.toArray().map((v) => round(v, 1e5)), r, long, flat: round((side - hand + 0.008) / 2 / r, 1e3) } : null };
 }
 
 /** Лента-петля: один конец в кулаке правой руки, другой обхватывает стойку (x, z) на высоте y. tight — во сколько раз она растянута в самом коротком положении. Возвращает gear(frames, tracks). */
