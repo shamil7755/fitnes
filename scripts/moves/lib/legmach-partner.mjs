@@ -11,19 +11,22 @@ const PALM = V(-0.018, -0.075, 0.012), POINT = V(-0.31, -0.89, 0.33).normalize()
 
 /**
  * Правая рука партнёра кладёт ладонь на кожу человека b (участок part, нынешняя поза). c — точка кожи под серединой ладони, n — от кожи к ладони, point — куда смотрят пальцы,
- * arm — от запястья к локтю. Возвращает тело партнёра: из него берётся только кисть с предплечьем (handMesh).
+ * wrist — на сколько ° кисть отогнута назад: настолько же предплечье поднимается от кожи; lean — наклон кисти к мизинцу, °. deep, curl, thumb — как у clasp.
+ * Возвращает тело партнёра: из него берётся только кисть с предплечьем (handMesh).
  */
-export function partnerHand(b, part, { c, n, point, arm, twist = -60, deep = 1.5, curl, thumb }, log) {
-  const p = new Body(b.fig), skin = skinOf(b, part, b.world(), 0.12), w = arm.clone().normalize(), goal = c.clone().addScaledVector(n, 0.02);
-  p.yaw = 90; p.pitch = 30;
-  // плечо ставится туда, откуда рука достаёт с чуть согнутым локтем
-  const wrist = goal.clone().addScaledVector(point, -0.08), shoulder = wrist.clone().addScaledVector(w, 0.2476).add(V(-0.12, 0.23, 0.02)), pole = wrist.clone().addScaledVector(w, 0.2476).sub(wrist.clone().add(shoulder).multiplyScalar(0.5));
-  p.shift.add(shoulder).sub(p.joint('upper_arm_r'));
-  p.aimAt('r', wrist, pole, twist);
-  const hold = (k) => (h, up = 0) => [at(PALM.clone().applyMatrix4(h.m), goal.clone().addScaledVector(n, up), 500 * k), along(POINT.clone().transformDirection(h.m), point, 25 * k), along(h.palm, n.clone().negate(), 20 * k), along(h.elbow.clone().sub(h.wrist).normalize(), w, 20 * k)];
-  for (let i = 0; i < 3; i++) p.reach('r', hold(1), { iters: 120, lim: { hand: [-60, 60], deviation: [-25, 32] } });
-  const r = clasp(p, skin, hold(0.4), { deep, ...(curl ? { curl } : {}), ...(thumb ? { thumb } : {}), lim: { hand: [-55, 55], deviation: [-25, 32] } });
-  log?.('рука партнёра, мм до кожи:', Object.entries(r).map(([k, v]) => `${k} ${typeof v === 'number' ? v.toFixed(1) : v}`).join(', '), '|', p.text());
+export function partnerHand(b, part, { c, n, point, wrist = 25, lean = 0, deep = 1.5, curl, thumb }, log) {
+  const p = new Body(b.fig), skin = skinOf(b, part, b.world(), 0.12), goal = c.clone().addScaledVector(n, 0.02), into = n.clone().negate();
+  // тела партнёра не видно, поэтому рука сгибается удобно, а поворачивается вместе со всем телом: ладонь — к коже, пальцы — куда просят
+  p.setArms({ flexion: 60, abduction: 20, elbow: 70, supination: -60, hand: -wrist, deviation: lean });
+  const basis = (z, y) => { const a = y.clone().addScaledVector(z, -y.dot(z)).normalize(); return new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(a.clone().cross(z), a, z)); };
+  const h0 = p.hand('r'), R = basis(into, point).multiply(basis(h0.palm, POINT.clone().transformDirection(h0.m)).invert());
+  p.turn = () => R.clone();
+  const was = PALM.clone().applyMatrix4(p.hand('r').m);
+  p.shift.add(goal).sub(was);
+  const h1 = p.hand('r'), w = h1.elbow.clone().sub(h1.wrist).normalize(), to = POINT.clone().transformDirection(h1.m);
+  const rest = (h, up = 0) => [at(PALM.clone().applyMatrix4(h.m), goal.clone().addScaledVector(n, up), 200), along(POINT.clone().transformDirection(h.m), to, 10), along(h.palm, into, 8), along(h.elbow.clone().sub(h.wrist).normalize(), w, 8)];
+  const r = clasp(p, skin, rest, { deep, ...(curl ? { curl } : {}), ...(thumb ? { thumb } : {}), lim: { hand: [-55, 55], deviation: [-25, 32] } }), h = p.hand('r');
+  log?.(`рука партнёра: предплечье смотрит ${h.elbow.clone().sub(h.wrist).normalize().toArray().map((v) => v.toFixed(2)).join(' ')}; мм до кожи:`, Object.entries(r).map(([k, v]) => `${k} ${typeof v === 'number' ? v.toFixed(1) : v}`).join(', '), '|', p.text());
   return p;
 }
 
@@ -54,6 +57,12 @@ export function handMesh(p, frame, { long = 0.245, fade = 0.085, faces = 1700, m
   const text = (a) => Buffer.from(a.buffer, a.byteOffset, a.byteLength).toString('base64'), mesh = [text(out), text(alpha), text(Uint16Array.from(low))];
   log?.(`кисть партнёра: ${idx.length / 3} → ${low.length / 3} треугольников, ${count} вершин, ошибка ${error.toFixed(4)}, ${(mesh.join('').length / 1024).toFixed(0)} КБ`);
   return mesh;
+}
+/** Насколько кисть партнёра (mesh из handMesh, m — матрица сустава, вместе с которым она едет) далека от кожи skin: зазор, м, и где он. Прозрачный конец предплечья не считается. */
+export function handGap(mesh, m, skin) {
+  const read = (T, text) => new T(Uint8Array.from(Buffer.from(text, 'base64')).buffer), pos = read(Int16Array, mesh[0]), alpha = read(Uint8Array, mesh[1]), v = V(0, 0, 0), best = { gap: Infinity, where: V(0, 0, 0) };
+  for (let i = 0; i < alpha.length; i++) { if (alpha[i] < 40) continue; v.set(pos[i * 3], pos[i * 3 + 1], pos[i * 3 + 2]).multiplyScalar(1e-4).applyMatrix4(m); const d = skin(v.x, v.y, v.z); if (d < best.gap) { best.gap = d; best.where.copy(v); } }
+  return best;
 }
 /** Где сейчас сустав: точка и поворот для tracks. */
 export function spot(world, id) { const p = V(0, 0, 0), q = new THREE.Quaternion(); world[id].decompose(p, q, V(0, 0, 0)); return [...p.toArray().map((v) => round(v)), ...q.toArray().map((v) => round(v, 1e5))]; }

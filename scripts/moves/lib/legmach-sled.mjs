@@ -12,7 +12,7 @@ export function footGap(b) { const P = b.surface(b.patch('стопа', /^(foot|t
 
 /**
  * Жим ногами. x — голеностоп от середины, yaw — носок наружу, knees — колено наружу, °; bend — сгиб колена [внизу, наверху].
- * one — работает только правая нога: левая стоит на полу в стороне { x, z — впереди таза, yaw }; plates — блины с одной стороны.
+ * one — работает только правая нога: левая стоит на полу в стороне { x, z — впереди таза, yaw, seat — подушка сиденья: [длина, подъём к краю, °], короткая и пологая не мешает бедру опуститься }; plates — блины с одной стороны.
  */
 export function legPress(fig, log, { x, yaw, knees = yaw, bend = [93, 10], one = null, plates, rhythm, levels }) {
   const { b, H, foot, tip, bar, P, gear } = reclined(fig, log), pole = kneeWay(knees, tip);
@@ -25,7 +25,7 @@ export function legPress(fig, log, { x, yaw, knees = yaw, bend = [93, 10], one =
   for (const [r, name] of [[low, 'внизу'], [high, 'наверху']]) { const k = put(r); log(`${name}: колено ${k.toFixed(0)}° у ${say(b.joint('shin_r'))}, между стопами ${footGap(b).toFixed(1)} см${one ? `, левое колено ${say(b.joint('shin_l'))}, стопа ${say(b.joint('foot_l'))}` : ''}`); }
   log(`ход каретки ${cm(high - low)} см`);
   return cycle(b, log, {
-    rhythm, levels, gear: () => gear(low, high + 0.08).map((g) => ({ ...g, ...(plates ? { plates } : {}) })),
+    rhythm, levels, gear: () => gear(low, high + 0.08).map((g) => ({ ...g, ...(plates ? { plates } : {}), ...(one ? { seat: { ...g.seat, seat: one.seat[0], rise: one.seat[1] } } : {}) })),
     pose: (w) => { const r = way(w), c = bar(r); put(r); return { at: { r: P }, tracks: { bar: [round(c.y), round(c.z)] } }; },
   });
 }

@@ -32,7 +32,7 @@ export const moves = {
 
   // Работает правая нога, левая стоит на полу рядом с тренажёром
   'n1677': (fig, log) => legPress(fig, log, {
-    x: 0.095, yaw: 8, one: { x: 0.17, z: 0.55, yaw: 12 }, plates: [20], rhythm: tempo(PUSH),
+    x: 0.095, yaw: 8, one: { x: 0.2, z: 0.395, yaw: 16, seat: [0.12, 30] }, plates: [20], rhythm: tempo(PUSH),
     levels: { 'quadriceps@r': 1, 'gluteus_maximus@r': 0.6, 'adductor_magnus@r': 0.4, 'hamstring@r': 0.3, 'soleus@r': 0.25 },
   }),
 

@@ -6,7 +6,7 @@ import { holdOn, kneeOf, legAt, leverOf, ray, rollerGap, rollerOn } from './curl
 import { gripFor } from './grip.mjs';
 import { dress, openHand, planted } from './hands.mjs';
 import { ring, strap } from './bands-ring.mjs';
-import { handMesh, partnerHand, spot } from './legmach-partner.mjs';
+import { handGap, handMesh, partnerHand, spot } from './legmach-partner.mjs';
 import { nearest, skinOf } from './pilates2-mat.mjs';
 import { root } from './solve.mjs';
 
@@ -54,16 +54,18 @@ export function standingCurl(fig, log, { z, lean, bend = [5, 108], foot = [0, 8]
 /** Скамья стоит вдоль: верх, ширина, длина и толщина подушки. */
 export const SEAT = { top: 0.45, width: 0.29, length: 1.15, thick: 0.06 };
 export const bench = (front) => ({ kind: 'bench', ...SEAT, from: round(front - SEAT.length), alone: true });
+/** Пальцы держат подушку толщиной 6 см сбоку: четыре лежат под ней, большой — сверху, запястье на 3,6 см выше неё. */
+const CLAMP = Object.fromEntries([['index', [30, 11, 5]], ['middle', [30, 11, 5]], ['ring', [20, 14, 7]], ['little', [-4, 54, 27]], ['thumb', [33, 12, 5]]].flatMap(([f, a]) => a.map((flexion, i) => [`${f}_0${i + 1}`, i ? { flexion } : f === 'thumb' ? { flexion, abduction: 64, rotation: 10 } : { flexion, spread: 0 }])));
 /**
  * Сесть на край скамьи и взяться за её бока: тазобедренные суставы — в z = 0, край подушки — в z = front. Корпус отклонён назад ровно настолько, чтобы почти прямые руки (локоть — elbow °) достали до подушки.
- * Хват — как у «подтягивания коленей сидя» (situps.mjs): ладонь прижата к боку подушки, пальцы загнуты под неё, большой палец сверху. legs() ставит ноги: посадка зависит от бёдер.
+ * Ладонь прижата к боку подушки, пальцы загнуты под неё, большой палец лежит сверху. legs() ставит ноги: посадка зависит от бёдер.
  */
 export function onSides(b, log, { front, elbow = 9, spine, neck, girdle = [-3, -7], sink = 0.018, legs }) {
-  const T = SEAT.top, H = openHand(b.fig, { spread: 0, curl: [76, 55, 18], thumb: { thumb_01: { flexion: 5, abduction: 30, rotation: 10 }, thumb_02: { flexion: 25 }, thumb_03: { flexion: 25 } } }), sit = b.patch('sit', /^(pelvis|thigh)/, (p) => p[1] > 0.5 && p[1] < 1.0);
+  const T = SEAT.top, H = { ...openHand(b.fig, { spread: 0 }), fingers: CLAMP }, sit = b.patch('sit', /^(pelvis|thigh)/, (p) => p[1] > 0.5 && p[1] < 1.0);
   dress(b, H);
   b.spine = { flexion: spine };
   for (const s of SIDES) Object.assign(b.arm[s], { protraction: girdle[0], elevation: girdle[1] });
-  const q = H.turn(V(-1, 0, 0), V(0.06, -1, 0.06)), pole = V(-0.5, 0, -1), p = V(-SEAT.width / 2 - H.lift + 0.002, T + 0.022, -0.2), far = reachOf(b.fig, elbow);
+  const q = H.turn(V(-1, 0, 0), V(0.06, -1, 0.06)), pole = V(-0.5, 0, -1), p = V(-SEAT.width / 2 - H.lift + 0.002, T + 0.036, -0.2), far = reachOf(b.fig, elbow);
   const seat = (tilt) => {
     b.pitch = -tilt; b.neck = { flexion: neck(tilt) };
     b.hipsAt(V(0, T + 0.09, 0));
@@ -146,12 +148,15 @@ export function partnerCurl(fig, log, { end, foot = [-56, -44], rhythm, levels }
   pose(0.5); b.mirror('r', ['leg']);
   const A = b.joint('foot_l'), d = A.clone().sub(b.joint('shin_l')).setX(0).normalize(), n = V(0, -d.z, d.y), w = b.world(), id = b.id('foot_r');
   if (n.dot(V(0, 0, 1)) < 0) n.negate();
-  const c = A.clone().addScaledVector(n, 0.045).addScaledVector(d, 0.004), point = V(1, 0, 0).addScaledVector(n, -0.18).addScaledVector(d, 0.1).normalize(), arm = V(-1, 0, 0).addScaledVector(n, 0.62).addScaledVector(d, -0.12).normalize();
-  const hand = partnerHand(b, b.patch('leg l', /^(shin|foot|toes)(_ease\d)?_l/), { c, n, point, arm }, log), mesh = handMesh(hand, w[id], { mirror: true }, log);
-  const still = b.leg.l;
+  // ладонь повёрнута вокруг пятки наружу (over): так предплечье проходит над левой голенью
+  const over = spin(d, 20), side = V(1, 0, 0).applyQuaternion(over);
+  n.applyQuaternion(over);
+  const c = A.clone().addScaledVector(n, 0.045).addScaledVector(d, 0.004), point = side.clone().addScaledVector(n, -0.18).addScaledVector(d, 0.1).normalize();
+  const hand = partnerHand(b, b.patch('leg l', /^(shin|foot|toes)(_ease\d)?_l/), { c, n, point, wrist: 28 }, log), mesh = handMesh(hand, w[id], { mirror: true }, log);
   proneLeft(b, low, foot[0]);
-  const res = cycle(b, log, { rhythm, levels, pose: (u) => { pose(u); return { tracks: { hand: spot(b.world(), id) } }; }, gear: () => [{ kind: 'mat', width: 0.7, length: 1.95, thick: T, z: round(b.hips().z - 0.05) }, { kind: 'helperhand', track: 'hand', mesh }] });
-  return still && res;
+  const rest = b.patch('всё, кроме рабочей ноги', /^(?!(shin|foot|toes).*_r)/);
+  log(`рука партнёра до остального тела: ${[0, 0.1, 0.2, 0.35, 0.5, 0.75, 1].map((u) => { pose(u); const w = b.world(), g = handGap(mesh, w[id], skinOf(b, rest, w, 0.15)); return `${u}: ${(g.gap * 1000).toFixed(0)} мм у ${say(g.where)}`; }).join('; ')}`);
+  return cycle(b, log, { rhythm, levels, pose: (u) => { pose(u); return { tracks: { hand: spot(b.world(), id) } }; }, gear: () => [{ kind: 'mat', width: 0.7, length: 1.95, thick: T, z: round(b.hips().z - 0.05) }, { kind: 'helperhand', track: 'hand', mesh }] });
 }
 const proneLeft = (b, low, foot) => { b.leg.l = { thigh: { flexion: low.thigh, abduction: 3 }, shin: { flexion: low.shin }, foot: { dorsiflexion: foot }, toes: { extension: -5 } }; };
 
