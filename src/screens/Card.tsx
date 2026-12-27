@@ -3,9 +3,9 @@ import { useLiveQuery } from 'dexie-react-hooks';
 import { db, KEGEL_CATALOG_ID, type Exercise, type WorkSet } from '../data/db';
 import { groupById, musclesOf } from '../data/catalog';
 import { MusclePair } from '../body/MusclePicture';
-import { moveOf } from '../body/moves';
+import { loadInfo, moveOf } from '../body/shows';
 import { stillOf, stillPicture } from '../body/stills';
-import { MoveView } from '../body/MoveView';
+import { MoveView, useInfo } from '../body/MoveView';
 import { Bar, Icon, useNav } from '../nav';
 import { Stopwatch } from '../components/Stopwatch';
 import { doneTyping } from '../components/Wheel';
@@ -86,7 +86,9 @@ export function ExerciseLog({ id, dayId, itemId }: { id: number; dayId?: number;
   const tapped = useRef(0), addButton = useRef<HTMLButtonElement>(null);
   useEffect(() => { if (!just) return; const t = setTimeout(() => setJust(null), 8000); return () => clearTimeout(t); }, [just]);
   const closePicked = useCallback(() => setPicked(null), []), closeTool = useCallback(() => setTool(null), []);
-  const start = useCardStart('card', !!ex && ex.catalogId !== KEGEL_CATALOG_ID, ex && moveOf(ex)?.id, () => setShowHow(true));
+  const show = ex && moveOf(ex), start = useCardStart('card', !!ex && ex.catalogId !== KEGEL_CATALOG_ID, show?.id, () => setShowHow(true));
+  // Советы по технике загружаются вместе с карточкой, а не со всем приложением: к нажатию на «?» они уже готовы.
+  useEffect(() => { if (show) void loadInfo(show).catch(() => {}); }, [show]);
   const sets = useMemo(() => [...(rows ?? [])].sort((a, b) => a.date.localeCompare(b.date) || a.createdAt - b.createdAt), [rows]);
   const bests = useMemo(() => (ex ? bestsOf(sets, ex) : {}), [sets, ex]);
 
@@ -179,7 +181,7 @@ export function ExerciseLog({ id, dayId, itemId }: { id: number; dayId?: number;
               onClick={() => (click('tap'), setSettings({ exTimer: !s.exTimer }))}>
               <Icon name="clock" size={23} />
             </button>
-            <button className="icon-btn" data-tour={moveOf(ex) ? 'card-move' : 'card-how'} aria-label="Как выполнять" aria-haspopup="dialog" onClick={() => setShowHow(true)} style={{ fontWeight: 700, fontSize: 19 }}>?</button>
+            <button className="icon-btn" data-tour={show ? 'card-move' : 'card-how'} aria-label="Как выполнять" aria-haspopup="dialog" onClick={() => setShowHow(true)} style={{ fontWeight: 700, fontSize: 19 }}>?</button>
           </>
         }
       />
@@ -266,7 +268,7 @@ export function ExerciseLog({ id, dayId, itemId }: { id: number; dayId?: number;
  */
 function HowPopup({ ex, record, first = false, onClose }: { ex: Exercise; record?: string; first?: boolean; onClose: () => void }) {
   const { theme } = useSettings();
-  const move = moveOf(ex), still = move ? undefined : stillOf(ex), stays = !!(move || still);
+  const move = moveOf(ex), info = useInfo(move), still = move ? undefined : stillOf(ex), stays = !!(move || still);
   const look = useLook(first, move?.id, onClose);
   // Ссылка, чтобы перерисовка экрана не перезапускала 40 секунд.
   const close = useRef(look.leave);
@@ -289,7 +291,7 @@ function HowPopup({ ex, record, first = false, onClose }: { ex: Exercise; record
         <div style={{ fontWeight: 700, fontSize: 17, lineHeight: 1.25, paddingRight: 30 }}>{ex.name}</div>
         {first && <div className="look-note">{look.auto ? 'Окно само свернётся в кнопку «?» — анимация всегда будет там.' : 'Эта анимация всегда открывается кнопкой «?» вверху карточки.'}</div>}
         {move ? (
-          <MoveView info={move} onPlay={look.play} onFail={look.fail} />
+          <MoveView show={move} info={info} onPlay={look.play} onFail={look.fail} />
         ) : still ? (
           <div className="move-stage still"><img src={stillPicture(still, theme)} alt={still.alt} /></div>
         ) : (
@@ -299,7 +301,7 @@ function HowPopup({ ex, record, first = false, onClose }: { ex: Exercise; record
         )}
         {muscles && !move && <div className="muted" style={{ fontSize: 14 }}>Работают: {muscles}</div>}
         <div style={{ fontWeight: 700, fontSize: 16, marginTop: 4 }}>Техника</div>
-        {move ? <ol className="move-tips">{move.tips.map((t) => <li key={t}>{t}</li>)}</ol>
+        {info ? <ol className="move-tips">{info.tips.map((t) => <li key={t}>{t}</li>)}</ol>
           : <div className="muted" style={{ fontSize: 14, lineHeight: 1.5 }}>{ex.howTo || 'Описание техники пока не добавлено.'}</div>}
         {ex.equipment && <div className="faint" style={{ fontSize: 13 }}>Снаряд: {ex.equipment}</div>}
         {called.length > 0 && <div className="faint" style={{ fontSize: 13 }}>Также называют: {called.join('; ')}</div>}

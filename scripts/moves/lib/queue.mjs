@@ -9,7 +9,7 @@ const PLACES = { draw: 13, count: 12, check: 4, gate: 1 };
 /** При какой занятости процессора ещё можно начинать: остальное до 85 % займёт сама программа. */
 const ROOM = { draw: 0.72, count: 0.78, check: 0.68 };
 /** Столько наших программ работает, даже когда процессор занят чужими; и сколько памяти должно оставаться, байт. */
-const FEW = 5, MEMORY = 2.5e9;
+const FEW = 8, MEMORY = 2.5e9;
 const OLD = 20 * 60e3; // дольше ни одна из этих программ не работает: место забыто
 const ROOT = path.join(os.tmpdir(), 'fitnes-queue'), LAST = path.join(ROOT, 'last');
 const alive = (pid) => { try { process.kill(pid, 0); return true; } catch (e) { return e.code === 'EPERM'; } };

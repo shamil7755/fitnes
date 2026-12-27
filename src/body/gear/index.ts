@@ -144,6 +144,81 @@ import { ROLLERS2, type Rollers2Gear } from './rollers2';
 import { HIPMOB, type HipmobGear } from './hipmob';
 import { HAMSTRETCH, type HamstretchGear } from './hamstretch';
 import { QUADSTRETCH, type QuadstretchGear } from './quadstretch';
+import { MATPLANK, type MatplankGear } from './matplank';
+import { MATSLIDE, type MatslideGear } from './matslide';
+import { MATSIDE, type MatsideGear } from './matside';
+import { MATDEAD, type MatdeadGear } from './matdead';
+import { MATLEGS, type MatlegsGear } from './matlegs';
+import { MATQUAD, type MatquadGear } from './matquad';
+import { MATCRAWL, type MatcrawlGear } from './matcrawl';
+import { MATROLL, type MatrollGear } from './matroll';
+import { CALPULL, type CalpullGear } from './calpull';
+import { CALLEVER, type CalleverGear } from './callever';
+import { CALDIPS, type CaldipsGear } from './caldips';
+import { WOMBALL, type WomballGear } from './womball';
+import { WOMBAND, type WombandGear } from './womband';
+import { WOMFREE, type WomfreeGear } from './womfree';
+import { PLYOBOX, type PlyoboxGear } from './plyobox';
+import { PLYOCONE, type PlyoconeGear } from './plyocone';
+import { PLYOBALL, type PlyoballGear } from './plyoball';
+import { PLYOMIX, type PlyomixGear } from './plyomix';
+import { SWIM, type SwimGear } from './swim';
+import { SWIMDRY, type SwimdryGear } from './swimdry';
+import { ERGS, type ErgsGear } from './ergs';
+import { SKISKATE, type SkiskateGear } from './skiskate';
+import { CIRCUITS, type CircuitsGear } from './circuits';
+import { BOXSHADOW, type BoxshadowGear } from './boxshadow';
+import { BOXBAG, type BoxbagGear } from './boxbag';
+import { KICKS2, type Kicks2Gear } from './kicks2';
+import { WRESTLE1, type Wrestle1Gear } from './wrestle1';
+import { WRESTLE2, type Wrestle2Gear } from './wrestle2';
+import { RUNDRILL, type RundrillGear } from './rundrill';
+import { RUNS, type RunsGear } from './runs';
+import { STARTS, type StartsGear } from './starts';
+import { TRACKFIELD, type TrackfieldGear } from './trackfield';
+import { BARRE1, type Barre1Gear } from './barre1';
+import { BARRE2, type Barre2Gear } from './barre2';
+import { STEPAERO, type StepaeroGear } from './stepaero';
+import { DANCEFLOOR, type DancefloorGear } from './dancefloor';
+import { LADDER, type LadderGear } from './ladder';
+import { CONES, type ConesGear } from './cones';
+import { BASKET, type BasketGear } from './basket';
+import { SOCCER, type SoccerGear } from './soccer';
+import { TENNIS, type TennisGear } from './tennis';
+import { STRCIRC, type StrcircGear } from './strcirc';
+import { STRDYN, type StrdynGear } from './strdyn';
+import { STRROLL, type StrrollGear } from './strroll';
+import { STRFLOOR, type StrfloorGear } from './strfloor';
+import { STRPART, type StrpartGear } from './strpart';
+import { STRHIP, type StrhipGear } from './strhip';
+import { STRHAM, type StrhamGear } from './strham';
+import { STRFEET, type StrfeetGear } from './strfeet';
+import { STRUP1, type Strup1Gear } from './strup1';
+import { STRUP2, type Strup2Gear } from './strup2';
+import { STRCHAIR, type StrchairGear } from './strchair';
+import { MOBBALL, type MobballGear } from './mobball';
+import { MOBROLL, type MobrollGear } from './mobroll';
+import { MOBSTAND, type MobstandGear } from './mobstand';
+import { PILMAT1, type Pilmat1Gear } from './pilmat1';
+import { PILMAT2, type Pilmat2Gear } from './pilmat2';
+import { PILRING, type PilringGear } from './pilring';
+import { PILBALL, type PilballGear } from './pilball';
+import { PILROLL, type PilrollGear } from './pilroll';
+import { PILFIT, type PilfitGear } from './pilfit';
+import { PILREF1, type Pilref1Gear } from './pilref1';
+import { PILREF2, type Pilref2Gear } from './pilref2';
+import { YOGBREATH, type YogbreathGear } from './yogbreath';
+import { YOGSEAT, type YogseatGear } from './yogseat';
+import { YOGFOLD, type YogfoldGear } from './yogfold';
+import { YOGSTAND, type YogstandGear } from './yogstand';
+import { YOGBEND, type YogbendGear } from './yogbend';
+import { YOGBACK, type YogbackGear } from './yogback';
+import { YOGARM, type YogarmGear } from './yogarm';
+import { YOGSUP, type YogsupGear } from './yogsup';
+import { YOGCHAIR, type YogchairGear } from './yogchair';
+import { YOGFLOW, type YogflowGear } from './yogflow';
+import { CALVES3, type Calves3Gear } from './calves3';
+import { CALVES4, type Calves4Gear } from './calves4';
 
 export type { Sample } from './kit';
 
@@ -292,7 +367,82 @@ export type Gear =
   | Rollers2Gear
   | HipmobGear
   | HamstretchGear
-  | QuadstretchGear;
+  | QuadstretchGear
+  | MatplankGear
+  | MatslideGear
+  | MatsideGear
+  | MatdeadGear
+  | MatlegsGear
+  | MatquadGear
+  | MatcrawlGear
+  | MatrollGear
+  | CalpullGear
+  | CalleverGear
+  | CaldipsGear
+  | WomballGear
+  | WombandGear
+  | WomfreeGear
+  | PlyoboxGear
+  | PlyoconeGear
+  | PlyoballGear
+  | PlyomixGear
+  | SwimGear
+  | SwimdryGear
+  | ErgsGear
+  | SkiskateGear
+  | CircuitsGear
+  | BoxshadowGear
+  | BoxbagGear
+  | Kicks2Gear
+  | Wrestle1Gear
+  | Wrestle2Gear
+  | RundrillGear
+  | RunsGear
+  | StartsGear
+  | TrackfieldGear
+  | Barre1Gear
+  | Barre2Gear
+  | StepaeroGear
+  | DancefloorGear
+  | LadderGear
+  | ConesGear
+  | BasketGear
+  | SoccerGear
+  | TennisGear
+  | StrcircGear
+  | StrdynGear
+  | StrrollGear
+  | StrfloorGear
+  | StrpartGear
+  | StrhipGear
+  | StrhamGear
+  | StrfeetGear
+  | Strup1Gear
+  | Strup2Gear
+  | StrchairGear
+  | MobballGear
+  | MobrollGear
+  | MobstandGear
+  | Pilmat1Gear
+  | Pilmat2Gear
+  | PilringGear
+  | PilballGear
+  | PilrollGear
+  | PilfitGear
+  | Pilref1Gear
+  | Pilref2Gear
+  | YogbreathGear
+  | YogseatGear
+  | YogfoldGear
+  | YogstandGear
+  | YogbendGear
+  | YogbackGear
+  | YogarmGear
+  | YogsupGear
+  | YogchairGear
+  | YogflowGear
+  | Calves3Gear
+  | Calves4Gear;
 
 const BUILD: { [K in Gear['kind']]: (k: Kit, g: Extract<Gear, { kind: K }>) => void } = {
   column,
@@ -439,6 +589,81 @@ const BUILD: { [K in Gear['kind']]: (k: Kit, g: Extract<Gear, { kind: K }>) => v
   ...HIPMOB,
   ...HAMSTRETCH,
   ...QUADSTRETCH,
+  ...MATPLANK,
+  ...MATSLIDE,
+  ...MATSIDE,
+  ...MATDEAD,
+  ...MATLEGS,
+  ...MATQUAD,
+  ...MATCRAWL,
+  ...MATROLL,
+  ...CALPULL,
+  ...CALLEVER,
+  ...CALDIPS,
+  ...WOMBALL,
+  ...WOMBAND,
+  ...WOMFREE,
+  ...PLYOBOX,
+  ...PLYOCONE,
+  ...PLYOBALL,
+  ...PLYOMIX,
+  ...SWIM,
+  ...SWIMDRY,
+  ...ERGS,
+  ...SKISKATE,
+  ...CIRCUITS,
+  ...BOXSHADOW,
+  ...BOXBAG,
+  ...KICKS2,
+  ...WRESTLE1,
+  ...WRESTLE2,
+  ...RUNDRILL,
+  ...RUNS,
+  ...STARTS,
+  ...TRACKFIELD,
+  ...BARRE1,
+  ...BARRE2,
+  ...STEPAERO,
+  ...DANCEFLOOR,
+  ...LADDER,
+  ...CONES,
+  ...BASKET,
+  ...SOCCER,
+  ...TENNIS,
+  ...STRCIRC,
+  ...STRDYN,
+  ...STRROLL,
+  ...STRFLOOR,
+  ...STRPART,
+  ...STRHIP,
+  ...STRHAM,
+  ...STRFEET,
+  ...STRUP1,
+  ...STRUP2,
+  ...STRCHAIR,
+  ...MOBBALL,
+  ...MOBROLL,
+  ...MOBSTAND,
+  ...PILMAT1,
+  ...PILMAT2,
+  ...PILRING,
+  ...PILBALL,
+  ...PILROLL,
+  ...PILFIT,
+  ...PILREF1,
+  ...PILREF2,
+  ...YOGBREATH,
+  ...YOGSEAT,
+  ...YOGFOLD,
+  ...YOGSTAND,
+  ...YOGBEND,
+  ...YOGBACK,
+  ...YOGARM,
+  ...YOGSUP,
+  ...YOGCHAIR,
+  ...YOGFLOW,
+  ...CALVES3,
+  ...CALVES4,
 };
 
 /** Снаряды, которые нужны только неподвижным картинкам: страница рисования добавляет их сюда (gear/stills.ts), в приложение они не входят. */
