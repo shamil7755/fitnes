@@ -324,7 +324,7 @@ export const moves = {
     const rhythm = stages([{ id: 'top', dur: 0.5 }, { id: 'down', dur: 1.8, up: 0 }, { id: 'touch', dur: 0.3 }, { id: 'up', dur: 1.4, up: 1 }, { id: 'open', dur: 0.8, up: TOP, open: 1 }, { id: 'bend', dur: 0.9, bend: 1 }, { id: 'hold', dur: 0.2 }, { id: 'bend', dur: 1.5, bend: -1 }, { id: 'hold', dur: 0.2 }, { id: 'back', dur: 0.8, bend: 0 }, { id: 'back', dur: 0.8, open: 0, up: 1 }], { up: 1, bend: 0, open: 0 });
     return cycle(b, log, {
       rhythm, pose: (_, t) => go(rhythm.at(t)), grips: 'rl', levels: { rectus_abdominis: 1, external_oblique: 0.9, internal_oblique: 0.9, transversus_abdominis: 0.5, front_deltoids: 0.35 },
-      gear: (frames) => [{ kind: 'pulleys', pulley: pulley.toArray(), r: HANDLE, rope: round(Math.min(...frames.flatMap((f) => SIDES.map((s) => b.hand(s, f.world).hold.distanceTo(from(s)))))), picked: 2 }, { kind: 'bosu', at: [0, 0], ...BOSU }],
+      gear: (frames) => [{ kind: 'pulleys', pulley: pulley.toArray(), r: HANDLE, rope: round(Math.min(...frames.flatMap((f) => SIDES.map((s) => b.hand(s, f.world).hold.distanceTo(from(s)))))), picked: 2 }, { kind: 'bosuback', at: [0, 0], ...BOSU }],
     });
   },
 
