@@ -58,7 +58,7 @@ export function plankJacks(fig, log) {
   };
   const pose = (t) => {
     const { w, up } = jump(t), c = Math.cos((2 * Math.PI * (t - T.off - T.air / 2)) / half); // c = 1 — середина полёта, −1 — середина опоры
-    b.feet = Object.fromEntries(SIDES.map((s) => [s, { x: lerp(T.near, T.wide, w), z: T.ahead * w, yaw: lerp(4, 11, w), up, loose: ease(up, 0, T.high) * 0.6 }]));
+    b.feet = Object.fromEntries(SIDES.map((s) => [s, { x: lerp(T.near, T.wide, w), z: T.ahead * w, yaw: lerp(4, 11, w), up, loose: ease(up, 0, T.high) * 0.25 }]));
     b.lay({ at: V(0, at.y - 0.004 + 0.004 * c, at.z + 0.006 * c), line: 2.6 + 2.2 * c, knee: 9 - 4.5 * c });
     b.props(spot);
     return { w, up };
@@ -115,11 +115,11 @@ export function bearDrag(fig, log) {
   const T = { half: 0.2, kg: 10, x: 0.22, z: -0.18, chest: 0.532, sway: 0.075, follow: 0.7, roll: 12, pitch: 87, foot: { x: 0.18, z: -0.95, yaw: 5 }, phi: 58 }, TIME = { hold: 0.6, reach: 0.8, pull: 1.2, back: 10 / 15 }, y = BELL_Y[T.kg];
   const H = palm(fig, log, 6), b = new OnHands(fig, { hand: H, floor: 0 }), spot = placed(H, T.half, 0, 0), G = held(fig, log, KNURL, 6);
   b.grasp(G); const GRIP = b.fingers.r; b.fingers = { r: H.fingers, l: H.fingers };
-  const lean = V(0.45, 0.1, -1), cross = V(0.25, 0.05, -1), Z = V(0, 0, -1), half = TIME.hold + TIME.reach + TIME.pull + TIME.back;
+  const lean = V(0.45, 0.1, -1), how = { straight: flip(lean), bent: flip(lean) }, cross = V(0.25, 0.05, -1), Z = V(0, 0, -1), half = TIME.hold + TIME.reach + TIME.pull + TIME.back;
   const soles = Object.fromEntries(SIDES.map((s) => [s, b.sole(s, T.foot, T.phi)]));
   /** sx — тело над правой (−1) или левой (1) ладонью, w — грудь повёрнута к гантели: левое плечо ниже. */
   const body = (sx, w) => {
-    b.blades({ r: 9, l: lerp(7, 19, w) }, { r: -3, l: -3 }); b.spine = { flexion: [1, 1, 1, 0, 0], rotation: (-T.roll * w) / 5 }; b.neck = { flexion: [-7, -8, -8], rotation: (T.roll * w) / 4 };
+    b.blades({ r: 8, l: lerp(8, 19, w) }, { r: -3, l: -3 }); b.spine = { flexion: [1, 1, 1, 0, 0], rotation: (-T.roll * w) / 5 }; b.neck = { flexion: [-7, -8, -8], rotation: (T.roll * w) / 4 };
     b.body({ at: V(T.sway * sx, T.chest, 0), pitch: T.pitch, yaw: (Math.asin((T.sway * sx * (1 - T.follow)) / 0.5) * 180) / Math.PI });
     for (const s of SIDES) b.ankleTo(s, soles[s]);
   };
@@ -130,8 +130,8 @@ export function bearDrag(fig, log) {
   const pose = (t) => {
     const [t1, t2, t3] = [TIME.hold, TIME.hold + TIME.reach, TIME.hold + TIME.reach + TIME.pull], drag = ease(t, t2 + 0.22, t3 - 0.12), w = ease(t, t1 + 0.05, t2) * (1 - ease(t, t2 + 0.35, t3));
     body(lerp(1, -1, ease(t, 0, t1)), w);
-    b.prop('r', spot);
-    if (t <= t1) { b.fingers.l = H.fingers; b.info.l = armTo(b, 'l', { ...floor, pole: lean }, { straight: -4 }); return drag; }
+    b.prop('r', spot, how);
+    if (t <= t1) { b.fingers.l = H.fingers; b.prop('l', spot, how); return drag; }
     if (t < t2) { const k = (t - t1) / TIME.reach, B = onBell(0), g = go(floor, B, k, 0.075, -0.03); b.fingers.l = fingersBetween(H.fingers, GRIP, 0.35 * ease(k, 0.1, 0.8)); b.info.l = armTo(b, 'l', g, { straight: 0 }); return drag; }
     if (t < t3) { onBell(drag); b.fingers.l = fingersBetween(H.fingers, GRIP, lerp(0.35, 1, ease(t, t2, t2 + 0.22)) - 0.25 * ease(t, t3 - 0.16, t3)); return drag; }
     const k = (t - t3) / TIME.back, C = onBell(1), g = go(C, floor, k, 0.05, -0.02);

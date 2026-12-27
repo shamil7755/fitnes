@@ -125,7 +125,11 @@ export function elbowLever(fig, log) {
   const toe = Object.fromEntries(SIDES.map((s) => [s, b.sole(s, { x: 0.055, z: soles, yaw: 2 }, T.phi)])), hY = curve([0, 0.25, 0.5, 0.75, 1].map((u) => [u, height(mix(u))]));
   const place = (c, u, w) => {
     lay(c, hY(u)); b.props(spot, how);
-    if (w > 0) for (const s of SIDES) { const p = b.joint('foot_' + s).lerp(toe[s].p, w); b.ankleTo(s, { ...toe[s], p }, { w, foot: T.foot }); }
+    if (w > 0) for (const s of SIDES) { // от свободной ноги к стоящей меняются угол в тазу и сгиб колена, поэтому прямая нога не «щёлкает»
+      const L = bones(fig, 'leg', s), A = b.polar(s, b.joint('foot_' + s)), C = b.polar(s, toe[s].p), k = L.bend(b.joint('thigh_' + s).distanceTo(toe[s].p)), side = lerp(A.side, C.side, w), span = L.span(lerp(1.5, k, w));
+      const axis = L.e.clone().applyQuaternion(new THREE.Quaternion().setFromRotationMatrix(b.world()[b.id('thigh_' + s)])).lerp(b.axis, w).normalize();
+      b.ankleTo(s, { ...toe[s], p: w < 1 ? b.fromPolar(s, { f: lerp(A.f, C.f, w), side, len: Math.sqrt(span * span - side * side) }) : toe[s].p }, { w, foot: T.foot, axis });
+    }
   };
   const w = (u) => 1 - ease(u, 0.02, 0.5);
   for (const u of [1, 0.75, 0.5, 0.25, 0]) { place(mix(u), u, w(u)); show(b, log, `u ${u}`); log(`   локоть в животе ${into(b, arm, belly, b.world(), 0.06).mm.toFixed(0)} мм, стопа над ковриком ${cm(b.gap(foot, Y, F))}`); }
