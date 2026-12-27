@@ -39,7 +39,8 @@ rejected "claw" fingers and torn-looking joints before.
 4. `node scripts/moves/gallery.mjs .shots/g <id …> --times=0,1.2,2.4 [--views=35:12,90:6] [--size=330]` → `.shots/g/<id>.png` (rows = views,
    columns = times). **Look at it with Read** (absolute path). Then close-ups of every contact (hands, feet, knees, pads):
    `node scripts/moves/shoot.mjs <id> .shots/c --views=az:el:x:y:z:dist,… --times=0,1.5 --size=520x420` and
-   `node scripts/moves/sheet.mjs .shots/c .shots/c.png 3 520`; dist ≈ 1.3–1.6 shows one hand. View: az 0 = from the front, 90 = from the
+   `node scripts/moves/sheet.mjs .shots/c .shots/c.png 3 520`; dist ≈ 1.3–1.6 shows one hand. **Several exercises or views at once: `close.mjs`** —
+   `node scripts/moves/close.mjs .shots/hands.png n47+n49@0,1.5=60:15:-0.27:0.85:-0.12:1.5,-50:25 n102@0=90:10` gives one captioned sheet for one queue turn. View: az 0 = from the front, 90 = from the
    person's right (they face right), 180 = from behind; el = height in degrees.
 5. `node scripts/moves/pictures.mjs <id …>` → five theme pictures of the first view at t = 0.
 6. `node scripts/moves/ready.mjs <id …>` → everything must be «ДА» and end with «ГОТОВО». It runs tsc, collisions (`clash.mjs`), texts, pictures,
