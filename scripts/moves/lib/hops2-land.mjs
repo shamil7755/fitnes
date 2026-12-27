@@ -59,7 +59,7 @@ export function stepDown(fig, log, levels) {
   const key = (t, ...a) => [(t + air) / (2.95 + air), ...a], plant = (p) => ({ ...p, on: p.on + S, off: p.off + S, heel: (t) => p.heel(t - S) });
   const plants = {
     r: [plant({ ...on, on: 4.1 - T, off: 5.1 - T, heel: (t) => touch(t, 4.1 - T, 20) + rise(t, 5.1 - T, 14, 0.2), swing: { keys: [[0.16, 24, 44, -14], [0.32, 38, 48, -10], [0.56, 38, 31, -20], [0.8, 30, 20, -32], [0.94, 21, 15, -32]] } }), plant({ x: 0.075, z: FOOT, yaw: 6, floor: 0, on: 0, off: 3.3, heel: (t) => (t < 0.15 ? land(t) : rise(t, 3.3, 46, 0.42)), swing: back })],
-    l: [plant({ ...on, on: 2.95 - T, off: -air, heel: (t) => touch(t, 2.95 - T, 30, 0.35) + rise(t, -air, 24, 0.26), swing: { keys: [key(0, -14, 62, -52), key(0.1, -10, 94, -76), key(0.22, -3, 110, -92), key(0.5, 0, 104, -92), key(0.85, -2, 98, -88), key(1.6, -2, 98, -88), key(HOLD, -2, 98, -88), key(2.6, 1, 96, -76), key(2.8, 10, 99, -50)] } })],
+    l: [plant({ ...on, on: 2.95 - T, off: -air, heel: (t) => touch(t, 2.95 - T, 30, 0.35) + rise(t, -air, 24, 0.26), swing: { keys: [key(-0.067, 15, 76, -44), key(0, -4, 90, -74), key(0.1, -8, 100, -88), key(0.22, -3, 110, -92), key(0.5, 0, 104, -92), key(0.85, -2, 98, -88), key(1.6, -2, 98, -88), key(HOLD, -2, 98, -88), key(2.6, 1, 96, -76), key(2.8, 11, 103, -50)] } })],
   };
   // центр тяжести: над правой стопой — над серединой опоры — над левой — вперёд за край
   const foot = V(-0.083, 0, FOOT - 0.05), v = 0.7, z0 = foot.z - 0.11 - v * air;
