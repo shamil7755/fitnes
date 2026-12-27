@@ -9,7 +9,7 @@ import { RAISE, STANDING, onBall } from './lib/calves-raise.mjs';
 import { settle, settleOne as settle1, topOf } from './lib/calves2-stand.mjs';
 import { F, MAT } from './lib/yoga-floor.mjs';
 import { foot as footAt } from './lib/jumps-air.mjs';
-import { breath, hold } from './lib/stretch-pose.mjs';
+import { ankles, breath, hipHeight, hold } from './lib/stretch-pose.mjs';
 import { kneel, shinDown } from './lib/yoga-floor.mjs';
 import { onLeg } from './lib/still-legstretch.mjs';
 import { touch } from './lib/stretch-touch.mjs';
@@ -152,10 +152,10 @@ export const moves = {
 
   // Левое колено на коврике, правая стопа впереди: колено уходит вперёд за носок, пятка остаётся на полу
   'n1495': (fig, log) => {
-    const b = new Body(fig), foot = { x: 0.1, y: F, z: 0, yaw: 2, pole: V(-0.05, 0, 1) }, K = shinDown(fig, { x: 0.095, z: -0.29, drop: 27 }), L = 0.4223;
+    const b = new Body(fig), foot = { x: 0.1, y: F, z: 0.02, yaw: 2, pole: V(-0.05, 0, 1) }, K = shinDown(fig, { x: 0.095, z: -0.29, drop: 27 }), L = 0.4223;
     const body = (u) => {
       b.pitch = lerp(6, 17, u); b.pelvis = { flexion: lerp(0, 4, u) }; b.spine = { flexion: [2, 2, 2, 1, 1] }; b.neck = { flexion: lerp(1, -1, u) };
-      const a = lerp(-3, 20, u) * Math.PI / 180, k = { x: 0.095, y: K.K.y, z: K.K.z };
+      const a = lerp(-3, 17, u) * Math.PI / 180, k = { x: 0.095, y: K.K.y, z: K.K.z };
       for (let i = 0; i < 4; i++) { const h = b.joint('thigh_l'), dx = h.x - k.x, l = Math.sqrt(L * L - dx * dx); b.shift.y += k.y + l * Math.cos(a) - h.y; b.shift.z += k.z + l * Math.sin(a) - h.z; b.shift.x += lerp(0.004, -0.012, u) - b.hips().x; }
       const back = kneel(b, 'l', K), r = b.step('r', foot);
       return { ...r, off: back.off };
@@ -170,7 +170,7 @@ export const moves = {
 
   // Стоя: правая рука вытянута над головой, корпус плавно наклоняется влево, левая ладонь на поясе
   'n1721': (fig, log) => {
-    const b = new Body(fig), feet = { x: 0.12, z: 0, yaw: 6 };
+    const b = new Body(fig), feet = { x: 0.12, z: 0, yaw: 6 }, A = ankles(b, { r: feet, l: feet });
     b.fingers.r = LOOSE;
     let air = 0;
     const body = (u) => {
@@ -178,19 +178,17 @@ export const moves = {
       b.roll = lerp(0, 7, k); b.pitch = 1;
       b.spine = { flexion: [0, 0, -air * 0.5, -air * 0.5, 0], side_bend: [6, 7, 7, 6, 4].map((v) => v * k) }; b.neck = { flexion: 1, side_bend: 3 * k };
       Object.assign(b.arm.r, { protraction: 4, elevation: lerp(10, 18, k) }); Object.assign(b.arm.l, { elevation: lerp(0, -4, k) });
-      b.hipsAt(V(b.hips().x, 0.868, b.hips().z));
-      let l;
-      for (let i = 0; i < 6; i++) { l = b.steps(feet); const c = b.com(); b.shift.x -= c.x; b.shift.z += b.arch(feet) - c.z; }
-      l = b.steps(feet);
       const q = turnOf(b, 'spine_05'), dir = (x, y, z) => V(x, y, z).applyQuaternion(q);
+      let l;
+      for (let i = 0; i < 7; i++) { const c = b.com(); b.shift.x += 0.04 * k - c.x; b.shift.z += b.arch(feet) - c.z; hipHeight(b, 'r', A.r, 3); l = b.steps(feet); }
       b.aim('r', { u: dir(lerp(-0.2, 0.02, k), 1, 0.12), m: dir(0.9, 0.25, 0.35), bend: lerp(26, 22, k), twist: 30 });
       Object.assign(b.arm.r, { hand: 4, deviation: 0, fixed: undefined });
       return l;
     };
     body(0);
     b.setArm('l', { flexion: 0, abduction: 8, elbow: 12, supination: -80 });
-    const waist = onWaist(b, 'l', { wrist: -25 }, log);
-    for (const u of [0, 0.5, 1]) { const l = body(u), w = waist(120); log(`${u}: колени ${l.map((e) => e.knee.toFixed(0)).join(' и ')}°, не достаёт ${l.map((e) => e.miss.toFixed(1)).join(' ')}, таз ${b.hips().toArray().map(cm).join(' ')}, голова ${b.joint('head').toArray().map(cm).join(' ')}, кисть ${b.joint('hand_r').toArray().map(cm).join(' ')}; на поясе: ошибка ${w.error.toFixed(1)}, доворот ${w.tilt.toFixed(0)}°, ${b.text('l')}`); }
-    return cycle(b, log, { rhythm: hold(2), pose: (u, t) => { air = breath(t); body(u); waist(); }, levels: { 'quadratus_lumborum@r': 1, 'external_oblique@r': 0.6, 'internal_oblique@r': 0.6, 'latissimus_dorsi@r': 0.6 }, gear: () => [] });
+    const waist = onWaist(b, 'l', { wrist: -25, up: 0.125, back: 1, pivot: -40, flex: [27, 28] }, log);
+    for (const u of [0, 0.5, 1]) { const l = body(u), w = waist(120, u); log(`${u}: колени ${l.map((e) => e.knee.toFixed(0)).join(' и ')}°, не достаёт ${l.map((e) => e.miss.toFixed(1)).join(' ')}, таз ${b.hips().toArray().map(cm).join(' ')}, голова ${b.joint('head').toArray().map(cm).join(' ')}, кисть ${b.joint('hand_r').toArray().map(cm).join(' ')}; на поясе: ошибка ${w.error.toFixed(1)}, доворот ${w.tilt.toFixed(0)}°, ${b.text('l')}`); }
+    return cycle(b, log, { rhythm: hold(2), pose: (u, t) => { air = breath(t); body(u); waist(40, u); }, levels: { 'quadratus_lumborum@r': 1, 'external_oblique@r': 0.6, 'internal_oblique@r': 0.6, 'latissimus_dorsi@r': 0.6 }, gear: () => [] });
   },
 };

@@ -13,12 +13,30 @@ export function turnOf(b, name, w = b.world()) {
   const q = (m) => new THREE.Quaternion().setFromRotationMatrix(m), i = b.id(name);
   return q(w[i]).multiply(q(b.fig.pose({}).world[i]).invert());
 }
-/** Кисть на поясе: ладонь на боку таза, пальцы вперёд и чуть вниз; дальше она едет вместе с тазом. */
-export function onWaist(b, s, { wrist = -30, up = 0.165, fore = 0, back = 0.25 } = {}, log) {
-  const k = s === 'r' ? 1 : -1, h = b.joint('thigh_' + s), pole = V(-k, 0, -back);
-  const held = lay(b, s, { host: /^(pelvis|spine|thigh)/, hold: 'pelvis', to: V(h.x - k * 0.065, h.y + up, h.z + fore), n: V(-k, 0.36, 0), dir: V(k * 0.2, -0.35, 1), thumb: [-10, 50, 5], flex: [12, 22], pole, wrist }, log);
+/**
+ * Кисть на поясе: ладонь на боку таза, пальцы вперёд и чуть вниз; дальше она едет вместе с тазом. Возвращает функцию кадра (iters, k).
+ * up и fore — место ладони над тазобедренным суставом и впереди него, back — насколько локоть отведён назад.
+ * pivot — если корпус наклоняется к этой руке: на сколько ° кисть при полном наклоне (k = 1) поворачивается на месте вокруг середины ладони; локоть тогда уходит вслед за корпусом.
+ */
+export function onWaist(b, s, { wrist = -30, up = 0.165, fore = 0, back = 0.25, pivot = 0, flex = [12, 22] } = {}, log) {
+  const k = s === 'r' ? 1 : -1, h = b.joint('thigh_' + s), pole = V(-k, 0, -back), out = V(-k, 0.36, 0).normalize(), palm = V(...b.fig.meta.anchors['palm_' + s].offset);
+  // подбор капризен к исходной позе, поэтому несколько мест рядом: берётся то, где ладонь и кончики пальцев лежат на коже, а не внутри неё
+  const was = { ...b.arm[s] }, score = (g) => Object.entries(g).reduce((t, [part, d]) => t + (/heel|palm|Base/.test(part) ? Math.abs(d + 0.5) : 4 * Math.max(0, -2 - d) + (/3$/.test(part) ? Math.max(0, d) : 0)), 0);
+  let held, arm, best = Infinity, said = [];
+  for (const [du, df] of [[0, 0], [0.006, 0], [-0.006, 0], [0, 4], [0, -4], [0.006, 4], [-0.006, 4], [0.012, 0]]) {
+    const lines = [];
+    b.arm[s] = { ...was };
+    const h1 = lay(b, s, { host: /^(pelvis|spine|thigh)/, hold: 'pelvis', to: V(h.x - k * 0.065, h.y + up + du, h.z + fore), n: out, dir: V(k * 0.2, -0.35, 1), thumb: [-10, 50, 5], flex: flex.map((v) => v + df), pole, wrist }, (t) => lines.push(t)), e = score(h1.gaps);
+    if (e < best) { best = e; held = h1; arm = b.arm[s]; said = lines; }
+  }
+  b.arm[s] = arm;
+  said.forEach((t) => log?.(t));
   b.fingers[s] = held.fingers;
-  return (iters = 40) => touch(b, s, held, { pole, iters, wrist });
+  return (iters = 40, lean = 0) => {
+    if (!pivot) return touch(b, s, held, { pole, iters, wrist });
+    const { p, q } = held.follow(), n = out.clone().applyQuaternion(turnOf(b, 'pelvis')), mid = palm.clone().applyQuaternion(q).add(p), q2 = new THREE.Quaternion().setFromAxisAngle(n, rad(pivot * lean)).multiply(q), p2 = mid.sub(palm.clone().applyQuaternion(q2));
+    return touch(b, s, { follow: () => ({ p: p2, q: q2 }) }, { pole: pole.clone().applyQuaternion(turnOf(b, 'spine_03')), iters, wrist });
+  };
 }
 
 /** Где голова: сустав и поворот — для снаряда, который на ней надет. */
