@@ -1,5 +1,4 @@
 // Перекат по коврику: из положения «ноги за головой» на круглой спине в сед с поднятыми прямыми ногами и обратно, без скольжения.
-import * as THREE from 'three';
 import { V, lerp, rad, s5 } from './kit.mjs';
 import { SIDES, Y, cm, flip, flipQ } from './body.mjs';
 import { armTo } from './flow-limbs.mjs';

@@ -10,7 +10,9 @@ import { side, sideQ, twoHands } from './lib/deadbug-prone.mjs';
 import { dress, openHand, planted } from './lib/hands.mjs';
 import { drape, into, keep, legShell } from './lib/stretch2-skin.mjs';
 import { armSpan, legSpan } from './lib/yoga-floor.mjs';
+import { layLeg } from './stretch2.mjs';
 import { BREATHING, breathe, lungs, tide } from './lib/breath-air.mjs';
+import { ankleCircle, bothWays, footRoom, hipCircle, onHips, shinAcross } from './lib/breath-circles.mjs';
 import { F, bed, feet, onBack, propped, wideArms } from './lib/breath-floor.mjs';
 import { overToV } from './lib/breath-roll.mjs';
 import { handsReport, onSkin, restingArm, skinReport } from './lib/breath-hands.mjs';
@@ -231,6 +233,35 @@ export const moves = {
       pose: (u) => void R.pose(u),
       levels: { rectus_abdominis: 1, transversus_abdominis: 0.6, external_oblique: 0.5, iliacus: 0.5, psoas_major: 0.5, rectus_femoris: 0.5, hamstring: 0.4, erector_spinae: 0.4 },
       gear: () => [matGear(-0.28, { length: 1.85 })],
+    });
+  },
+
+  // Сидя, правая голень лежит на левом бедре и не поворачивается, стопа рисует круги: два в одну сторону, два в другую
+  'n1535': (fig, log) => {
+    let S = null;
+    const legs = (b) => { S ??= shinAcross(b, { along: 0.85, out: 0.1, pole: V(-0.95, 0.12, 0.2) }); return [layLeg(b, 'l', { x: 0.12, bend: 6, roll: 10, point: 20 }), S.put()]; };
+    const P = propped(fig, { lean: 34, spine: [2, 2, 2, 2, 1], neck: [6, 7, 7], legs, hands: { x: 0.035, back: 0.12 } }, log), { b } = P;
+    S.settle(log);
+    const circle = ankleCircle(b, { size: 22 }), { rhythm, angle } = bothWays({ turns: 2, each: 2.5 });
+    const air = tide([[0, 0, 0], [2.2, 0.45, 0.6], [5.3, 0, 0], [7.5, 0.45, 0.6], [10.6, 0, 0]]);
+    for (const a of [0, 90, 180, 270]) { S.put(circle(a)); log(`${a}°: носок ${b.joint('toes_r').toArray().map(cm).join(':')}; до левой ноги, мм: ${footRoom(b)}`); }
+    return cycle(b, log, {
+      rhythm, pose: (_, t) => { S.put(circle(angle(t))); P.arms(); return { tracks: { air: P.air(air(t)) } }; },
+      levels: { 'tibialis_anterior@r': 1, 'fibularis_longus@r': 0.8, 'soleus@r': 0.8, 'extensor_digitorum_longus@r': 0.6, 'gastrocnemius_medial@r': 0.5, 'gastrocnemius_lateral@r': 0.5 },
+      gear: () => [{ kind: 'mat', width: 0.72, length: 1.62, thick: F, z: 0.25 }, BREATHING],
+    });
+  },
+
+  // Таз обходит широкий круг над стоящими стопами, руки на поясе едут с ним, голова остаётся на месте: два круга туда, два обратно
+  'n1533': (fig, log) => {
+    const b = new Body(fig), put = hipCircle(b, { feet: { x: 0.15, z: 0, yaw: 9 }, hip: 0.867, wide: [0.1, 0.085], tip: [3, 4] }, log), { rhythm, angle } = bothWays({ turns: 2, each: 3 });
+    put.rest();
+    const hands = onHips(b, { up: 0.14, fore: 0.01, back: 0.6 }, log);
+    for (let a = 0; a <= 360; a += 45) { put(a); const r = hands(80); log(`${a}°: ${r.map((v) => `кисть ${v.s} — ошибка ${v.error.toFixed(1)}, довёрнута на ${v.tilt.toFixed(0)}°`).join(', ')}`); }
+    return cycle(b, log, {
+      rhythm, pose: (_, t) => { put(angle(t)); hands(); },
+      levels: { external_oblique: 1, erector_spinae: 0.8, gluteus_medius: 0.8, rectus_abdominis: 0.5, gluteus_maximus: 0.5, tensor_fasciae_latae: 0.4 },
+      gear: () => [],
     });
   },
 };
