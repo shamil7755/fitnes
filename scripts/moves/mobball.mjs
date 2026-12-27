@@ -66,7 +66,7 @@ export const moves = {
         for (let i = 0; i < 2; i++) b.aim('r', { u, m: side.multiplyScalar(Math.cos(a)).addScaledVector(up.y < 0 ? up.multiplyScalar(-1) : up, Math.sin(a)), bend: 88, twist: 0 });
         Object.assign(b.arm.r, { hand: 4, deviation: 0, fixed: undefined });
       },
-      way: route([['hold', 3, [0, 0, 0]], ['down', 2, [0, -0.035, 0]], ['up', 2.4, [0, 0.035, 0]], ['back', 1.3, [0, 0, 0]], ['turn', 2, [0, 0, 1]], ['return', 2, [0, 0, 0]]]),
+      way: route([['hold', 3, [0, 0, 0]], ['down', 2, [0, -0.035, 0]], ['up', 2.4, [0, 0.035, 0]], ['back', 1.3, [0, 0, 0]], ['turn', 2.8, [0, 0, 1]], ['return', 2.8, [0, 0, 0]]]),
       levels: { 'infraspinatus@r': 1, 'teres_minor@r': 0.6, 'deltoid_posterior@r': 0.4 },
     });
   },
