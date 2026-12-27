@@ -1,7 +1,7 @@
 // Ползание низко над полом: правая нога и левая рука переставляются вместе, потом наоборот. Человек остаётся в кадре, вместо него назад едет пол (walkway),
 // опорные ладони и подушечки стоп стоят на нём и едут вместе с ним.
 import { V, lerp, rad } from './kit.mjs';
-import { Body, SIDES, X, Y, cm, flip, spin, xyz } from './body.mjs';
+import { Body, SIDES, X, Y, cm, spin, xyz } from './body.mjs';
 import { cycle } from './cycle.mjs';
 import { armTo, wristOf } from './flow-limbs.mjs';
 import { tiptoe } from './prone.mjs';

@@ -7,10 +7,11 @@ import { plankHop } from './lib/plankwork-hop.mjs';
 import { widow } from './lib/plankwork-widow.mjs';
 import { ring, spiderCrawl } from './lib/plankwork-crawl.mjs';
 import { ballTap, ballTuck } from './lib/plankwork-ball.mjs';
-import { AHEAD, Body, F, SIDES, TALL, V, X, armTo, cm, flip, fromTop, legSpan, lerp, lowPlank, minimize, mixAll, onForearms, onToes, openHand, part, rad, reverse, shape, shoulders, sideDip, straight, tempo, turnOf, walkOut, weight, wristOf, xyz } from './lib/plankwork.mjs';
+import { rollKneel, rollPike } from './lib/plankwork-bar.mjs';
+import { AHEAD, Body, F, SIDES, TALL, V, armTo, cm, fromTop, lerp, lowPlank, minimize, mixAll, onForearms, onToes, openHand, part, reverse, shape, sideDip, straight, tempo, turnOf, walkOut, weight, wristOf, xyz } from './lib/plankwork.mjs';
 
 const CORE = { rectus_abdominis: 1, external_oblique: 0.55, internal_oblique: 0.55, transversus_abdominis: 0.55 };
-const OBLIQUE = { rectus_abdominis: 0.8, external_oblique: 1, internal_oblique: 1, transversus_abdominis: 0.7 };
+const ROLL = { ...CORE, latissimus_dorsi: 0.5, serratus_anterior: 0.35, deltoid_anterior: 0.35, triceps_long: 0.3 };
 /** Удержание с выходом: чуть заметное дыхание, пока поза держится. */
 const breath = (t, dur) => (t < dur ? (1 - Math.cos((2 * Math.PI * t) / dur)) / 2 : 0);
 
@@ -129,6 +130,43 @@ export const moves = {
     const pose = (t) => T.pose({ r: Math.min(1, rhythm.u(t, 'r')), l: Math.min(1, rhythm.u(t, 'l')) }, lean(t));
     for (const t of [0, 0.7, 0.9, 1.1, 1.3, 1.6, 2.1, 3]) log(`${t}: ${T.text(pose(t))}`);
     return cycle(b, log, { rhythm, pose: (u, t) => ({ tracks: pose(t).tracks }), gear: () => [{ kind: 'ball', r: T.r, flat: 0.012 }, mat(-0.13, 0.95, 0.66)], levels: { ...CORE, deltoid_anterior: 0.5, gluteus_medius: 0.5, gluteus_maximus: 0.45, serratus_anterior: 0.3 } });
+  },
+
+  // ---------- ролл-ауты со штангой ----------
+  // Колени на коврике: штанга уходит далеко вперёд, таз едет вместе с плечами, поясница не провисает
+  'n42': (fig, log) => {
+    const R = rollKneel(fig, log, {
+      plates: [5], half: 0.25,
+      near: { thigh: 1, arms: 0, spine: [6, 7, 6, 5, 3], neck: [-5, -5, -5], protraction: 10, elevation: 0, wrist: 20 },
+      far: { thigh: 71, arms: 74, spine: [3, 3, 2, 1, 0], neck: [-5, -5, -5], protraction: 2, elevation: 10, wrist: 10 },
+    });
+    for (const u of [1, 0.75, 0.5, 0.25, 0]) { R.pose(u); if (u === 1) R.from(R.P.z); log(`${u}: ${R.text()}`); }
+    const rhythm = tempo([{ id: 'touch', dur: 1 }, { id: 'up', dur: 1.7 }, { id: 'top', dur: 0.4 }, { id: 'down', dur: 2.2 }]);
+    return cycle(R.b, log, { rhythm, pose: (u) => { R.pose(u); return { at: { r: R.P.clone() }, tracks: { bar: R.track() } }; }, gear: () => [{ kind: 'barbell', plates: [5] }, mat(-0.2, 0.84, 0.6)], levels: ROLL });
+  },
+
+  // Колени у края скамьи, штанга на полу перед ней: тело вытягивается в одну линию с руками
+  'n56': (fig, log) => {
+    const TOP = 0.43, EDGE = 0.03, R = rollKneel(fig, log, {
+      plates: [20], half: 0.2, floor: TOP, knee: 0.08, sink: 0.012,
+      near: { thigh: 1, arms: 0, spine: [6, 7, 6, 5, 3], neck: [-5, -5, -5], protraction: 10, elevation: 0, wrist: 20 },
+      far: { thigh: 82, arms: 64, spine: [3, 3, 2, 1, 0], neck: [-5, -5, -5], protraction: 2, elevation: 12, wrist: 10 },
+    }), { b } = R, legs = b.patch('ноги', /^(thigh|shin)(_ease\d)?_[rl]/);
+    const pad = () => { const p = b.surface(legs); let m = Infinity, z = 0; for (let i = 0; i < p.length; i += 3) if (p[i + 2] < EDGE - 0.01 && p[i + 1] - TOP < m) { m = p[i + 1] - TOP; z = p[i + 2]; } return `ноги до подушки ${(m * 1000).toFixed(0)} мм (z ${cm(z)})`; };
+    for (const u of [1, 0.75, 0.5, 0.25, 0]) { R.pose(u); if (u === 1) R.from(R.P.z); log(`${u}: ${R.text()}, ${pad()}`); }
+    const rhythm = tempo([{ id: 'touch', dur: 0.6 }, { id: 'up', dur: 1.8 }, { id: 'top', dur: 0.4 }, { id: 'down', dur: 2.3 }]);
+    return cycle(b, log, { rhythm, pose: (u) => { R.pose(u); return { at: { r: R.P.clone() }, tracks: { bar: R.track() } }; }, gear: () => [{ kind: 'barbell', plates: [20] }, { kind: 'bench', top: TOP, width: 0.29, length: 1.2, thick: 0.075, from: EDGE - 1.2, alone: true }], levels: ROLL });
+  },
+
+  // Упор лёжа на грифе: таз уходит вверх, штанга катится к стопам и всё время стоит под плечами
+  'n41': (fig, log) => {
+    const R = rollPike(fig, log, {
+      plates: [5], half: 0.24,
+      plank: { thigh: 0, sole: 62, knee: 3, spine: [1, 1, 1, 1, 1], neck: [-3, -3, -3], protraction: 9, elevation: -4, wrist: 20 },
+      pike: { thigh: 78, sole: 42, knee: 3, spine: [5, 5, 4, 3, 2], neck: [3, 3, 3], protraction: 6, elevation: 4, wrist: 20 },
+    });
+    for (const u of [0, 0.25, 0.5, 0.75, 1]) { R.pose(u); if (u === 0) R.from(R.P.z); log(`${u}: ${R.text()}`); }
+    return cycle(R.b, log, { rhythm: fromTop(1, 2, 0.4, 1.6), pose: (u) => { R.pose(u); return { at: { r: R.P.clone() }, tracks: { bar: R.track() } }; }, gear: () => [{ kind: 'barbell', plates: [5] }, mat(0.62, 1.8, 0.62)], levels: ROLL });
   },
 
   // ---------- на боку ----------

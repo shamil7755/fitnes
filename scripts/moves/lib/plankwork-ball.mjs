@@ -1,12 +1,12 @@
 // Планка на прямых руках, голени на фитболе (снаряд ball из src/body/gear/absgear.ts). Мяч стоит на полу, катится без скольжения и по полу, и под голенями.
 // Голова — к +z, лицом вниз; правая сторона — x < 0. n — от мяча к голени, t — вдоль голени к колену.
-import { V, deg, lerp, rad, round, s5 } from './kit.mjs';
+import { V, deg, lerp, rad, round } from './kit.mjs';
 import { Body, SIDES, cm, flip, xyz } from './body.mjs';
 import { armTo, wristOf } from './flow-limbs.mjs';
 import { straight } from './prone.mjs';
 import { minimize, root } from './solve.mjs';
 import { SHIN, THIGH, armSpan, elbowBack, footTurn, legSpan, palmDown } from './yoga-floor.mjs';
-import { arc, side, sideQ, twoHands } from './deadbug-prone.mjs';
+import { side, sideQ, twoHands } from './deadbug-prone.mjs';
 import { mixAll } from './plankwork.mjs';
 
 /**

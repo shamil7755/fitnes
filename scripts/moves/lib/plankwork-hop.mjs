@@ -1,7 +1,7 @@
 // Прыжки из планки: ладони всё время стоят, обе стопы разом перелетают к рукам и обратно. Плечи держатся над ладонями, таз и ноги считаются от плеч.
 // Тело и кривые — как в бёрпи (jumps-burpee.mjs), но без отжимания и вставания: повтор замкнут сам на себя.
 import { V, lerp, rad, s5 } from './kit.mjs';
-import { Body, Y, cm, xyz } from './body.mjs';
+import { Body, cm, xyz } from './body.mjs';
 import { openHand } from './hands.mjs';
 import { armTo } from './flow-limbs.mjs';
 import { FPS, curve, foot, legLength, loop, onBall } from './jumps-air.mjs';
