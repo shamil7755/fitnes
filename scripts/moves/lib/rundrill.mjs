@@ -68,7 +68,7 @@ const SHARE = [0.22, 0.24, 0.22, 0.18, 0.14]; // как сгиб спины де
 /** Корпус бегуна: таз идёт за коленом (knee — доля рисунка, в которой правое колено дальше всего впереди), плечи — навстречу, перекос — над опорной ногой. */
 export const twist = (T, knee, { tilt = 3, turn = 4, list = 2, back = 6, look = 2, spine = 0 } = {}) => (t) => ({ tilt, turn: turn * wave(t / T, knee), list: list * wave(t / T, knee), back: -back * wave(t / T, knee), look, spine });
 /** Руки бегуна: локти согнуты, правая впереди в доле рисунка at. */
-export const runArms = (T, at, { mid = -14, amp = 28, elbow = 90, bend = 8, out = 11 } = {}) => (t, s) => { const w = wave(t / T + (s === 'r' ? 0 : 0.5), at); return { flexion: mid + amp * w, abduction: out, rotation: -18, elbow: elbow + bend * w, supination: -86, hand: 0, deviation: 0, protraction: 4 * w, elevation: -2 }; };
+export const runArms = (T, at, { mid = -14, amp = 28, elbow = 90, bend = 8, out = 15 } = {}) => (t, s) => { const w = wave(t / T + (s === 'r' ? 0 : 0.5), at); return { flexion: mid + amp * w, abduction: out, rotation: -18, elbow: elbow + bend * w, supination: -86, hand: 0, deviation: 0, protraction: 4 * w, elevation: -2 }; };
 
 /**
  * spec:
@@ -76,7 +76,7 @@ export const runArms = (T, at, { mid = -14, amp = 28, elbow = 90, bend = 8, out 
  *   steps — { r: [...], l: [...] } (или both(T, [...])) — касания: { on, off, x, z, yaw, heel(t), tip(t), knee: [касание, середина, отрыв], low, swing }: x — голеностоп от середины наружу, z — где он
  *     посередине опоры от середины тела, если стопа стоит целиком (не задано — такое место, при котором таз касается на drop м ниже, чем отрывается); heel и tip — см. roll; knee — сгиб колена, °: середина — не обязательно (в доле low опоры или список [[доля, сгиб], …]), касание null — таз при касании
  *     на drop м ниже, чем был при отрыве; tall: [касание, отрыв] — вместо колена высота таза над опорой, м;
- *     swing — мах после этой опоры: { keys: [[доля маха, бедро, колено, стопа], …], wide }: бедро — к отвесу, стопа — к полу, носок вниз — минус; wide — насколько она обходит другую ногу, clear — просвет под ней посередине, м, claw — какую долю скорости земли стопа набирает назад к касанию;
+ *     swing — мах после этой опоры: { keys: [[доля маха, бедро, колено, стопа], …], wide }: бедро — к отвесу, стопа — к полу, носок вниз — минус; wide — насколько она обходит другую ногу, clear — просвет под ней посередине, м, claw — какую долю скорости земли стопа набирает назад к касанию, give — как быстро колено уже сгибается в этот миг, °/с;
  *   loose — { l: (t) => ({ thigh, knee, a, x }) } — нога, которая весь повтор в воздухе;
  *   trunk(t) — { tilt, turn, list — таз: наклон вперёд, поворот, перекос; spine — сгиб спины, back — поворот плеч в мире, bend — какую долю перекоса корпус возвращает, look и gaze — наклон и поворот головы в мире };
  *   arms(t, s) — углы для setArm; side(t), ahead(t) — таз вбок и вперёд; drift — насколько таз уступает рукам и ногам вперёд-назад, чтобы центр тяжести шёл ровно; heed — насколько уступает им вверх-вниз (1 — центр тяжести летит точно по параболе; меньше — таз не проваливается при высоком махе прямой ногой);
@@ -141,10 +141,10 @@ export function runner(fig, log, spec) {
   const turnUp = () => {
     for (const s of SIDES) swings[s] = list[s].map((c, i) => {
       const next = list[s][(i + 1) % list[s].length], wrap = i + 1 === list[s].length ? T : 0, on = next.on + wrap, len = on - c.off, own = { off: c.off, on, clear: c.swing.clear ?? 0.022 };
-      const A = onGround(c, c.off), A1 = onGround(c, c.off - E), B = onGround(next, next.on), B1 = onGround(next, next.on + E), g = c.swing, most = { thigh: [-220, 260], knee: [-120, 400], a: [-700, 400] }, late = { knee: [-200, 40], a: [-160, 100] };
+      const A = onGround(c, c.off), A1 = onGround(c, c.off - E), B = onGround(next, next.on), B1 = onGround(next, next.on + E), g = c.swing, most = { thigh: [-220, 260], knee: [-120, 400], a: [-700, 400] }, late = { knee: [-200, g.give ?? 40], a: [-160, 100] };
       const cut = ([lo, hi], v) => Math.min(hi, Math.max(lo, v)); // после отрыва нога почти сразу перестаёт разгибаться, а перед касанием ещё не сгибается
-      const v = (way(next.on + E) - way(next.on - E)) / (2 * E), claw = -deg((g.claw ?? 0.6) * v / (l1 * Math.cos(rad(B.thigh)) + l2 * Math.cos(rad(B.thigh - B.knee)))); // к касанию стопа уже идёт назад вместе с землёй
-      ['thigh', 'knee', 'a'].forEach((k, j) => { own[k] = clamped([[c.off, A[k]], ...g.keys.map((p) => [c.off + p[0] * len, p[j + 1]]), [on, B[k]]], cut(most[k], (A[k] - A1[k]) / E), k === 'thigh' ? claw : cut(late[k], (B1[k] - B[k]) / E)); });
+      const v = (way(next.on + E) - way(next.on - E)) / (2 * E), bend = cut(late.knee, (B1.knee - B.knee) / E), r1 = l1 * Math.cos(rad(B.thigh)), r2 = l2 * Math.cos(rad(B.thigh - B.knee)), claw = (r2 * bend - deg((g.claw ?? 0.6) * v)) / (r1 + r2); // к касанию стопа уже идёт назад вместе с землёй
+      ['thigh', 'knee', 'a'].forEach((k, j) => { own[k] = clamped([[c.off, A[k]], ...g.keys.map((p) => [c.off + p[0] * len, p[j + 1]]), [on, B[k]]], cut(most[k], (A[k] - A1[k]) / E), k === 'thigh' ? claw : k === 'knee' ? bend : cut(late.a, (B1.a - B.a) / E)); });
       own.x = clamped([[c.off, A.ankle.x], [(c.off + on) / 2, (A.ankle.x + B.ankle.x) / 2 - (g.wide ?? 0)], [on, B.ankle.x]], 0, 0);
       own.e = clamped([[c.off, A.e], [c.off + 0.42 * len, 5], [c.off + 0.7 * len, 4], [on, B.e]], Math.max(-600, (A.e - A1.e) / E), 0);
       return own;
