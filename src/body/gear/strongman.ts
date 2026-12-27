@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { road } from './cardio2';
-import { PLATES, plateGeometry } from './free';
+import { PLATES, plateGeometry, SHAFT } from './free';
 import { SIDES, type Kit, type P3 } from './kit';
 
 // Снаряды: силовой экстрим — сани на привязи, рамы, йок, бревно, камни, покрышка.
@@ -13,6 +13,18 @@ export interface Band { c: number[]; u: number[]; n: number[]; step: number; ski
  * tail — стропа от пояса по крестцу до кольца (точки в тех же осях, ширина — вдоль x). long — от середины колец до проушины саней, eye — её высота, yoke — где сходятся две ветви (0 — кольцо одно), line — стропа или цепь. Путь sled — проушина по z. road — полоса под ногами (путь belt).
  */
 export interface TowSled { kind: 'towsled'; eye: number; long: number; yoke: number; line: 'strap' | 'chain'; plates: number[]; belt: Band; straps: Band[]; tail?: number[][]; rings: number[][]; road: { loop: number; marks: number; top: number; length: number; width: number; z: number } }
+
+/** Полоса под ногами (см. road): движется путём belt, середина — на z = 0. */
+interface Way { loop: number; marks: number; top: number; length: number; width: number }
+/** Йок на плечах: перекладина радиуса r, стойки радиуса post на ±x, high — от перекладины вниз до полозьев. Путь yoke — середина перекладины и поворот. */
+export interface WalkYoke { kind: 'walkyoke'; x: number; r: number; post: number; high: number; plates: number[]; road?: Way }
+/** Рама «рикша», сзади открытая: рукояти вдоль стоп на half от середины и на rise выше опор, r — их радиус, plates — блины на каждом из четырёх штырей. Путь frame — середина между рукоятями [x, y, z]. */
+export interface Rickshaw { kind: 'rickshaw'; half: number; rise: number; r: number; plates: number[]; road?: Way }
+/**
+ * Колесо Конана: стойка с осью слева от человека на расстоянии R (на z = 0), от неё — балка радиуса r на высоте high, блины на ней plates.
+ * Дорожка — часть круга: за повтор она поворачивается на turn (рад), на этом угле marks меток. Пути: beam — балка у человека [высота, z], wheel — доля повтора (полный оборот).
+ */
+export interface ConanWheel { kind: 'conanwheel'; r: number; R: number; high: number; turn: number; marks: number; top: number; plates: number[] }
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 const UP = V(0, 1, 0), TAU = Math.PI * 2;
@@ -146,6 +158,148 @@ export function towsled(k: Kit, g: TowSled) {
   k.reach.push(({ at: t }) => (t.sled ? SIDES.flatMap((s) => [[size.half, 0, -0.1], [size.half, 0, size.tail], [r0, size.top - 0.13, size.pin - r0], [0.03, size.top, size.pin]].map(([x, y, z]) => V(s * x, g.road.top + y, t.sled[0] + z))) : []));
 }
 
+/** Блины на коротком штыре вдоль x, наружу от точки at. */
+function onPeg(k: Kit, o: THREE.Object3D, s: number, [x, y, z]: P3, plates: number[], spare = 0.05) {
+  let out = 0.012;
+  for (const kg of plates) { const [r, w] = PLATES[kg], m = k.add(o, plateGeometry(r, w), k.mat('plate'), s * (x + out), y, z); if (s < 0) m.rotation.y = Math.PI; out += w + 0.002; }
+  k.bar(o, k.mat('steel'), [s * (x - 0.02), y, z], [s * (x + out + spare), y, z], SHAFT.sleeveR, 26);
+  k.bar(o, k.mat('frame'), [s * (x + out), y, z], [s * (x + out + 0.022), y, z], SHAFT.sleeveR + 0.014, 26);
+  return out + spare;
+}
+
+export function walkyoke(k: Kit, g: WalkYoke) {
+  const { box, bar, beam, knob, mat } = k, F = mat('frame'), S = mat('steel'), R = mat('rubber'), o = part(k), top = 0.17, low = -g.high + 0.03, peg = low + 0.235, half = 0.52;
+  if (g.road) road(k, { kind: 'road', ...g.road });
+  bar(o, S, [-g.x - 0.02, 0, 0], [g.x + 0.02, 0, 0], g.r, 36);
+  for (const s of SIDES) {
+    const x = s * g.x;
+    bar(o, F, [x, low, 0], [x, top, 0], g.post, 32);
+    bar(o, R, [x, top, 0], [x, top + 0.014, 0], g.post * 1.06, 32);
+    bar(o, F, [x, -0.055, 0], [x, 0.055, 0], g.post + 0.013, 32); // муфта: перекладину переставляют по высоте
+    knob(o, [x + s * 0.03, 0, 0], [x + s * 0.06, 0, 0], 0.02);
+    for (let y = -0.42; y > low + 0.4; y -= 0.09) bar(o, R, [x + s * (g.post - 0.002), y, 0], [x + s * (g.post + 0.001), y, 0], 0.008, 14);
+    box(o, F, 0.07, 0.06, half * 2, x, low, 0);
+    for (const e of SIDES) {
+      beam(o, F, [x, low + 0.02, e * (half - 0.06)], [x, low + 0.56, e * 0.02], 0.045, 0.045);
+      box(o, R, 0.076, 0.066, 0.05, x, low, e * (half - 0.005), 0.012);
+      box(o, F, 0.05, 0.27, 0.05, x, low + 0.135, e * 0.29);
+      onPeg(k, o, s, [g.x + 0.025, peg, e * 0.29], g.plates);
+    }
+  }
+  k.poses.push(({ at }) => { if (at.yoke) { o.position.fromArray(at.yoke); o.quaternion.fromArray(at.yoke, 3); } });
+  const r0 = PLATES[g.plates[0]][0], wide = g.x + 0.09 + g.plates.reduce((q, kg) => q + PLATES[kg][1], 0);
+  k.reach.push(({ at }) => (at.yoke ? SIDES.flatMap((s) => [V(s * wide, peg, 0.29 + r0), V(s * wide, peg, -0.29 - r0), V(s * wide, low - 0.03, 0.29), V(s * (g.x + 0.03), top + 0.014, 0), V(s * g.x, low - 0.03, half), V(s * g.x, low - 0.03, -half)].map((p) => p.applyQuaternion(new THREE.Quaternion().fromArray(at.yoke, 3)).add(V().fromArray(at.yoke)))) : []));
+}
+
+export function rickshaw(k: Kit, g: Rickshaw) {
+  const { box, bar, beam, tube, mat } = k, F = mat('frame'), S = mat('steel'), R = mat('rubber'), o = part(k), low = -g.rise, X = g.half + 0.03, front = 0.66, back = -0.5, peg = low + 0.262, zp = 0.36;
+  if (g.road) road(k, { kind: 'road', ...g.road });
+  // П-образная рама: две боковые балки и поперечина впереди, сзади проход открыт
+  for (const s of SIDES) {
+    const x = s * X;
+    box(o, F, 0.055, 0.055, front - back, x, low + 0.045, (front + back) / 2, 0.01);
+    for (const z of [front - 0.05, back + 0.05]) box(o, R, 0.066, 0.03, 0.09, x, low + 0.015, z, 0.01);
+    // скоба с рукоятью: две стойки наклонены внутрь, рукоять вдоль стоп
+    tube(o, F, [[x, low + 0.06, -0.15], [s * g.half, 0, -0.1], [s * g.half, 0, 0.1], [x, low + 0.06, 0.15]], g.r * 0.96, 0.03, 22);
+    bar(o, mat('knurl'), [s * g.half, 0, -0.072], [s * g.half, 0, 0.072], g.r, 28);
+    for (const e of SIDES) {
+      box(o, F, 0.05, 0.25, 0.05, x, low + 0.185, e * zp);
+      beam(o, F, [x, low + 0.07, e * (zp - 0.17)], [x, low + 0.24, e * (zp - 0.02)], 0.035, 0.035);
+      onPeg(k, o, s, [X + 0.02, peg, e * zp], g.plates);
+    }
+  }
+  box(o, F, X * 2 + 0.055, 0.055, 0.055, 0, low + 0.045, front - 0.027, 0.01);
+  for (const s of SIDES) beam(o, F, [s * X, low + 0.045, front - 0.2], [s * (X - 0.17), low + 0.045, front - 0.03], 0.04, 0.04);
+  bar(o, S, [-0.09, low + 0.075, front - 0.027], [0.09, low + 0.075, front - 0.027], 0.012, 18);
+  k.poses.push(({ at }) => { if (at.frame) o.position.fromArray(at.frame); });
+  const r0 = PLATES[g.plates[0]][0], wide = X + 0.08 + g.plates.reduce((q, kg) => q + PLATES[kg][1], 0);
+  k.reach.push(({ at }) => (at.frame ? SIDES.flatMap((s) => [[X, low, front], [X, low, back], [wide, peg, zp + r0], [wide, peg, -zp - r0]].map(([x, y, z]) => V(s * x, y, z).add(V().fromArray(at.frame)))) : []));
+}
+
+/** Рисунок дорожки по кругу: поперечные черты и светлые метки по краям, одна клетка — одна метка. */
+function lane() {
+  const cv = document.createElement('canvas'), W = 512, H = 224, x = cv.getContext('2d')!;
+  cv.width = W; cv.height = H;
+  x.fillStyle = 'rgba(255,255,255,.62)';
+  for (const e of [0.03, 0.91]) x.fillRect(e * W, H * 0.18, 0.06 * W, H * 0.64);
+  x.fillStyle = 'rgba(255,255,255,.12)';
+  x.fillRect(0.15 * W, H / 2 - 3, 0.7 * W, 6);
+  const t = new THREE.CanvasTexture(cv);
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.wrapT = THREE.RepeatWrapping;
+  t.anisotropy = 8;
+  return t;
+}
+
+export function conanwheel(k: Kit, g: ConanWheel) {
+  const { group, bar, add, mat, badge } = k, F = mat('frame'), S = mat('steel'), R = mat('rubber'), wide = 0.86, span = 1.15, cut = g.turn / g.marks, n = 64;
+  // ---------- дорожка: часть кольца, рисунок на ней едет ----------
+  const inner = g.R - wide / 2, outer = g.R + wide / 2, at = (a: number, r: number, y: number): P3 => [g.R - r * Math.cos(a), y, r * Math.sin(a)];
+  const shape = (y0: number, y1: number, in0: number, out0: number, half: number) => {
+    const pos: number[] = [], idx: number[] = [], quad = (p: P3, q: P3, u: P3, v: P3) => { const i = pos.length / 3; pos.push(...p, ...q, ...u, ...v); idx.push(i, i + 1, i + 2, i, i + 2, i + 3); };
+    for (let i = 0; i < n; i++) {
+      const a = -half + (2 * half * i) / n, b = -half + (2 * half * (i + 1)) / n;
+      quad(at(a, in0, y1), at(a, out0, y1), at(b, out0, y1), at(b, in0, y1));
+      quad(at(a, out0, y0), at(b, out0, y0), at(b, out0, y1), at(a, out0, y1));
+      quad(at(b, in0, y0), at(a, in0, y0), at(a, in0, y1), at(b, in0, y1));
+    }
+    quad(at(-half, in0, y0), at(-half, out0, y0), at(-half, out0, y1), at(-half, in0, y1));
+    quad(at(half, out0, y0), at(half, in0, y0), at(half, in0, y1), at(half, out0, y1));
+    const o = new THREE.BufferGeometry().setIndex(idx);
+    o.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    o.computeVertexNormals();
+    return o;
+  };
+  const half = span / 2;
+  add(group, shape(0, g.top, inner, outer, half), R);
+  const pos: number[] = [], uv: number[] = [], tone: number[] = [], idx: number[] = [], in1 = inner + 0.03, out1 = outer - 0.03, h1 = half - 0.012;
+  for (let i = 0; i <= n; i++) {
+    const a = -h1 + (2 * h1 * i) / n, clear = Math.min(1, (h1 - Math.abs(a)) / 0.16);
+    for (const [r, u] of [[in1, 1], [out1, 0]]) { pos.push(...at(a, r, g.top + 0.0006)); uv.push(u, a / cut); tone.push(1, 1, 1, clear); }
+    if (i) { const j = i * 2; idx.push(j - 2, j - 1, j + 1, j - 2, j + 1, j); }
+  }
+  const face = new THREE.BufferGeometry().setIndex(idx);
+  face.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); face.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); face.setAttribute('color', new THREE.Float32BufferAttribute(tone, 4));
+  face.computeVertexNormals();
+  let moved = 0;
+  const lines = badge(group, face, () => { const t = lane(); t.offset.y = moved; return t; }), own = lines.material as THREE.MeshStandardMaterial;
+  own.vertexColors = true;
+
+  // ---------- стойка с осью: поворачивается вместе с полом ----------
+  const post = part(k), ribs = Math.round((Math.PI * 2) / g.turn);
+  post.position.x = g.R;
+  bar(post, F, [0, 0, 0], [0, 0.022, 0], 0.36, 64);
+  bar(post, R, [0, 0.022, 0], [0, 0.03, 0], 0.34, 64, 0.325);
+  bar(post, F, [0, 0.02, 0], [0, g.high - 0.1, 0], 0.052, 40);
+  for (let i = 0; i < ribs; i++) { const a = (i / ribs) * TAU, c = Math.cos(a), s = Math.sin(a); k.beam(post, F, [c * 0.31, 0.03, s * 0.31], [c * 0.05, 0.4, s * 0.05], 0.03, 0.045); bar(post, S, [c * 0.32, 0.022, s * 0.32], [c * 0.32, 0.04, s * 0.32], 0.013, 6); }
+
+  // ---------- балка: вилка на оси, труба до человека, блины ----------
+  const beam = part(k), end = g.R + 0.47, H = g.high;
+  beam.position.set(g.R, H, 0); // в осях балки человек — в сторону −x
+  bar(beam, S, [0, -0.115, 0], [0, 0.075, 0], 0.062, 40);
+  bar(beam, F, [0, -0.09, 0], [0, 0.05, 0], 0.075, 40);
+  bar(beam, S, [0, 0.075, 0], [0, 0.1, 0], 0.03, 6);
+  bar(beam, F, [-0.05, 0, 0], [-g.R + 0.5, 0, 0], 0.036, 32);
+  k.beam(beam, F, [-0.05, -0.075, 0], [-0.5, -0.02, 0], 0.03, 0.04);
+  bar(beam, S, [-g.R + 0.52, 0, 0], [-end, 0, 0], g.r, 32);
+  bar(beam, R, [-end, 0, 0], [-end - 0.012, 0, 0], g.r * 1.05, 32);
+  bar(beam, S, [-g.R + 0.49, 0, 0], [-g.R + 0.53, 0, 0], 0.052, 32);
+  let x = -g.R + 0.55;
+  for (const kg of g.plates) { const [r, w] = PLATES[kg]; add(beam, plateGeometry(r, w), mat('plate'), x + 0.02, 0, 0); x += w + 0.002; }
+  bar(beam, F, [x + 0.022, 0, 0], [x + 0.05, 0, 0], 0.055, 32);
+  k.poses.push(({ at: t }) => {
+    const b = t.beam, w = t.wheel;
+    if (!b || !w) return;
+    beam.rotation.set(0, Math.atan2(b[1], g.R), Math.asin((H - b[0]) / g.R));
+    const a = Math.atan2(w[1], w[0]);
+    post.rotation.y = (((a / TAU) + 1) % 1) * g.turn;
+    moved = (((a / TAU) + 1) % 1) * g.marks;
+    if (own.map) own.map.offset.y = moved;
+  });
+  const r0 = PLATES[g.plates[0]][0];
+  k.reach.push(() => [...[0, 1, 2, 3, 4, 5, 6, 7].map((i) => V(g.R + 0.37 * Math.cos(i * Math.PI / 4), 0, 0.37 * Math.sin(i * Math.PI / 4))), V(g.R, H + 0.1, 0), V(0.6, H + r0, 0), V(-0.48, H, 0), ...[-half, half].flatMap((a) => [V(...at(a, outer, 0)), V(...at(a, inner, 0))])]);
+}
+
 /** Всё, что собирает этот файл: вид снаряда → сборка. */
-export type StrongmanGear = TowSled;
-export const STRONGMAN = { towsled };
+export type StrongmanGear = TowSled | WalkYoke | Rickshaw | ConanWheel;
+export const STRONGMAN = { towsled, walkyoke, rickshaw, conanwheel };
