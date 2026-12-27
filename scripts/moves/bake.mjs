@@ -19,6 +19,8 @@ const round = (v, k = 1e5) => Math.round(v * k) / k;
 for (const name of names) {
   if (names.length > 1) console.log(`\n— ${name}`);
   const res = (await solver(name))(fig, console.log), { frames } = res;
+  const odd = strange(res.extra?.levels);
+  if (odd.length) throw new Error(`${name}: в levels незнакомые мышцы: ${odd.join('; ')}`);
   const rig = fig.rig, poses = frames.map((f) => f.q);
   const one = new THREE.Quaternion(), mirror = (q) => new THREE.Quaternion(q.x, -q.y, -q.z, q.w);
   const moving = [], still = {};
