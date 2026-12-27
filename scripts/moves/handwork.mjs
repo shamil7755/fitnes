@@ -1,11 +1,12 @@
 // Кисти, хват и предплечья: рычаги с грузом на одном конце, пронация и супинация, удержания, резинки, гибкий стержень, рис.
-import { BENCH, FLEX, HOLD, KNEEL, LIFTS, SIDES, STANCE, V, X, Y, along, at, breath, breathing, cm, deg, elbowTo, flexLap, frameOf, lerp, lever, offKnee, onEdge, oneArm, rad, right, round, smooth, tempo, turnHand, turnOf } from './lib/handwork.mjs';
+import { BENCH, FLEX, HOLD, KNEEL, LIFTS, SIDES, STANCE, V, X, Y, along, at, breath, breathing, cm, deg, elbowTo, flexLap, frameOf, lerp, lever, loose, offKnee, onEdge, oneArm, rad, right, round, smooth, tempo, turnHand, turnOf } from './lib/handwork.mjs';
 import { stand } from './lib/base.mjs';
 import { Body } from './lib/body.mjs';
 import { cycle } from './lib/cycle.mjs';
 import { KNURL, dumbbells } from './lib/elbow.mjs';
 import { gripFor } from './lib/grip.mjs';
-import { pinchHub, thickFist } from './lib/handwork-fingers.mjs';
+import { cupping, pinchHub, thickFist, tipRings } from './lib/handwork-fingers.mjs';
+import { strap } from './lib/bands-ring.mjs';
 import { corner, onFeet } from './lib/hinge-bar.mjs';
 import { root } from './lib/solve.mjs';
 import { SOFT } from './lib/gait.mjs';
@@ -197,5 +198,30 @@ export const moves = {
       levels: right({ flexor_pollicis_longus: 1, thenar_muscles: 1, adductor_pollicis: 1, flexor_digitorum_superficialis: 1, flexor_digitorum_profundus: 1, lumbricals_hand: 0.8, interossei_hand: 0.8, forearm: 0.7 }),
       gear: () => [{ kind: 'hubplate', kg, ...hub }],
     });
+  },
+
+  // Резинка на кончиках всех пяти пальцев: они раскрываются как можно шире, стоят секунду и медленно сходятся
+  'n1713': (fig, log) => {
+    const cup = cupping(fig, {
+      closed: { fingers: [[66, 26, 10], [70, 28, 10], [70, 26, 10], [66, 24, 10]], thumb: [2, 56, 12, 6, 6], fan: [4, 1, -3, -8], tilt: 88, center: [78, 84, -28] },
+      open: { fingers: [[-6, 12, 6], [-8, 12, 6], [-7, 12, 6], [-4, 12, 6]], thumb: [-12, 56, 6, 0, 4], fan: [-15, -4, 7, 18], tilt: 50, center: [110, 60, -28] }, radii: [0.026, 0.074], steps: [42, 38],
+    }, log);
+    const b = new Body(fig, { grip: cup(1) }), names = ['index', 'middle', 'ring', 'little', 'thumb'];
+    stand(b, { ...STANCE, neck: [4, 4, 4] }, log);
+    loose(b);
+    const sh = b.joint('upper_arm_r'), u = V(-0.12, -1, 0.3).normalize(), fore = V(0.12, 0.72, 0.68).normalize(), out = V(0.62, 0.3, -0.72).normalize();
+    b.aim('r', { u, m: V(0.1, 0, 1), bend: 120, twist: 40 });
+    log(`плечо ${sh.toArray().map(cm).join(' ')}`);
+    let r;
+    const palm = V(...fig.meta.anchors.palm_r.back).negate().normalize(), v = V(0, 0, 0);
+    for (let i = 0; i < 4; i++) r = b.reach('r', (h) => [along(h.elbow.clone().sub(h.shoulder).normalize(), u), along(h.wrist.clone().sub(h.elbow).normalize(), fore), along(v.copy(palm).transformDirection(h.m).clone(), out, 25), (h.a.hand + 12) * 0.6, h.a.deviation * 0.6], { stiff: 0.1 });
+    log(`рука: ошибка ${r.error.toFixed(1)}, ${b.text()}`);
+    b.fingers.r = cup(0);
+    const tips = strap('tip', tipRings(b, names, {}, log), { width: 0.0075, thick: 0.0026, tight: 1.15 }), breathe = breathing(b, { amount: 0.4 });
+    const rhythm = tempo([{ id: 'top', dur: 1.2 }, { id: 'down', dur: 2.2 }, { id: 'touch', dur: 0.4 }, { id: 'up', dur: 1.1 }]);
+    const pose = (k, t = 0) => { breathe(breath(t, rhythm.total, 1)); b.fingers.r = cup(k); return { at: {}, tracks: tips.tracks(b.world()) }; };
+    const move = cycle(b, log, { rhythm, pose, levels: right({ extensor_digitorum: 1, thumb_extensors: 1, interossei_hand: 0.8, extensor_carpi_radialis_longus: 0.4, extensor_carpi_radialis_brevis: 0.4, extensor_carpi_ulnaris: 0.4 }), gear: (frames, tracks) => [tips.gear(tracks, log)], warm: false });
+    tips.drift(move.frames, log);
+    return move;
   },
 };
