@@ -182,7 +182,7 @@ export const moves = {
     const b = new Body(fig, { ...gripFor(fig, KNURL, 6, log), slant: 6 }), kg = 16, feet = stance({ x: 0.17, yaw: 14, knee: 17 }), top = 0.43, lean = [40, 4], knee = [100, 8], wide = 0.29;
     b.spine = { flexion: back(-1) }; b.hipsAt(V(0, 0.87, 0)); b.steps(feet);
     let first = true;
-    const arms = (u) => { b.pitch = mix(lean, u); hangArms(b, { side: mix([0.3, 0.22], u), fore: mix([0, -0.1], u), bend: 17 }, first); first = false; };
+    const arms = (u) => { b.pitch = mix(lean, u); hangArms(b, { side: mix([0.31, 0.22], u), fore: mix([0, -0.1], u), bend: 17 }, first); first = false; };
     const body = squatting(b, { feet, lean, knee, neck: [-8, -2], over: [-0.01, 0], extra: arms, what: () => b.com(loads(b, kg)).z }), edge = () => Math.min(calves(b) - 0.03, b.hips().z + 0.14);
     body(1); body(0.5);
     knee[0] = halve((k) => { knee[0] = k; body(0); const e = edge(); return under(b, e - wide, e).low - top + 0.013; }, 70, 125, 16);
@@ -229,10 +229,12 @@ export const moves = {
     const tilt = rad(mix(T.back, 0) + 4), n = V(0, Math.sin(tilt), Math.cos(tilt)), up = V(0, n.z, -n.y), S = mid(b), P = b.surface(b.patch('ribs', /^(spine|clavicle)/)), c = S.clone().addScaledVector(up, -0.165), v = V(0, 0, 0);
     let top = -Infinity;
     for (let i = 0; i < P.length; i += 3) { v.set(P[i], P[i + 1], P[i + 2]).sub(c); const d = v.dot(n); if (d > 0 && v.lengthSq() - d * d < R * R) top = Math.max(top, d); }
-    const C = c.clone().addScaledVector(n, top - 0.004 + thick / 2), disc = carried(b, C, spin(X, -(90 - 90 + mix(T.back, 0) + 4)));
-    const w = C.clone().addScaledVector(n, thick / 2 + H.lift + 0.002).addScaledVector(up, -0.035).add(V(-0.045, 0, 0)), pole = V(-1, 0, 0).addScaledVector(n, 0.55).addScaledVector(up, -0.55), q = H.turn(n, V(1, 0, 0).addScaledVector(up, 0.25));
+    const C = c.clone().addScaledVector(n, top - 0.002 + thick / 2), disc = carried(b, C, spin(X, -(90 - 90 + mix(T.back, 0) + 4)));
+    const w = C.clone().addScaledVector(n, thick / 2 + H.lift + 0.002).addScaledVector(up, -0.035).add(V(-0.06, 0, 0)), pole = V(-1, 0, 0).addScaledVector(n, 0.8).addScaledVector(up, -0.55), q = H.turn(n, V(1, 0, 0).addScaledVector(up, 0.25));
     b.aimAt('r', w, pole, -40);
     let e; for (let i = 0; i < 3; i++) e = planted(b, 'r', { p: w, q, pole, wrist: -10, k: 60 });
+    const F = b.surface(b.patch('fore', /^(forearm|radius)(_ease\d)?_r$/)); let near = Infinity; for (let i = 0; i < F.length; i += 3) { v.set(F[i], F[i + 1], F[i + 2]).sub(C); const d = v.dot(n); if (v.lengthSq() - d * d < R * R) near = Math.min(near, d - thick / 2); }
+    log(`предплечье до блина ${(near * 1000).toFixed(1)} мм`);
     log(`блин на груди ${say(C)}, правая рука: ошибка ${e.error.toFixed(1)}, доворот ${e.tilt.toFixed(0)}°, локоть ${say(b.joint('forearm_r'))}, ${b.text()}`);
     // левая кисть остаётся на стойке на одной высоте
     const held = V(post.x, 1.18, post.z), pl = V(0.35, -1, -0.45), down = Y.clone().negate();
@@ -282,7 +284,7 @@ export const moves = {
 
   // Пояс на тазу держит трос, уходящий между стоп под платформу: груз поднимается вместе с человеком, руки придерживаются за поручень
   'n1581': (fig, log) => {
-    const M = { top: 0.3, hole: 0.045, rail: [1.33, 0.4], r: 0.016, plates: [20, 20], low: 0.3 }, b = new Body(fig, { ...gripFor(fig, M.r, 12, log), slant: 12 }), feet = stance({ x: 0.23, y: M.top, yaw: 24, knee: 31 }), lean = [15, 3], grip = V(-0.2, ...M.rail);
+    const M = { top: 0.3, hole: 0.045, rail: [1.33, 0.4], r: 0.016, plates: [20, 20], low: 0.3 }, b = new Body(fig, { ...gripFor(fig, M.r, 12, log), slant: 12 }), feet = stance({ x: 0.23, y: M.top, yaw: 24, knee: 31 }), lean = [15, 3], grip = V(-0.178, ...M.rail);
     b.spine = { flexion: back(-1) }; b.hipsAt(V(0, 0.87 + M.top, 0)); b.steps(feet);
     const belt = dipBelt(b, { kg: 10, drop: 0.3, y: 0.955 }, log), id = b.id('spine_01'), at0 = belt.where().p.applyMatrix4(b.world()[id].clone().invert()), pull = () => at0.clone().applyMatrix4(b.world()[id]);
     let first = true;

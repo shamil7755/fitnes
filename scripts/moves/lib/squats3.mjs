@@ -133,7 +133,7 @@ export function behind(b, log, { half, near = 0.003, pole = V(-0.5, 0.1, -1), gi
  * beta — на сколько ° гриф повёрнут (передний конец — к правой руке), grip — кисти от его середины, м, long — сколько от плеча до грифа у прямой руки; pose — функции доли u (наклон, колено, шея, центр тяжести).
  * Скрутка корпуса, наклон вбок и место грифа между бёдрами находятся сами, от стойки вниз: рукам хватает длины, гриф не режет промежность, а предплечья — таз и бёдра.
  */
-export function straddle(b, log, { feet, beta, grip, long = { r: 0.579, l: 0.5705 }, girdle, share, pose, poles = { r: V(-0.7, 0.1, -1), l: V(0.8, 0.1, -1) }, wrist = 0 }) {
+export function straddle(b, log, { feet, beta, grip, long = { r: 0.579, l: 0.569 }, girdle, share, pose, poles = { r: V(-0.7, 0.1, -1), l: V(0.8, 0.1, -1) }, wrist = 0 }) {
   const d = V(-Math.sin(rad(beta)), 0, Math.cos(rad(beta))), hold = { r: grip, l: -grip }, c = V(0, 0.78, 0), N = 7, table = [];
   Object.assign(b.arm.r, { protraction: girdle[0], elevation: girdle[1] }); Object.assign(b.arm.l, { protraction: -girdle[0], elevation: girdle[1] });
   const near = b.patch('groin', /^(pelvis|thigh|spine_0[12])/, (p) => p[1] < 1.15);
@@ -168,7 +168,7 @@ export function straddle(b, log, { feet, beta, grip, long = { r: 0.579, l: 0.570
     place(u, way(u));
     const at2 = {}, error = {};
     for (const s of ['r', 'l']) {
-      const h0 = c.clone().addScaledVector(d, hold[s]), want = (h) => [at(h.hold, h0), along(h.dir, axis), elbowTo(h, poles[s], 90)], more = { wrist, lim: { hand: [-40, 40] } };
+      const h0 = c.clone().addScaledVector(d, hold[s]), want = (h) => [at(h.hold, h0, 3000), along(h.dir, axis), elbowTo(h, poles[s], 90)], more = { wrist, lim: { hand: [-40, 40] } };
       if (first) { b.setArm(s, { flexion: s === 'r' ? 20 : -25, abduction: 4, elbow: 5, supination: -80 }); b.reach(s, want, { iters: 250, ...more }); }
       error[s] = b.reach(s, want, { iters: 40, ...more }).error; at2[s] = h0;
     }

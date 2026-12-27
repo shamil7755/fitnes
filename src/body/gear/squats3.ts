@@ -160,7 +160,7 @@ export function vsquat(k: Kit, g: VSquat) {
   o.position.set(0, ya, za);
   o.userData.moving = true;
   group.add(o);
-  const [e0, e1, wide, th] = g.pad, nf = g.face + th + 0.012 + 0.03, low = e0 + 0.01;
+  const [e0, e1, wide, th] = g.pad, nf = g.face + th + 0.012 + 0.03, low = e0 + 0.035;
   // подушка для груди на подложке
   beam(o, P, at(e0, g.face + th / 2), at(e1, g.face + th / 2), wide, th, 0.028);
   beam(o, F, at(e0 + 0.03, g.face + th + 0.006), at(e1 - 0.03, g.face + th + 0.006), wide * 0.8, 0.012, 0.004);
@@ -169,8 +169,9 @@ export function vsquat(k: Kit, g: VSquat) {
   for (const s of SIDES) {
     tube(o, F, [at(low, nf, s * rx), at(g.top, nf, s * rx), at(g.top, n0 + 0.02, s * rx)], 0.019, 0.07, 24);
     beam(o, P, at(g.top, n0, s * rx), at(g.top, n1, s * rx), rw, rh * 2, 0.032);
-    // рукоять-скоба сбоку от подушки
-    tube(o, S, [at(g.cross, nf, s * gx), at(g.cross, nh, s * gx), at(ge * 2 - g.cross, nh, s * gx), at(ge * 2 - g.cross, nf, s * gx)], gr * 0.85, 0.035, 20);
+    // рукоять сбоку от подушки: выходит из поперечины и кончается свободно, чтобы внизу не мешать бёдрам
+    tube(o, S, [at(g.cross, nf, s * gx), at(g.cross, nh, s * gx), at(ge - 0.058, nh, s * gx)], gr * 0.85, 0.035, 20);
+    bar(o, S, at(ge - 0.055, nh, s * gx), at(ge - 0.064, nh, s * gx), gr * 1.22, 28);
     handle(o, at(ge + 0.056, nh, s * gx), at(ge - 0.056, nh, s * gx), gr);
     // рычаг от оси к поперечине
     const own = mat('frame', s);
@@ -178,7 +179,6 @@ export function vsquat(k: Kit, g: VSquat) {
     bar(o, own, [s * (X - 0.034), 0, 0], [s * (X + 0.034), 0, 0], 0.058, 36);
   }
   box(o, F, X * 2 + 0.05, 0.055, 0.055, ...at(g.cross, nf));
-  box(o, F, gx * 2 + 0.05, 0.045, 0.045, ...at(ge * 2 - g.cross, nf));
   const w = new THREE.Group(), [, wy, wz] = at(g.cross, nf);
   w.position.set(0, wy, wz);
   o.add(w);
