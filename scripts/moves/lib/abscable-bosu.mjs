@@ -1,4 +1,4 @@
-// Босу: упругая полусфера на жёсткой платформе (снаряд bosu из src/body/gear/abscable.ts). Поясница выгнута вокруг неё, таз — у самого пола.
+// Босу: упругая полусфера на жёсткой платформе (снаряд bosuback из src/body/gear/abscable.ts). Поясница выгнута вокруг неё, таз — у самого пола.
 import { V } from './kit.mjs';
 import { minimize } from './solve.mjs';
 

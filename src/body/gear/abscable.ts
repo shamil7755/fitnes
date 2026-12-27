@@ -24,7 +24,7 @@ export interface RollBall { kind: 'rollball'; r: number; flat: number }
  * Босу: купол — часть шара радиуса r с серединой на высоте y — на жёсткой платформе толщиной base и радиусом wide; at — место [x, z].
  * sink — на сколько купол продавлен посередине под спиной (форма вмятины — та же, что в scripts/moves/lib/abscable-bosu.mjs).
  */
-export interface Bosu { kind: 'bosu'; at: [number, number]; r: number; y: number; sink: number; base: number; wide: number }
+export interface BosuBack { kind: 'bosuback'; at: [number, number]; r: number; y: number; sink: number; base: number; wide: number }
 
 /**
  * Тренажёр для поворотов корпуса: сиденье, упор таза и подушка между коленями стоят, а над головой — ось, на которой висит рама с подушкой за спиной, валиками перед плечами и рукоятями.
@@ -178,7 +178,7 @@ export function rollball(k: Kit, g: RollBall) {
   k.reach.push(({ at }) => { const [x, y, z] = at.ball; return [-1, 0, 1].flatMap((a) => [-1, 0, 1].flatMap((b) => [-1, 0, 1].filter((c) => a || b || c).map((c) => { const n = g.r / Math.hypot(a, b, c); return V(x + a * n, y + Math.max(low, b * n), z + c * n); }))); });
 }
 
-export function bosu(k: Kit, g: Bosu) {
+export function bosuback(k: Kit, g: BosuBack) {
   const o = new THREE.Group(), R = k.mat('rubber'), F = k.mat('frame'), end = Math.acos((g.base - g.y) / g.r);
   o.position.set(g.at[0], 0, g.at[1]);
   k.group.add(o);
@@ -271,5 +271,5 @@ export function rotary(k: Kit, g: Rotary) {
 }
 
 /** Всё, что собирает этот файл: вид снаряда → сборка. */
-export type AbscableGear = SideRope | AnklePair | RollBall | Bosu | Rotary;
-export const ABSCABLE = { siderope, anklepair, rollball, bosu, rotary };
+export type AbscableGear = SideRope | AnklePair | RollBall | BosuBack | Rotary;
+export const ABSCABLE = { siderope, anklepair, rollball, bosuback, rotary };
