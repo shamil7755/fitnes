@@ -8,14 +8,19 @@ import { LOOSE, ease, hullOf, mover, nearBox, swingArm, tracks, trunk, under } f
  * Высоты центра тяжести по сгибу коленей, когда тело стоит то на двух ногах, то на одной (level у mover считает только две), и путь таза под ними.
  * marks — [{ id, t, leg: 'r' | 'l' | 'both', knee, y — с чего начать }], height(h) — по найденным высотам строит y(t); x(t), z(t) — путь центра тяжести вбок и вперёд.
  * Где центр тяжести относительно таза, меряется по всему кругу и уточняется в несколько заходов: так можно и лететь с одной ноги на другую.
- * hits — моменты касания после полёта: стопу останавливает пол, а не нога, поэтому перед касанием суставы знают только долю meet той скорости, с которой они согнутся после него.
+ * path(h, rel) → { y(t), z(t) } — вместо height и z, когда путь зависит от того, где центр тяжести относительно таза (например, человек сидит); half и head — как у mover;
+ * warm — посчитать махи заранее (без этого первый кадр после отрыва неточен); hits — моменты касания после полёта: стопу останавливает пол, а не нога, поэтому перед касанием суставы знают только долю meet той скорости, с которой они согнутся после него.
  */
-export function weigh(b, { T, plants: own, posture, x, z, marks, height, load, hits = [], meet = 0.15, rounds = 6, fps = 60 }) {
+export function weigh(b, { T, plants: own, posture, x, z, marks, height, load, hits = [], meet = 0.15, rounds = 6, fps = 60, warm = false, half, head, path = (h) => ({ y: height(h), z }) }) {
   const E = 1 / 2000, slow = (t) => { const h = hits.find((e) => Math.abs(t - e - E) < 1e-6); return h === undefined ? t : h + E * meet; }; // так mover меряет скорость сразу после касания
   const plants = Object.fromEntries(Object.entries(own).map(([k, l]) => [k, l.map((p) => ({ ...p, heel: (t) => (typeof p.heel === 'function' ? p.heel(slow(t)) : p.heel ?? 0) }))]));
   const mod = (t) => ((t % T) + T) % T, n = Math.round(T * fps);
-  let h = Object.fromEntries(marks.map((m) => [m.id, m.y])), y = height(h), now = null, M, rel = () => V(0, 0.05, 0.03);
-  const com = (t) => V(x(t), now !== null && Math.abs(t - now[0]) < 1e-7 ? now[1] : y(t), z(t)), fresh = () => { const r = rel; return mover(b, { period: T, plants, hips: (t) => com(mod(slow(t))).sub(r(mod(slow(t)))), posture: (t) => posture(slow(t)) }); };
+  let rel = () => V(0, 0.05, 0.03), h = Object.fromEntries(marks.map((m) => [m.id, m.y])), way = path(h, rel), now = null, M;
+  const com = (t) => V(x(t), now !== null && Math.abs(t - now[0]) < 1e-7 ? now[1] : way.y(t), way.z(t)), fresh = () => {
+    const r = rel, m = mover(b, { period: T, plants, half, head, hips: (t) => com(mod(slow(t))).sub(r(mod(slow(t)))), posture: (t) => posture(slow(t)) });
+    if (warm) for (const l of Object.values(plants)) for (const p of l) m.solve(mod(p.off + 1e-4)); // первый кадр маха mover считает заодно с его началом и концом, и тело остаётся не на месте: пусть это случится здесь, а не в замере
+    return m;
+  };
   for (let i = 0; i < rounds; i++) {
     const next = {};
     M = fresh();
@@ -24,11 +29,13 @@ export function weigh(b, { T, plants: own, posture, x, z, marks, height, load, h
       for (let k = 0; k < 20; k++) { const mid = (lo + hi) / 2; now = [m.t, mid]; const f = M.solve(m.t, m.leg === 'both' ? ['r', 'l'] : [m.leg]); if ((m.leg === 'both' ? (f.r.knee + f.l.knee) / 2 : f[m.leg].knee) > m.knee) lo = mid; else hi = mid; }
       now = null; next[m.id] = (lo + hi) / 2;
     }
-    h = next; y = height(h); M = fresh();
-    const seen = Array.from({ length: n }, (_, k) => { M.solve(k / fps); return b.com(load?.(k / fps)).sub(b.hips()); }), line = ['x', 'y', 'z'].map((c) => curve(seen.map((v, k) => [k / fps, v[c]]), T));
+    h = next; way = path(h, rel); M = fresh();
+    const seen = Array.from({ length: n }, (_, k) => { M.solve(k / fps); return b.com(load?.(k / fps)).sub(b.hips()); }), round = (v, c) => (c === 'y' ? v[c] : -v[c]); // через полкруга тело развёрнуто: вперёд и вбок — в другую сторону
+    const line = ['x', 'y', 'z'].map((c) => (half ? curve(Array.from({ length: n + 6 }, (_, i) => { const k = i - 3; return [k / fps, k < 0 ? round(seen[k + n], c) : k < n ? seen[k][c] : round(seen[k - n], c)]; })) : curve(seen.map((v, k) => [k / fps, v[c]]), T)));
     rel = (t) => V(...line.map((f) => f(t)));
+    way = path(h, rel);
   }
-  return { M: fresh(), h, y, com };
+  return { M: fresh(), h, y: way.y, com };
 }
 
 export function stepDown(fig, log, levels) {
