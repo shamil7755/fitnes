@@ -1,5 +1,126 @@
+import * as THREE from 'three';
+import { SIDES, corners, creased, place, type Kit } from './kit';
+
 // Снаряды: кисти, хват, эспандеры.
 
+/**
+ * Гриф разборной гантели, у которого блины только на одном конце, — в правой руке (grip). Держат его за другой, пустой конец.
+ * side — с какой стороны кулака блины: −1 — у большого пальца, 1 — у мизинца; long — от середины кулака до них, м; plates — от ближнего к дальнему, кг; r — радиус рукояти.
+ */
+export interface LeverBell { kind: 'leverbell'; r: number; side: 1 | -1; long: number; plates: number[] }
+/** Кувалда в правой руке (grip), её держат за нижний край рукояти: side — с какой стороны кулака головка, long — от середины кулака до неё, м; r — радиус рукояти. */
+export interface Sledgehammer { kind: 'sledgehammer'; r: number; side: 1 | -1; long: number; kg: number }
+
+/** Гантельные блины: вес → [радиус, толщина], м. */
+const DISCS: Record<number, [number, number]> = { 5: [0.105, 0.026], 2.5: [0.082, 0.022], 1.25: [0.064, 0.018] };
+
+/** Блин с отверстием hole: ось — x, внутренняя сторона в нуле, обод и ступица толще середины. */
+function disc(r: number, w: number, hole: number) {
+  const b = 0.004, d = w * 0.22, half: [number, number][] = [[hole, 0], [hole + 0.013, 0], [hole + 0.017, d], [r * 0.8, d], [r * 0.85, 0], [r - b, 0], [r - b * 0.3, b * 0.3], [r, b]];
+  const g = new THREE.LatheGeometry([...half.map(([y, x]) => new THREE.Vector2(y, x)), ...[...half].reverse().map(([y, x]) => new THREE.Vector2(y, w - x))], 64);
+  return creased(g.rotateZ(-Math.PI / 2));
+}
+
+/** Гайка-«звёздочка» с шестью лепестками: ось — x, начало в нуле. */
+function starNut(r: number, w: number) {
+  const s = new THREE.Shape(), N = 72;
+  for (let i = 0; i < N; i++) { const a = (i / N) * 2 * Math.PI, p = r * (1 - 0.13 * (0.5 + 0.5 * Math.cos(6 * a))); if (i) s.lineTo(p * Math.cos(a), p * Math.sin(a)); else s.moveTo(p, 0); }
+  s.closePath();
+  return creased(new THREE.ExtrudeGeometry(s, { depth: w - 0.004, bevelSize: 0.002, bevelThickness: 0.002, bevelSegments: 2, curveSegments: 4 }).translate(0, 0, 0.002).rotateY(Math.PI / 2));
+}
+
+/** Снаряд в правой руке: группа, которая ходит за рукоятью; ось рукояти — x, к мизинцу. */
+function inHand(k: Kit) {
+  const o = new THREE.Group();
+  o.userData.moving = true;
+  k.group.add(o);
+  k.poses.push((s) => place(o, -1, s));
+  k.reach.push((s) => { place(o, -1, s); return corners(o); });
+  return o;
+}
+
+export function leverbell(k: Kit, g: LeverBell) {
+  const hand = inHand(k), o = new THREE.Group(), S = k.mat('steel'), P = k.mat('plate'), tail = 0.064;
+  // дальше блины — в сторону +x
+  if (g.side < 0) o.rotation.y = Math.PI;
+  hand.add(o);
+  k.bar(o, k.mat('knurl'), [-tail, 0, 0], [0.066, 0, 0], g.r, 30);
+  for (const x of [-tail, 0.066]) k.rod(o, S, g.r * 1.22, 0.007, x, 0, 0, 30);
+  k.bar(o, S, [0.066, 0, 0], [g.long + 0.075, 0, 0], g.r * 0.88, 28);
+  // упорное кольцо, блины, гайка
+  k.rod(o, S, 0.026, 0.012, g.long - 0.006, 0, 0, 36);
+  let x = g.long;
+  for (const kg of g.plates) {
+    const [r, w] = DISCS[kg];
+    k.add(o, disc(r, w, g.r * 0.9), P, x, 0, 0);
+    for (const s of SIDES) {
+      const face = k.badge(o, new THREE.RingGeometry(r * 0.44, r * 0.8, 60, 1), () => kilos(kg));
+      face.position.set(s > 0 ? x + w - w * 0.22 + 0.0007 : x + w * 0.22 - 0.0007, 0, 0);
+      face.rotation.y = (s * Math.PI) / 2;
+    }
+    x += w + 0.0015;
+  }
+  k.add(o, starNut(0.029, 0.017), k.mat('frame'), x, 0, 0);
+}
+
+export function sledgehammer(k: Kit, g: Sledgehammer) {
+  const hand = inHand(k), o = new THREE.Group(), R = k.mat('rubber'), tail = 0.075;
+  if (g.side < 0) o.rotation.y = Math.PI;
+  hand.add(o);
+  // рукоять: резиновая накладка с буртиками внизу, дальше гладкий черенок, у головки — защитная муфта
+  k.bar(o, R, [-tail, 0, 0], [0.13, 0, 0], g.r, 30);
+  k.bar(o, R, [-tail - 0.012, 0, 0], [-tail, 0, 0], g.r * 1.22, 30, g.r * 1.3);
+  for (const x of [0.13, 0.142]) k.rod(o, R, g.r * 1.13, 0.006, x, 0, 0, 30);
+  k.bar(o, k.mat('frame'), [0.13, 0, 0], [g.long - 0.02, 0, 0], g.r * 0.92, 30);
+  k.bar(o, R, [g.long - 0.115, 0, 0], [g.long - 0.028, 0, 0], g.r * 1.12, 30, g.r * 1.32);
+  // головка: восьмигранный брус поперёк рукояти, бойки чуть расширены
+  const a = 0.0285, c = a * 0.42, half = 0.066, oct = new THREE.Shape([[a, -a + c], [a, a - c], [a - c, a], [-a + c, a], [-a, a - c], [-a, -a + c], [-a + c, -a], [a - c, -a]].map(([x, y]) => new THREE.Vector2(x, y)));
+  k.add(o, creased(new THREE.ExtrudeGeometry(oct, { depth: half * 2 - 0.03, bevelEnabled: false }).translate(0, 0, -half + 0.015)), k.mat('plate'), g.long, 0, 0);
+  for (const s of SIDES) k.bar(o, k.mat('steel'), [g.long, 0, s * (half - 0.015)], [g.long, 0, s * half], a * 1.17, 40);
+  for (const s of SIDES) k.bar(o, k.mat('steel'), [g.long, 0, s * half], [g.long, 0, s * (half + 0.004)], a * 1.17, 40, a * 1.02);
+  k.bar(o, k.mat('frame'), [g.long + a - 0.002, 0, 0], [g.long + a + 0.004, 0, 0], g.r * 0.85, 24);
+  for (const s of SIDES) { // вес на щеках головки
+    const face = k.badge(o, new THREE.PlaneGeometry(0.075, 0.0375), () => tag(`${g.kg} КГ`));
+    face.position.set(g.long, s * (a + 0.0006), 0);
+    face.rotation.set(-s * Math.PI / 2, 0, s * Math.PI / 2, 'XYZ');
+  }
+}
+
+/** Надпись по кругу блина: вес сверху и снизу. */
+function kilos(kg: number) {
+  const S = 384, cv = document.createElement('canvas');
+  cv.width = cv.height = S;
+  const x = cv.getContext('2d')!;
+  x.translate(S / 2, S / 2);
+  x.fillStyle = 'rgba(255,255,255,.86)';
+  x.textAlign = 'center'; x.textBaseline = 'middle';
+  x.font = `700 ${S * 0.15}px Unbounded, Manrope, sans-serif`;
+  // буквы идут по дуге: у маленького блина строка не помещается
+  const R = S * 0.385, text = [...`${kg} КГ`.replace('.', ',')], w = text.map((c) => x.measureText(c).width), all = w.reduce((a, b) => a + b);
+  for (const a of [0, Math.PI]) {
+    let from = -all / 2;
+    text.forEach((c, i) => { x.save(); x.rotate(a + (from + w[i] / 2) / R); x.fillText(c, 0, -R); x.restore(); from += w[i]; });
+  }
+  return texture(cv);
+}
+/** Надпись в одну строку. */
+function tag(text: string) {
+  const cv = document.createElement('canvas');
+  cv.width = 256; cv.height = 128;
+  const x = cv.getContext('2d')!;
+  x.fillStyle = 'rgba(255,255,255,.86)';
+  x.textAlign = 'center'; x.textBaseline = 'middle';
+  x.font = '700 78px Unbounded, Manrope, sans-serif';
+  x.fillText(text, 128, 66);
+  return texture(cv);
+}
+function texture(cv: HTMLCanvasElement) {
+  const t = new THREE.CanvasTexture(cv);
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.anisotropy = 4;
+  return t;
+}
+
 /** Всё, что собирает этот файл: вид снаряда → сборка. */
-export type HandworkGear = never;
-export const HANDWORK = {};
+export type HandworkGear = LeverBell | Sledgehammer;
+export const HANDWORK = { leverbell, sledgehammer };
