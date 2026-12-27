@@ -9,8 +9,13 @@ import { BENCH, overhead, seated } from './lib/delts-press.mjs';
 import { clear } from './lib/overhead.mjs';
 import { FEET, FRONT, barTrack, barbell, bezier, bradford, step, strict } from './lib/barpress.mjs';
 import { balance, behindDrive, delivery, thruster } from './lib/barpress-lifts.mjs';
+import { ezPress, onRopes } from './lib/barpress-hands.mjs';
 
 const R = 0.014;
+/** Хват за рукоять блока. */
+const HANDLE = 0.0165, held = (fig, log, slant = 14, r = HANDLE) => ({ ...gripFor(fig, r, slant, log), slant });
+/** Нижний ролик справа: чуть позади человека, чтобы трос проходил за предплечьем. */
+const LOWER = (z, x = 0.72) => ({ pulley: [x, 0.31, round(z)], from: V(-x, 0.31, z) });
 /** Повтор начинается внизу: там видно, чем жим отличается от обычного. */
 const LOW = [{ id: 'touch', dur: 0.35 }, { id: 'up', dur: 1.5 }, { id: 'top', dur: 0.4 }, { id: 'down', dur: 2.1 }];
 const LEGS = { rectus_femoris: 0.8, vastus_lateralis: 0.8, vastus_medialis: 0.8, vastus_intermedius: 0.8 };
@@ -108,4 +113,33 @@ export const moves = {
   'n1048': (fig, log) => thruster(fig, log, {
     levels: { rectus_femoris: 1, vastus_lateralis: 1, vastus_medialis: 1, vastus_intermedius: 1, gluteus_maximus: 0.9, deltoid_anterior: 0.9, deltoid_lateral: 0.7, triceps: 0.5, hamstring: 0.4, trapezius_upper: 0.35, serratus_anterior: 0.35, lower_back: 0.3 }, gear: () => [barbell(10)],
   }),
+
+  // EZ-гриф: от бёдер на грудь обратным хватом, оттуда над головой, и так же назад
+  'n989': (fig, log) => ezPress(new Body(fig, { slant: 12 }), log, { feet: FEET, levels: { ...FRONT, forearm: 0.2, brachialis: 0.2 }, gear: () => [{ kind: 'ezbar', plates: [10] }] }),
+
+  // Нижние блоки: рукояти у плеч, трос каждой идёт вниз и чуть назад
+  'n131': (fig, log) => {
+    const feet = { x: 0.16, z: 0, yaw: 12 }, b = stand(new Body(fig, held(fig, log)), { feet, hip: 0.87, lean: 1, spine: 0, neck: 0 }, log), z = b.joint('upper_arm_r').z, { pulley, from } = LOWER(z - 0.3);
+    return onRopes(b, log, { low: [0.175, 0.08, 0.02], top: [0.25, -0.02], bend: 12, pole: [[-0.85, -1, 0.25], [-1, -0.1, 0.35], [-0.75, 0, 0.65]], from, levels: FRONT, gear: (rope) => [{ kind: 'pulleys', pulley, r: HANDLE, rope }] });
+  },
+  'n13': (fig, log) => {
+    const feet = { x: 0.16, z: 0, yaw: 12 }, b = stand(new Body(fig, held(fig, log)), { feet, hip: 0.87, lean: 1, spine: 0, neck: 0 }, log), z = b.joint('upper_arm_r').z, { pulley, from } = LOWER(z - 0.3);
+    return onRopes(b, log, { turns: true, low: [0.175, 0.08, 0.02], top: [0.25, -0.02], bend: 12, pole: [[-0.85, -1, 0.25], [-1, -0.1, 0.35], [-0.75, 0, 0.65]], from, times: { wait: 0.3, up: 1.4, top: 0.4, down: 1.9 }, levels: FRONT, gear: (rope) => [{ kind: 'pulleys', pulley, r: HANDLE, rope }] });
+  },
+
+  // Сидя у спинки: внизу плечи в стороны, предплечья отвесно, наверху рукояти сходятся
+  'n632': (fig, log) => {
+    const bench = { ...BENCH, tilt: 82, back: 0.6 }, b = seated(new Body(fig, held(fig, log)), { bench, neck: 0 }, log), { pulley, from } = LOWER(-0.3);
+    return onRopes(b, log, { low: [0.27, 0.3, 0.03], top: [0.12, -0.03], bend: 14, rise: [0.1, 0.12], out: [0, 0.1], pole: [[-1, -0.06, 0.12], [-1, 0, 0.3], [-0.75, 0, 0.65]], from, levels: FRONT, gear: (rope) => [{ kind: 'pulleys', pulley, r: HANDLE, rope }, benchOf(b, bench)] });
+  },
+
+  // Человек стоит на трубке: она идёт вверх позади рук и сильнее всего натянута наверху
+  'n664': (fig, log) => {
+    const feet = { x: 0.2, z: 0, yaw: 10 }, b = stand(new Body(fig, held(fig, log)), { feet, hip: 0.866, lean: 1, spine: 0, neck: 0 }, log), z = b.arch(feet) - 0.02;
+    const P = b.surface(b.patch('foot', /^(foot|toes)_r/)), out = [];
+    for (let i = 0; i < P.length; i += 3) if (Math.abs(P[i + 2] - z) < 0.012 && P[i + 1] < 0.03) out.push(P[i]);
+    const foot = [round(-Math.min(...out) + 0.004), round(z)];
+    log(`трубка выходит из-под стопы: ${foot.map(cm).join(' ')}`);
+    return onRopes(b, log, { low: [0.175, 0.09, 0.005], top: [0.28, -0.01], bend: 10, pole: [[-0.75, -1, 0.35], [-1, -0.1, 0.42], [-0.75, 0, 0.65]], from: V(-foot[0], 0.012, z), levels: FRONT, strap: 0.17, gear: () => [{ kind: 'standtube', r: 0.0095, rest: 0.62, grip: HANDLE, foot }] });
+  },
 };

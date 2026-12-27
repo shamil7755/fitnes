@@ -21,10 +21,10 @@ const onDelts = (b, up = 0.055) => { const c = shoulders(b); return press(b, b.p
 /** Пальцы между двумя хватами. */
 const blend = (a, c, k) => Object.fromEntries(Object.keys(a).map((n) => [n, Object.fromEntries([...new Set([...Object.keys(a[n]), ...Object.keys(c[n] ?? {})])].map((x) => [x, lerp(a[n][x] ?? 0, c[n]?.[x] ?? 0, k)]))]));
 /** Куда смотрят локти в жиме от груди: вниз и вперёд → в стороны. */
-const elbows = (v, low = V(-0.55, -1, 0.35)) => low.clone().lerp(V(-1, 0, 0.6), step(0, 0.5, v)).lerp(V(-1, 0, 0.1), step(0.45, 1, v));
+export const elbows = (v, low = V(-0.55, -1, 0.35)) => low.clone().lerp(V(-1, 0, 0.6), step(0, 0.5, v)).lerp(V(-1, 0, 0.1), step(0.45, 1, v));
 
 /** Гриф от груди (A) вверх до прямых рук (B): вдоль лица, обходя подбородок и нос. */
-const rise = (A, B, v) => bezier(A, A.clone().add(V(0, 0.14, 0.075)), B.clone().add(V(0, -0.2, 0.075)), B, v);
+export const rise = (A, B, v) => bezier(A, A.clone().add(V(0, 0.14, 0.075)), B.clone().add(V(0, -0.2, 0.075)), B, v);
 /** Доля пути → v, при которой рукоять, локоть и его сгиб идут с ровной скоростью. put(v) ставит руку. */
 function evenly(b, put, N = 60) {
   const table = [[0, 0]];

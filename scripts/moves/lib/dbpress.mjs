@@ -20,12 +20,13 @@ export function solo(b) {
 
 /**
  * Рука s берёт рукоять: w = { p, axis или turn(рука), pole, wrist, k } — всё как для правой руки.
+ * firm — вес места рукояти: больше обычного, если остальные пожелания спорят между собой.
  * free — насколько рукоять уступает предплечью (0 — стоит точно вдоль axis, 1 — всегда поперёк предплечья): гантель в руке чуть наклоняется, а запястье не заламывается вбок.
  */
 export function arm(b, s, w, { iters = 40, stiff = 1, lim, calm } = {}) {
   const side = (v) => (s === 'r' ? v : flip(v)), p = side(w.p), axis = w.axis && side(w.axis), pole = side(w.pole), free = w.free ?? 0.65;
   const across = (h) => { const f = h.wrist.clone().sub(h.elbow).normalize(); return axis.clone().addScaledVector(f, -free * axis.dot(f)).normalize(); };
-  return b.reach(s, (h) => [at(h.hold, p), axis ? along(h.dir, free ? across(h) : axis, w.hard ?? 57) : w.turn(h), elbowTo(h, pole, w.k ?? 160)], { wrist: w.wrist ?? -8, stiff, iters, ...(calm ? { calm } : {}), lim: { hand: [-34, 34], ...lim } });
+  return b.reach(s, (h) => [at(h.hold, p, w.firm), axis ? along(h.dir, free ? across(h) : axis, w.hard ?? 57) : w.turn(h), elbowTo(h, pole, w.k ?? 160)], { wrist: w.wrist ?? -8, stiff, iters, ...(calm ? { calm } : {}), lim: { hand: [-34, 34], ...lim } });
 }
 
 /**
@@ -54,7 +55,7 @@ export const cruise = (r = 0.3) => (k) => { const f = (x) => r * (x ** 3 - x ** 
 /**
  * Рукоять идёт по пути way(v) → { p, axis | turn, pole, wrist } между остановками дороги road; скорость вдоль пути ровная, у остановок — разгон и торможение.
  * range — все места пути; body(v, p) ставит тело, girdle(v) → [вперёд, вверх] — лопатки. from — с какого v начать подбор (там рука просто согнута),
- * begin — место запястья от рукояти и разворот предплечья. one — работает одна правая рука. pace — чем меряется пройденный путь: метры рукояти, градусы локтя
+ * begin — место запястья от рукояти и разворот предплечья (или несколько на выбор). one — работает одна правая рука. pace — чем меряется пройденный путь: метры рукояти, градусы локтя
  * и метры локтя на единицу. quick — быстрое движение, 30 кадров в секунду. Возвращает то же, что cycle.
  */
 export function glide(b, log, { way, body = () => {}, girdle, road, range = [0, 1], from = range[0], begin, levels, gear, grips = 'r', track, stiff = 1, lim, one = false, near, N = 60, pace = [0.3, 60, 0.2], quick = false }) {
@@ -68,11 +69,15 @@ export function glide(b, log, { way, body = () => {}, girdle, road, range = [0, 
   };
   const [lo, hi] = range, grid = (i) => lerp(lo, hi, i / N), i0 = Math.round((from - lo) / (hi - lo) * N), w0 = way(grid(i0)), seen = [];
   const put = (a) => { b.arm.r = { ...a, quat: a.quat.clone() }; if (!one) b.mirror('r', ['arm']); };
-  body(grid(i0), w0.p);
-  b.aimAt('r', w0.p.clone().add(begin.wrist), w0.pole, begin.twist);
-  if (!one) b.mirror('r', ['arm']);
-  for (let i = 0; i < 4; i++) place(grid(i0), 150);
-  const first = b.arm.r;
+  let first, least = Infinity;
+  for (const twist of [begin.twist].flat()) { // кисть может взяться за рукоять не той стороной: если разворотов несколько, остаётся лучший
+    body(grid(i0), w0.p);
+    b.aimAt('r', w0.p.clone().add(begin.wrist), w0.pole, twist);
+    if (!one) b.mirror('r', ['arm']);
+    let e;
+    for (let i = 0; i < 4; i++) e = place(grid(i0), 150).error;
+    if (e < least) { least = e; first = b.arm.r; }
+  }
   for (const go of [1, -1]) {
     put(first);
     for (let i = i0; i >= 0 && i <= N; i += go) { const { error } = place(grid(i), 80), h = b.hand('r'); seen[i] = { v: grid(i), error, h, elbow: b.arm.r.elbow, arm: b.arm.r, text: b.text() }; }
