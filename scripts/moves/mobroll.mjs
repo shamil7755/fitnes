@@ -6,6 +6,7 @@ import { kneesOver, twister } from './lib/breath-twist.mjs';
 import { cycle } from './lib/cycle.mjs';
 import { ankleOver, oneShin, onFlank } from './lib/mobroll.mjs';
 import { YOGA, headAside, heelSlide, kneeCircle, pressUp } from './lib/mobroll-mat.mjs';
+import { cradle, kneePress, pace, rocker } from './lib/mobroll-sit.mjs';
 import { reachLeg, seatRoll } from './lib/rollers2.mjs';
 import { matGear } from './lib/supine.mjs';
 
@@ -64,5 +65,31 @@ export const moves = {
   'n100634': (fig, log) => {
     const M = pressUp(fig, log, { bend: 16, palm: [0.22, 0.02] });
     return cycle(M.b, log, { rhythm: tempo([{ id: 'top', dur: 1.8 }, { id: 'down', dur: 2.4 }, { id: 'touch', dur: 0.6 }, { id: 'up', dur: 2.4 }]), pose: (u) => { M.pose(u, 30); }, levels: { lower_back: 1, triceps: 0.6, abs: 0.3 }, gear: () => [{ kind: 'mat', ...YOGA, length: 1.9, z: -0.09 }] });
+  },
+
+  // Сидя, под коленом валик: бедро напрягается и прижимает колено на пять секунд
+  'n100619': (fig, log) => {
+    const M = kneePress(fig, log), air = tide([[0, 0.1, 0.1], [2, 0.3, 0.6], [4.6, 0, 0.05], [6.3, 0.45, 0.6], [8, 0.1, 0.1]]);
+    return cycle(M.b, log, {
+      rhythm: tempo([{ id: 'hold', dur: 5 }, { id: 'down', dur: 0.9 }, { id: 'touch', dur: 1.2 }, { id: 'up', dur: 0.9 }]),
+      pose: (u, t) => { const { down } = M.pose(u); return { tracks: { air: M.P.air(air(t)), squash: [Math.round(Math.max(0, down) * 1e4) / 1e4] } }; },
+      levels: { 'quadriceps@r': 1, 'tibialis_anterior@r': 0.15 }, gear: () => [matGear(0.22, { length: 1.7 }), M.gear, BREATHING],
+    });
+  },
+
+  // Сидя, руки держат голени: перекат на лопатки и обратно на стопы
+  'n100638': (fig, log) => {
+    const M = rocker(fig, log), ride = (k) => 1.5 * k ** 2 + k ** 3 - 1.5 * k ** 4;
+    return cycle(M.b, log, { rhythm: pace([{ id: 'top', dur: 0.9 }, { id: 'down', dur: 1.7, ease: ride }, { id: 'up', dur: 1.7, ease: (k) => 1 - ride(1 - k) }]), warm: false, pose: (u) => void M.pose(u), levels: { rectus_abdominis: 1, transversus_abdominis: 0.7, obliques: 0.4, lower_back: 0.7, iliacus: 0.4, psoas_major: 0.4 }, gear: () => [matGear(-0.12, { length: 1.7 })] });
+  },
+
+  // Сидя: голень лежит поперёк на двух ладонях и покачивается
+  'n100639': (fig, log) => {
+    const M = cradle(fig, log, { up: 46 }), half = 1.5;
+    return cycle(M.b, log, {
+      rhythm: { total: half * 2, u: () => 1, phases: [{ id: 'hold', from: 0, to: half }, { id: 'top', from: half, to: half * 2 }] },
+      pose: (_, t) => { M.pose(Math.cos((Math.PI * t) / half)); },
+      levels: { 'gluteus_maximus@r': 1, 'piriformis@r': 1, 'deep_hip_rotators@r': 0.8, 'gluteus_medius@r': 0.7, 'adductor_magnus@r': 0.4 }, gear: () => [matGear(0.28, { length: 1.55 })],
+    });
   },
 };
