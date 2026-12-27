@@ -1,7 +1,7 @@
 // Рекорды: вес, повторения с тем же весом, сила (вес на один раз) и сумма за тренировку; у планки — время, у бега — расстояние
 // и темп, у гравитрона — чем меньше помощь, тем лучше. Разминочные подходы не считаются.
 import type { Exercise, WorkSet } from './db';
-import { loadOf } from './kind';
+import { forTime, loadOf } from './kind';
 import { distText, lasts, liftedText, madeBy, massText, repsText, setText } from './say';
 import type { Settings } from './settings';
 
@@ -18,8 +18,8 @@ export function judge(prev: WorkSet[], x: WorkSet, e: Exercise, s: Settings): Fe
   if (x.warm || !old.some((p) => p.date < x.date)) return null;
   const by = madeBy(x, e);
   if (by === 'time') {
-    const best = Math.max(0, ...old.filter((p) => p.weight >= x.weight - EPS).map((p) => p.sec ?? 0));
-    return best && x.sec! > best ? { kind: 'time', text: `${lasts(x.sec!)}, раньше ${lasts(best)}` } : null;
+    const times = old.filter((p) => p.sec && p.weight >= x.weight - EPS).map((p) => p.sec!), fast = forTime(e), best = times.length ? (fast ? Math.min(...times) : Math.max(...times)) : 0;
+    return best && (fast ? x.sec! < best : x.sec! > best) ? { kind: 'time', text: `${lasts(x.sec!)}, раньше ${lasts(best)}` } : null;
   }
   if (by === 'dist') {
     const far = Math.max(0, ...old.map((p) => p.dist ?? 0));
@@ -58,7 +58,7 @@ const best = <T,>(list: T[], of: (x: T) => number): T | undefined => list.reduce
 export function bestsOf(sets: WorkSet[], e: Exercise): Bests {
   const list = sets.filter((x) => !x.warm).sort((a, b) => a.date.localeCompare(b.date) || a.createdAt - b.createdAt), of = (k: string) => list.filter((x) => madeBy(x, e) === k), reps = of('reps'), load = loadOf(e), out: Bests = {};
   const time = of('time'), dist = of('dist');
-  if (time.length) out.time = best(time, (x) => x.sec ?? 0);
+  if (time.length) out.time = best(time, (x) => (forTime(e) ? -(x.sec || Infinity) : (x.sec ?? 0)));
   if (dist.length) { out.dist = best(dist, (x) => x.dist ?? 0); out.pace = best(dist.filter((x) => x.sec && x.dist), (x) => x.dist! / x.sec!); }
   if (!reps.length) return out;
   if (load === 'assist') out.weight = best(reps, (x) => -x.weight * 1000 + x.reps);

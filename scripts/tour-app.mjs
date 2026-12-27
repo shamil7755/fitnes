@@ -21,7 +21,7 @@ await p.goto(url); await p.locator('nav.tabbar').waitFor(); await wait(3000);
 await tour('Главная новичка', 2);
 must(!(await p.getByText('Поднято за 8 недель').count()), 'пустого графика у новичка нет');
 await p.getByText('Начать первую тренировку').tap(); await p.locator('[data-tour=dy-items]').waitFor({ timeout: 40000 }); await wait(); must(await p.getByText('Приседания со штангой на плечах').count() > 0, 'кнопка открывает первый день');
-must(await p.locator('[data-tour=dy-items] .ex-pic img:visible').count() === 3, 'в дне картинки упражнений'); await tour('День', 5);
+must(await p.locator('[data-tour=dy-items] .ex-pic img:visible').count() === 3, 'в дне картинки упражнений'); await p.locator('[data-tour=dy-warm]').waitFor({ timeout: 90000 }); await tour('День', 5);
 // Без записей нет ни итогов, ни графиков, ни рекордов: записываем один подход.
 await p.locator('[data-tour=dy-items] button.item:visible').first().tap(); await p.locator('[data-tour=card-add]:visible').tap(); await wait(1500);
 await tab('Тренировки'); await tour('Тренировки', 5); await item('Всё тело'); await tour('Программа', 4);

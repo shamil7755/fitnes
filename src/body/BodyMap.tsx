@@ -1,5 +1,6 @@
 import { useRef, useState, type PointerEvent } from 'react';
 import { BACK, FRONT, type Poly } from './muscles';
+import { partsOf } from './works';
 import { click } from '../sound';
 
 const COLORS = { on: 'var(--accent)', off: 'var(--dim)', head: 'var(--head)', pick: 'var(--pick)' };
@@ -135,11 +136,12 @@ export function BodyMap({ muscles, size = 160, icon, levels, interactive, info, 
   );
 }
 
-/** Вместо объёмной фигуры, если телефон её не показал: те же мышцы и те же подписи на рисунке. */
+/** Вместо объёмной фигуры, если телефон её не показал: те же мышцы и те же подписи на рисунке. levels — по мышцам объёмной фигуры, как у неё. */
 export function FlatFigure({ levels, info, onPick }: { levels?: Record<string, number>; info?: (part: string) => string | undefined; onPick?: (part: string | null) => void }) {
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-      <BodyMap muscles={[]} levels={levels} size={300} interactive info={info} onPick={onPick} />
+    // Внизу — место под кнопку «Что пора?»: иначе она закрывает пояснение.
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 8, paddingBottom: 46 }}>
+      <BodyMap muscles={[]} levels={levels && partsOf(levels)} size={300} interactive info={info} onPick={onPick} />
       <div className="faint" style={{ fontSize: 12, textAlign: 'center' }}>Объёмная фигура не загрузилась, поэтому здесь рисунок. Обычно помогает открыть дневник заново с интернетом.</div>
     </div>
   );

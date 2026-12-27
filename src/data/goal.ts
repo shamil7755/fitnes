@@ -1,7 +1,7 @@
 // Цель на сегодня: по прошлой тренировке и плану. Сначала прибавляются повторения, а когда верхняя граница взята во всех
 // подходах — вес. После перерыва — легче, на лёгкой неделе — вдвое меньше подходов.
 import type { Exercise, WorkSet } from './db';
-import { bodyShare, loadOf, trackOf } from './kind';
+import { bodyShare, forTime, loadOf, trackOf } from './kind';
 import type { Plan, Span } from './plan';
 import { distText, kilos, lasts, madeBy, massText, repsText, some } from './say';
 import { fromMass, toMass, type Settings } from './settings';
@@ -44,6 +44,7 @@ export function goalOf(e: Exercise, last: WorkSet[], date: string, today: string
   const half = (n: number) => (light ? Math.max(1, Math.ceil(n / 2)) : n);
   if (!done.length) {
     if (!plan || track === 'dist' || !(plan.reps || (track === 'time' && plan.sec))) return null; // план в секундах, а считают повторения — цели нет
+    if (track === 'time' && forTime(e)) return null;
     if (track === 'time') return { sets: Array(half(plan.sets)).fill({ reps: 0, weight: 0, sec: plan.sec?.lo ?? 30 }), head: `Первый раз: держите ${lasts(plan.sec?.lo ?? 30)}.`, text: 'Закончите чуть раньше, чем поедет техника, — дальше будем прибавлять.' };
     const r = plan.reps!, span = r.lo === r.hi ? repsText(r.lo) : `${r.lo}–${repsText(r.hi)}`;
     return { sets: Array(half(plan.sets)).fill({ reps: r.lo, weight: 0 }), head: load === 'body' ? `Первый раз: ${span}.` : 'Первый раз: подберите вес.', text: load === 'body' ? 'Делайте чисто и оставьте 1–2 повторения в запасе. Не выходит — возьмите вариант полегче.' : `Нужен такой, с которым выйдет ${span} и останется ещё 2 в запасе.` };
@@ -55,6 +56,10 @@ export function goalOf(e: Exercise, last: WorkSet[], date: string, today: string
     if (light) return { sets: [{ reps: 0, weight: 0, dist: far }], head: `Лёгкая неделя: ${distText(far, s)} в спокойном темпе.`, text: 'Без рекордов: усталость должна уйти.' };
     const x = done.reduce((a, b) => ((b.dist ?? 0) > (a.dist ?? 0) ? b : a)), want = plan?.dist && plan.dist > (x.dist ?? 0) * 1.02 ? plan.dist : undefined;
     return { sets: [{ reps: 0, weight: 0, dist: want ?? x.dist, sec: want ? undefined : x.sec }], head: want ? `Цель на сегодня: ${distText(want, s)}.` : x.sec ? `Цель: ${distText(x.dist!, s)} быстрее, чем за ${lasts(x.sec)}.` : `Цель: больше, чем ${distText(x.dist!, s)}.`, text: 'Прибавляйте понемногу: до 10 % в неделю.' };
+  }
+  if (by === 'time' && forTime(e)) {
+    const best = Math.min(...done.map((x) => x.sec || Infinity));
+    return { sets: fill((x) => ({ reps: 0, weight: x.weight, sec: x.sec })), head: light ? 'Лёгкая неделя: без рекордов.' : `Цель: быстрее, чем за ${lasts(best)}.`, text: light ? 'Сделайте в спокойном темпе.' : 'Начните ровно, ускоряйтесь к концу.' };
   }
   if (by === 'time') {
     const top = plan?.sec?.hi ?? Infinity, low = Math.min(...done.map((x) => x.sec ?? 0)), step = low >= 120 ? 15 : low >= 60 ? 10 : 5;

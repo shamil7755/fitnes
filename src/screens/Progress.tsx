@@ -5,7 +5,7 @@ import { db, type Exercise, type WorkSet } from '../data/db';
 import { useBook, type Book } from '../data/book';
 import { groupById, GROUPS, iconGroup } from '../data/catalog';
 import { addDays, fullDate, today } from '../data/dates';
-import { loadOf, trackOf, type Track } from '../data/kind';
+import { forTime, loadOf, trackOf, type Track } from '../data/kind';
 import { lifted } from '../data/lift';
 import { bestsOf, judge, power } from '../data/records';
 import { clock, distText, lasts, liftedText, lineOf, madeBy, massText, repsText, setShort, setText } from '../data/say';
@@ -69,7 +69,7 @@ function metricsOf(d: Done, by: Track, book: Book, s: Settings): Metric[] {
   const MOST = 'за одну тренировку', BEST = 'лучший подход';
 
   if (by === 'time') return [
-    { id: 'best', name: 'Лучший подход', of: top((x) => x.sec!, (x) => x.sec!, (x) => setShort(x, ex, s), (x) => !!x.sec), say: lasts, time: true, mate: 'total', tile: BEST },
+    { id: 'best', name: 'Лучший подход', of: top((x) => (forTime(ex) ? -x.sec! : x.sec!), (x) => x.sec!, (x) => setShort(x, ex, s), (x) => !!x.sec), say: lasts, time: true, about: forTime(ex) ? 'Здесь чем меньше времени, тем лучше.' : undefined, mate: 'total', tile: BEST },
     { id: 'total', name: 'Всего', of: (day) => { const v = sum(day, (x) => x.sec ?? 0); return whole(v, lasts(v)); }, say: lasts, time: true, mate: 'best', tile: MOST },
   ];
   if (by === 'dist') {

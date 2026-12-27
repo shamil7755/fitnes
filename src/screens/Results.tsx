@@ -5,7 +5,7 @@ import { groupById } from '../data/catalog';
 import { addDays, fullDate, iso, parseIso, today, weekday } from '../data/dates';
 import type { Exercise, WorkSet } from '../data/db';
 import { groupSets, kgOf, mainGroups, trained, type Trained } from '../data/history';
-import { loadOf } from '../data/kind';
+import { forTime, loadOf } from '../data/kind';
 import { bestsOf, judge, power, type Feat } from '../data/records';
 import { distText, lasts, liftedText, lineOf, madeBy, massText, repsText, setsText, setText, some } from '../data/say';
 import { fmt, useSettings, type Settings } from '../data/settings';
@@ -181,11 +181,12 @@ function compare(e: Exercise, now: WorkSet[], was: WorkSet[], s: Settings, when:
     const t = sum(a, (x) => x.sec ?? 0), u = sum(b, (x) => x.sec ?? 0), known = [...a, ...b].every((x) => x.sec) && Math.abs(t - u) >= 1;
     return { kind: 'pace', good: t < u, was: one ? `${when} ${setText(b[0], e, s)}` : known ? `всего ${lasts(t)}, ${when} ${lasts(u)}` : `всего ${distText(n, s)}, ${when} ${distText(m, s)}`, badge: known && !hide(t < u) ? mark(t - u, lasts(Math.abs(t - u))) : undefined };
   }
+  const fast = by === 'time' && forTime(e), up = fast ? d < 0 : d > 0; // «на время»: меньше — лучше
   const say = (v: number) => (by === 'dist' ? distText(v, s) : by === 'time' ? lasts(v) : fmt(v)), far = (v: number) => (s.distance === 'km' && n >= 1000 ? `${fmt(v / 1000, 2)} км` : distText(v, s));
   return {
-    kind: by, good: d > 0,
-    was: d && hide(d > 0) ? full(b) : A.sets.length < a.length || B.sets.length < b.length ? full(B.sets) : one ? `${when} ${by === 'reps' ? repsText(m) : setText(b[0], e, s)}` : `всего ${say(n)}, ${when} ${say(m)}`,
-    badge: d && !hide(d > 0) ? mark(d, by === 'dist' ? far(Math.abs(d)) : by === 'time' ? lasts(Math.abs(d)) : `${fmt(Math.abs(d))} повт`) : undefined,
+    kind: fast ? 'pace' : by, good: up,
+    was: d && hide(up) ? full(b) : A.sets.length < a.length || B.sets.length < b.length ? full(B.sets) : one ? `${when} ${by === 'reps' ? repsText(m) : setText(b[0], e, s)}` : `всего ${say(n)}, ${when} ${say(m)}`,
+    badge: d && !hide(up) ? mark(d, by === 'dist' ? far(Math.abs(d)) : by === 'time' ? lasts(Math.abs(d)) : `${fmt(Math.abs(d))} повт`) : undefined,
   };
 }
 
@@ -194,7 +195,7 @@ function compare(e: Exercise, now: WorkSet[], was: WorkSet[], s: Settings, when:
 const RANK: Record<Feat['kind'], number> = { weight: 4, reps: 3, time: 3, dist: 3, pace: 2, power: 1 };
 /** Самый важный рекорд упражнения за день: вес важнее повторений, времени и расстояния, а они — силы. old — подходы прежних дней. */
 function topFeat(old: WorkSet[], work: WorkSet[], e: Exercise, s: Settings) {
-  const size = (k: Feat['kind'], x: WorkSet) => (k === 'time' ? x.sec! : k === 'dist' ? x.dist! : k === 'pace' ? x.dist! / x.sec! : k === 'power' ? power(x.reps, x.weight) : x.reps + 1000 * (loadOf(e) === 'assist' ? -x.weight : x.weight));
+  const size = (k: Feat['kind'], x: WorkSet) => (k === 'time' ? (forTime(e) ? -x.sec! : x.sec!) : k === 'dist' ? x.dist! : k === 'pace' ? x.dist! / x.sec! : k === 'power' ? power(x.reps, x.weight) : x.reps + 1000 * (loadOf(e) === 'assist' ? -x.weight : x.weight));
   let top: (Feat & { x: WorkSet }) | undefined;
   for (const x of work) {
     const f = judge(old, x, e, s);

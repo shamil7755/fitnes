@@ -20,7 +20,7 @@ import { setSettings, useSettings } from '../data/settings';
 import { fullDate } from '../data/dates';
 import { goalOf, working, type Aim } from '../data/goal';
 import { isLight } from '../data/light';
-import { loadOf, trackOf } from '../data/kind';
+import { forTime, loadOf, trackOf } from '../data/kind';
 import { parsePlan } from '../data/plan';
 import { onBar, type Step } from '../data/plates';
 import { bestsOf, judge } from '../data/records';
@@ -38,7 +38,7 @@ import './card.css';
 const DAYS = 10;
 
 /** Подход целиком не хуже цели: повторения, вес (у гравитрона — помощь), время, расстояние. */
-const reached = (x: WorkSet, a: Aim, assist: boolean) => (a.dist ? (x.dist ?? 0) >= a.dist * 0.99 && (!a.sec || (x.sec ?? Infinity) <= a.sec) : a.sec ? (x.sec ?? 0) >= a.sec : x.reps >= a.reps && (assist ? x.weight <= a.weight + 0.1 : x.weight >= a.weight - 0.1));
+const reached = (x: WorkSet, a: Aim, e: Exercise) => (a.dist ? (x.dist ?? 0) >= a.dist * 0.99 && (!a.sec || (x.sec ?? Infinity) <= a.sec) : a.sec ? (forTime(e) ? (x.sec || Infinity) < a.sec : (x.sec ?? 0) >= a.sec) : x.reps >= a.reps && (loadOf(e) === 'assist' ? x.weight <= a.weight + 0.1 : x.weight >= a.weight - 0.1));
 
 /** Засечь время подхода: пять секунд, чтобы встать в положение, дальше счёт; «Стоп» ставит время на барабан. aim — когда подать сигнал. */
 function TimeIt({ aim, onDone }: { aim?: number; onDone: (sec: number) => void }) {
@@ -163,7 +163,7 @@ export function ExerciseLog({ id, dayId, itemId }: { id: number; dayId?: number;
   for (const x of sets) byDate.set(x.date, [...(byDate.get(x.date) ?? []), x]);
   const history = [...byDate.entries()].reverse(), marks = new Set(Object.values(bests).flatMap((x) => ('id' in x ? [x.id] : 'x' in x ? [x.x.id] : [])));
   const top = bests.weight ?? bests.time ?? bests.dist ?? bests.reps, target = mine.weight ?? ((on ? aim.weight : 0) || v.weight), canWarm = by === 'reps' && load === 'weight';
-  const met = ready && !!goal && goal.sets.every((x, k) => today[k] && reached(today[k], x, load === 'assist'));
+  const met = ready && !!goal && goal.sets.every((x, k) => today[k] && reached(today[k], x, ex));
   const tiles = last.slice(0, last.length > 6 ? 5 : 6), notes = last.filter((x) => x.comment).slice(-2);
   const how = by === 'time' ? 'Наберите время' : by === 'dist' ? 'Наберите расстояние и время' : load === 'body' ? 'Наберите повторения' : 'Наберите повторения и вес';
 
@@ -216,7 +216,7 @@ export function ExerciseLog({ id, dayId, itemId }: { id: number; dayId?: number;
             {canWarm ? <button className="link" data-tour="card-warm" onClick={() => (click('tick'), setTool('warm'))}><Icon name="plates" size={20} />Разминка</button> : <span className="muted" style={{ fontSize: 13 }}>Дата подхода</span>}
           </div>
           <SetWheels ex={ex} by={by} value={v} put={({ rpe: r, ...p }) => { if (r !== undefined) setRpe(r); if (Object.keys(p).length) setMine((m) => ({ ...m, ...p })); }} />
-          {by === 'time' && <TimeIt aim={aim?.sec} onDone={(sec) => setMine((m) => ({ ...m, sec }))} />}
+          {by === 'time' && <TimeIt aim={forTime(ex) ? undefined : aim?.sec} onDone={(sec) => setMine((m) => ({ ...m, sec }))} />}
           <input className="input" data-tour="card-comment" placeholder="Комментарий" aria-label="Комментарий" value={comment} onChange={(e) => setComment(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && e.currentTarget.blur()} />
           <button ref={addButton} className="btn add" data-tour="card-add" onAnimationEnd={(e) => e.currentTarget.classList.remove('pulse')} onClick={add} disabled={emptyEntry(by, v)}>
             <Icon name="plus" size={21} />{ready ? 'Записать подход сверх плана' : `Записать подход${need > 1 ? ` ${count + 1} из ${need}` : count ? ` ${count + 1}` : ''}`}
