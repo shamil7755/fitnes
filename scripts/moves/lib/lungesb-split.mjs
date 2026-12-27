@@ -1,5 +1,5 @@
 // Выпады, в которых стопы не шагают: сплит-присед на месте, прыжки со сменой ног под грифом машины Смита; и выпад в сторону.
-import { V, deg, lerp, s5, tempo } from './kit.mjs';
+import { V, deg, lerp, tempo } from './kit.mjs';
 import { SIDES, cm, flip } from './body.mjs';
 import { cycle } from './cycle.mjs';
 import { FPS, curve, leap, loop, rise } from './jumps-air.mjs';

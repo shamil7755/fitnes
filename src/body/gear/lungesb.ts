@@ -39,7 +39,7 @@ function mast(k: Kit, g: TrxFoot) {
 
 /** Мягкая лента вдоль path: width — вдоль стопы, внутренняя сторона лежит на самих точках. */
 function cradle(path: [number, number][], width: number, thick: number) {
-  const n = path.length, out = path.map((p, i) => { // нормаль наружу, от стопы
+  const n = path.length, out = path.map((_, i) => { // нормаль наружу, от стопы
     const a = path[Math.max(0, i - 1)], b = path[Math.min(n - 1, i + 1)], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
     return [(b[1] - a[1]) / l, -(b[0] - a[0]) / l];
   });
