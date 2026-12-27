@@ -75,7 +75,7 @@ export const moves = {
 
   // Стопа поднята, носок смотрит вниз: опора — две ладони и одна стопа. Потом — другая нога
   'n1189': (fig, log) => {
-    const H = palm(fig, log, 8), b = new Prone(fig, { hand: H, feet: { x: 0.1 } }), spot = placed(H, 0.29, 1.142);
+    const H = palm(fig, log, 8), b = new Prone(fig, { hand: H, feet: { x: 0.125 } }), spot = placed(H, 0.29, 1.142);
     const body = (at, u, up) => { b.blades(lerp(...BLADES, u)); b.lay({ at, raise: { r: up }, high: 0.085, point: 80 }); };
     const top = level(b, (at) => body(at, 1, 0), { z: TOP, spot, bend: 7 }), low = level(b, (at) => body(at, 0, 1), { z: LOW, gap: 0.04 });
     const pose = (u, up) => { body(low.clone().lerp(top, u), u, up); b.props(spot); };
