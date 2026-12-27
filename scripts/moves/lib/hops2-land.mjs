@@ -12,7 +12,7 @@ import { LOOSE, ease, hullOf, mover, nearBox, swingArm, tracks, trunk, under } f
  */
 export function weigh(b, { T, plants: own, posture, x, z, marks, height, load, hits = [], meet = 0.15, rounds = 6, fps = 60 }) {
   const E = 1 / 2000, slow = (t) => { const h = hits.find((e) => Math.abs(t - e - E) < 1e-6); return h === undefined ? t : h + E * meet; }; // так mover меряет скорость сразу после касания
-  const plants = Object.fromEntries(Object.entries(own).map(([k, l]) => [k, l.map((p) => ({ ...p, heel: (t) => p.heel(slow(t)) }))]));
+  const plants = Object.fromEntries(Object.entries(own).map(([k, l]) => [k, l.map((p) => ({ ...p, heel: (t) => (typeof p.heel === 'function' ? p.heel(slow(t)) : p.heel ?? 0) }))]));
   const mod = (t) => ((t % T) + T) % T, n = Math.round(T * fps);
   let h = Object.fromEntries(marks.map((m) => [m.id, m.y])), y = height(h), now = null, M, rel = () => V(0, 0.05, 0.03);
   const com = (t) => V(x(t), now !== null && Math.abs(t - now[0]) < 1e-7 ? now[1] : y(t), z(t)), fresh = () => { const r = rel; return mover(b, { period: T, plants, hips: (t) => com(mod(slow(t))).sub(r(mod(slow(t)))), posture: (t) => posture(slow(t)) }); };

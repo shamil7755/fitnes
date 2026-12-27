@@ -9,6 +9,9 @@ import { CALVES, QUADS, heels, riding, vertical } from './lib/hops2-jump.mjs';
 import { runUp } from './lib/hops2-runup.mjs';
 import { stepDown } from './lib/hops2-land.mjs';
 import { kneesToSquat } from './lib/hops2-knees.mjs';
+import { bosuStand } from './lib/hops2-bosu.mjs';
+import { ballBalance } from './lib/hops2-ball.mjs';
+import { airplane, bellCircles } from './lib/hops2-bell.mjs';
 
 export const moves = {
   // Прыжок с быстрым подседом и махом рук: руки назад — вперёд — вверх
@@ -108,4 +111,16 @@ export const moves = {
 
   // Из положения на коленях — рывком в присед: без штанги, руки помогают махом; потом встать и опуститься на колени по одной ноге
   'n403': (fig, log) => kneesToSquat(fig, log, { levels: { ...QUADS, gluteal: 1, hamstring: 0.6, lower_back: 0.4, front_deltoids: 0.3 } }),
+
+  // Стойка на одной ноге на полусфере BOSU: шаг вверх, колено поднято, купол чуть ходит под стопой, шаг назад на пол
+  'n1645': (fig, log) => bosuStand(fig, log, { 'soleus@r': 0.8, 'gastrocnemius_medial@r': 0.8, 'gastrocnemius_lateral@r': 0.8, 'tibialis_anterior@r': 0.8, 'fibularis_longus@r': 0.8, 'gluteus_medius@r': 0.8, 'gluteus_minimus@r': 0.6, 'quadriceps@r': 0.5, abs: 0.4 }),
+
+  // Лицом вниз на фитболе: руки шагают вперёд, мяч катится под животом, ноги поднимаются в линию с корпусом
+  'n218': (fig, log) => ballBalance(fig, log, { gluteal: 1, lower_back: 0.9, hamstring: 0.5 }),
+
+  // «Самолёт» на правой ноге: корпус наклонён, левая нога сзади в линию, таз раскрывается влево и закрывается, гиря висит отвесно
+  'n1606': (fig, log) => airplane(fig, log, { 'gluteal@r': 1, 'deep_hip_rotators@r': 0.8, 'hamstring@r': 0.5, lower_back: 0.45 }),
+
+  // Гиря по кругу вокруг корпуса, стоя на правой ноге: спереди и сзади её держат обе руки, на боках — одна
+  'n1669': (fig, log) => bellCircles(fig, log, { 'gluteus_medius@r': 1, 'gluteus_minimus@r': 0.8, 'soleus@r': 0.8, 'gastrocnemius_medial@r': 0.8, 'gastrocnemius_lateral@r': 0.8, 'fibularis_longus@r': 0.8, 'tibialis_anterior@r': 0.8, abs: 0.45, forearm: 0.4 }),
 };
