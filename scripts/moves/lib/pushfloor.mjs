@@ -238,7 +238,7 @@ export function film(b, log, { dur, pose, phases, levels, gear, extra = {}, rest
   if (Math.abs(from - total) > 1e-3) throw new Error(`отрезки — ${from.toFixed(3)} с, а повтор — ${total.toFixed(3)} с`);
   log(`кадров ${N}, повтор ${total.toFixed(2)} с, самый резкий сдвиг ${jump.toFixed(1)} мм (${where})`);
   // пути грифа и рукоятей приложение знает по именам (как в cycle.mjs), остальные лежат в tracks
-  const names = [...new Set(rows.flatMap((r) => Object.keys(r)))], known = names.filter((k) => ['bar', 'lever', 'grip', 'gripL'].includes(k)), more = names.filter((k) => !known.includes(k)), take = (l) => Object.fromEntries(l.map((k) => [k, rows.map((r) => r[k])]));
+  const names = [...new Set(rows.flatMap((r) => Object.keys(r)))], known = names.filter((k) => ['bar', 'lever', 'grip', 'gripL'].includes(k)), more = names.filter((k) => !known.includes(k)), take = (l) => Object.fromEntries(l.map((k) => [k, frames.map((_, i) => rows[i % rows.length][k])])); // во второй половине повтора путь тот же: снаряд стоит посередине
   return { frames, tempo: { total, phases: spans }, extra: { ...(fps === FPS ? {} : { fps }), ...take(known), levels, ...(more.length ? { tracks: take(more) } : {}), gear: gear(frames), ...extra } };
 }
 /**
