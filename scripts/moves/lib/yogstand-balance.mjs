@@ -103,7 +103,7 @@ export const moonBow = (fig, log) => {
   if (side.y < 0) side.negate();
   const at = b.joint('foot_r').lerp(b.joint('toes_r'), 0.45);
   held = lay(b, 'r', { host: /^(foot|toes|shin)(_ease\d)?_r/, to: at.addScaledVector(side, 0.035), n: side, dir: free.up.clone().addScaledVector(free.toe, -0.2), hold: 'foot_r', pole: poleR, flex: [40, 45], thumb: [10, 40, 20], wrist: 0, tries: [0, -20, 20], near: [0.08, 0.08, 0.08] }, log);
-  for (const x of [0, 0.2, CATCH]) { stand(x, 0, 14); const r = arm(b, 'r', held.follow(), poleR, log, `${x}`); report(b, log, `${x}`, [main, free.leg], 'l'); log(`колено ${bend.toFixed(0)}, крен ${roll.toFixed(1)}, мимо ${r.miss.toFixed(1)}`); }
+  for (const x of [0, 0.2, CATCH]) { for (let i = 0; i < 4; i++) { stand(x, 0, 14); arm(b, 'l', palm, poleL); arm(b, 'r', held.follow(), poleR); } const r = arm(b, 'r', held.follow(), poleR, log, `${x}`); report(b, log, `${x}`, [main, free.leg], 'l'); log(`колено ${bend.toFixed(0)}, крен ${roll.toFixed(1)}, мимо ${r.miss.toFixed(1)}`); }
   caught = bend; take = armState(b, 'r');
   const pose = (t) => {
     const { out, breath } = state(t);
@@ -161,7 +161,7 @@ export const revolvedMoon = (fig, log) => {
   HIGH = hold; LOW = low;
   // правая рука опускается через сторону: локоть сгибается, кисть обходит бок
   b.fingers.r = longHand.fingers;
-  for (let i = 0; i < 6; i++) { stand(0, 0, 20); rise(); } // рука тоже весит: корпус и рука сходятся вместе
+  for (let i = 0; i < 6; i++) { stand(0, 0, 20); rise(); arm(b, 'l', palm, poleL); } // рука тоже весит: корпус и рука сходятся вместе
   const skyward = armState(b, 'r');
   b.setArm('r', { abduction: 70, flexion: -12, elbow: 62, supination: -50, hand: -6 }); const aside = armState(b, 'r');
   const pose = (t) => {

@@ -2,7 +2,7 @@
 import { Body } from './body.mjs';
 import { dress, openHand } from './hands.mjs';
 import { FORE, THIGH, UPPER, apart, between as gap, fit, kneelOn, on as along, onFloor, prayer, shinSpot, strain } from './still-yogaa.mjs';
-import { F, SIDES, V, X, Y, Z, arc, arm, armSpan, armState, between, bothSides, chest, cm, cycle, hump, inLine, leaving, legSpan, lerp, longHand, own, pace, part, posture, quads, rad, report, stance, stride, yogaMat } from './yogstand.mjs';
+import { F, SIDES, V, X, arc, arm, armSpan, armState, between, bothSides, chest, cm, cycle, hump, inLine, leaving, legSpan, lerp, longHand, own, pace, part, posture, quads, rad, report, stance, stride, yogaMat } from './yogstand.mjs';
 
 /**
  * Скрутка вправо с ладонями у груди: левый локоть упёрт снаружи в правое колено. legs() ставит ноги и таз.

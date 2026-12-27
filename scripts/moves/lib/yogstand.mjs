@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { V, deg, lerp, rad, round, s5, tempo } from './kit.mjs';
 import { SIDES, X, Y, Z, cm, flip, flipQ, other, sign } from './body.mjs';
 import { cycle } from './cycle.mjs';
+import { track } from './flow-keys.mjs';
 import { armTo, bones, wristOf } from './flow-limbs.mjs';
 import { MAT, arc, armSpan, armState, between, chest, footTurn, holding, inLine, leaving, legSpan, longHand, part, stance, yogaMat } from './asana-pose.mjs';
 
@@ -80,6 +81,14 @@ export function swerve(b, s, A, C, B, k) {
   between(b, s, C, B, k); const q = armState(b, s);
   return between(b, s, p, q, k);
 }
+/** Рука плавно проходит вдоль нескольких положений (снимки armState): k = 0 — первое, 1 — последнее, к промежуточным только тянется. */
+export function glide(b, s, states, k) {
+  let list = states;
+  while (list.length > 1) list = list.slice(1).map((B, i) => { between(b, s, list[i], B, k); return armState(b, s); });
+  return between(b, s, list[0], list[0], 0);
+}
+/** Плавный ход чисел через точки [[доля 0…1, [числа]], …]: в начале и в конце — остановка, промежуточные проходятся не останавливаясь. */
+export const course = (keys) => track(keys.map(([at, v], i) => ({ from: at, to: at, v, via: i > 0 && i < keys.length - 1 })), 3);
 /** Рука s по направлениям в осях груди: aim — от плеча к запястью, m — куда сгибается локоть, bend — на сколько; twist и straight — как в inLine. */
 export const reachOut = (b, s, aim, m, o = {}) => { const C = chest(b); return inLine(b, s, C.dir(own(s, aim)), C.dir(own(s, m)), o); };
 /** Пальцы между двумя наборами углов: k = 0 — A, 1 — B. */

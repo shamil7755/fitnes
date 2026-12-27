@@ -90,13 +90,13 @@ export const reverseWarrior = (fig, log) => {
 // Ноги как в воине I; корпус наклонён внутрь от переднего колена, макушка к полу, руки в замке подняты над спиной. Выход — корпус поднимается, замок остаётся за спиной
 export const humbleWarrior = (fig, log) => {
   const b = new Body(fig), rhythm = pace({ hold: 3, out: 2.4, rest: 0.4, back: 2.4 }), state = leaving(rhythm), C = clasp(fig), memo = {};
-  const DOWN = { pitch: 105, yaw: 12.5, flex: [4, 5, 5, 4, 3], side: 2, nod: 5, girdle: [-16, 2] }, HIGH = { pitch: 9, yaw: 7, flex: [-4, -4, -4, -3, -3], turn: -1, nod: -1, girdle: [-9, -2] };
+  const DOWN = { pitch: 105, yaw: 12.5, flex: [4, 5, 5, 4, 3], side: 2, nod: 5, girdle: [-16, 2] }, HIGH = { pitch: 9, yaw: 7, flex: [-4, -4, -4, -3, -3], turn: -1, nod: -1, girdle: [-16, -2] };
   const S = stride(b, { bend: 82, straight: 4, front: { x: 0.24, yaw: 10, pole: V(-0.24, 0, 1) }, back: { x: 0.19, yaw: 38 }, trunk: () => posture(b, DOWN) }, log);
   let legs, aside = 0.1; // таз сдвинут к передней ноге: центр тяжести остаётся между стопами
   const pose = (t) => {
     const { out, breath } = state(t), k = part(out, 0, 1);
     posture(b, DOWN, HIGH, k, { yaw: part(out, 0.35, 1), nod: part(out, 0.2, 1) }, breath);
-    b.spine.side_bend = b.spine.side_bend.map((v) => v + 2.4 * hump(out, 0, 0.7)); // поднимаясь, корпус обходит бедро
+    b.spine.side_bend = b.spine.side_bend.map((v) => v + 3 * hump(out, 0, 0.7)); b.yaw += 6 * hump(out, 0, 0.7); // поднимаясь, корпус обходит бедро
     const over = lerp(-0.056, -0.025, k);
     for (let i = 0; i < 6; i++) { legs = S.set(82, 4, aside); aside -= over - b.com().x; }
     const G = chest(b), a = rad(lerp(62, 30, part(out, 0, 0.9))), d = G.dir(V(0, -Math.cos(a), -Math.sin(a))), x = G.dir(X);
