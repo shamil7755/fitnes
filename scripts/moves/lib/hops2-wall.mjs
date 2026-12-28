@@ -1,15 +1,16 @@
 // Броски медбола в стену: присед с мячом у груди, толчок ногами и руками, мяч летит в метку и обратно по настоящим дугам, ловля сразу уходит в следующий присед.
 import * as THREE from 'three';
 import { V, lerp, round, tempo } from './kit.mjs';
-import { Body, along, at as near3, cm, elbowTo } from './body.mjs';
+import { Body, cm } from './body.mjs';
 import { curve, loop } from './jumps-air.mjs';
-import { armOf, carry, facingHand, offWall, onSphere } from './balls.mjs';
+import { carry, facingHand, offWall, onSphere } from './balls.mjs';
+import { armTo, wristOf } from './flow-limbs.mjs';
 import { ease, hullOf, mover, tracks, trunk, under } from './plyo-body.mjs';
 import { clamped } from './walks-drill.mjs';
 
 /** Время считается от броска: в 0 мяч уходит из рук; показ начинается двумя кадрами позже — руки уже вытянуты, мяч летит к метке. mark — высота метки, wall — где стена. */
 export function wallBall(fig, log, levels, { T = 2.6, R = 0.17, kg = 6, wall = 0.8, mark = 2.7 } = {}) {
-  const LOW = 1.74, GO = 1.88, SOFT = 0.37, PUSH = T - 0.47, FROM = V(0, 2.1, 0.33), INTO = V(0, 1.87, 0.35), KEEP = 0.72, START = 2 / 30;
+  const LOW = 1.74, GO = 1.88, SOFT = 0.37, PUSH = T - 0.47, FROM = V(0, 2.06, 0.33), INTO = V(0, 1.87, 0.35), KEEP = 0.72, START = 2 / 30;
   const hand = onSphere(fig, R, {}, log), b = new Body(fig, { grip: hand.grip, offset: hand.offset });
   // полёт: время подбирается так, чтобы середина мяча пришла точно в метку
   let CATCH = 0.74, out, back;
@@ -44,30 +45,26 @@ export function wallBall(fig, log, levels, { T = 2.6, R = 0.17, kg = 6, wall = 0
     return wait(t);
   };
   // пока мяч летит, кисти провожают его, ждут и начинают опускаться вместе с ним
-  const wait = (t) => WAIT.at(t), WAIT = carry(0, FROM, out.v0.clone().multiplyScalar(0.3), CATCH, INTO, back.v1.clone().multiplyScalar(0.3), [[0.13, FROM.clone().add(V(0, 0.035, 0.045))], [CATCH - 0.22, INTO.clone().add(V(0, 0.09, 0.01))]]);
+  const wait = (t) => WAIT.at(t), WAIT = carry(0, FROM, out.v0.clone().multiplyScalar(0.3), CATCH, INTO, back.v1.clone().multiplyScalar(0.3), [[0.13, FROM.clone().add(V(0, 0.014, 0.03))], [CATCH - 0.22, INTO.clone().add(V(0, 0.09, 0.01))]]);
   const open = curve([[0, 0, 0], [0.16, 0.022, 0], [CATCH - 0.2, 0.022, 0], [CATCH, 0, 0]]);
-  const mix = (p, q, k) => p.clone().lerp(q, k), palm = [V(0.8, 0.5, 0.3), V(0.72, 0.5, 0.48)], fingers = [V(-0.1, 0.5, 0.85), V(-0.35, 0.9, 0)];
-  // кисть скользит по мячу: место — точно, поворот — насколько удобно запястью; начинает с прошлого кадра
-  let was;
-  const take = (c, dir, n, pole) => {
-    const side = { protraction: b.arm.r.protraction, elevation: b.arm.r.elevation };
-    const solve = (k) => { let r; for (let i = 0; i < k; i++) r = b.reach('r', (h) => [near3(h.hold, c, 3000), along(h.dir, dir, 8), along(h.palm, n, 8), elbowTo(h, pole, 12), h.a.deviation * 0.12], { wrist: -22, stiff: 1.5, calm: 0.02, lim: { elbow: [9, 150], hand: [-68, 40], deviation: [-22, 28] }, iters: 60 }); return r.error; };
-    if (was) { b.arm.r = { ...was, ...side, fixed: undefined }; solve(1); } else {
-      let best;
-      for (const [flexion, abduction, elbow, supination] of [[30, 20, 110, -80], [60, 20, 100, -110], [150, 15, 30, -90], [160, 15, 20, -130], [120, 25, 60, -60]]) {
-        b.setArm('r', { flexion, abduction, rotation: -15, elbow, supination, hand: -20, deviation: 0, ...side });
-        const error = solve(4);
-        if (!best || error < best.error) best = { error, arm: { ...b.arm.r, quat: b.arm.r.quat.clone() } };
-      }
-      b.arm.r = best.arm;
+  // рука считается без подбора: ладонь лежит на мяче сбоку и чуть снизу, пальцы продолжают предплечье, а локоть смотрит туда, куда ему сказано: у груди — вниз и чуть наружу,
+  // над головой — вперёд и наружу. Поэтому локти всё время под кистями, на ширине плеч, и не сходятся
+  const palm = [V(0.93, 0.27, 0.2), V(0.84, 0.36, 0.4)], own = b.holds.r, joint = own.at.clone(), basis = (x, y) => new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(x, y, x.clone().cross(y)));
+  const face = (n, fingers) => { const [x, y] = facingHand('r', n, fingers); return basis(x, y).multiply(own.frame.clone().invert()); };
+  const take = (c) => {
+    let ahead = V(0, 1, 0.3), r;
+    for (let i = 0; i < 12; i++) {
+      const S = b.joint('upper_arm_r'), up = Math.atan2(c.y - 0.12 - S.y, c.z - 0.06 - S.z), k = ease((up + 0.75) / 2.1), q = face(palm[0].clone().lerp(palm[1], k), ahead), p = c.clone().sub(joint.clone().applyQuaternion(q));
+      b.arm.r = { ...b.arm.r, protraction: lerp(4, 7, k), elevation: lerp(0, 14, k) };
+      r = armTo(b, 'r', { p, q, pole: V(-lerp(0.12, 0.34, k), -Math.cos(up), Math.sin(up)) }, { straight: 9 });
+      ahead = p.clone().sub(b.joint('forearm_r')).normalize();
     }
-    const a = b.arm.r;
-    was = { ...armOf(b, 'r'), hand: a.hand, deviation: a.deviation };
+    return r;
   };
+  let miss = 0;
   const arms = (t) => {
-    const c = held(t), k = ease((c.y - b.joint('spine_05').y - up) / 0.6), [along_, n] = facingHand('r', mix(...palm, k), mix(...fingers, k));
-    b.arm.r = { ...b.arm.r, protraction: lerp(4, 7, k), elevation: lerp(0, 14, k) };
-    take(c.clone().add(V(-(t < CATCH ? open(t) : 0), 0, 0)), along_, n, V(lerp(-0.35, -0.75, k), lerp(-1, -0.4, k), lerp(0.1, 0.5, k)));
+    const c = held(t);
+    miss = Math.max(miss, take(c.clone().add(V(-(t < CATCH ? open(t) : 0), 0, 0))).miss);
     b.mirror('r', ['arm']);
     return c;
   };
@@ -97,10 +94,11 @@ export function wallBall(fig, log, levels, { T = 2.6, R = 0.17, kg = 6, wall = 0
       const t = (((time + START) % T) + T) % T;
       place(t); place(t);
       const c = arms(t), ball = t < out.to ? out.at(t) : t < CATCH ? back.at(t) : c, a = (t < CATCH ? spun(t) : 0) * Math.PI / 180, h = b.hand('r');
-      rows.push(`${M.text(t)} | мяч ${cm(ball.y)} ${cm(ball.z)}, до тела ${cm(near(ball))}; кисть мимо ${(h.hold.distanceTo(c) * 1000).toFixed(0)} мм, локоть ${b.arm.r.elbow.toFixed(0)}, запястье ${b.arm.r.hand.toFixed(0)}/${b.arm.r.deviation.toFixed(0)}, предплечье ${b.arm.r.supination.toFixed(0)}, ладонь ${h.palm.toArray().map((v) => v.toFixed(2)).join(' ')}, пол ${under(b).toFixed(0)}`);
+      rows.push(`${M.text(t)} | мяч ${cm(ball.y)} ${cm(ball.z)}, до тела ${cm(near(ball))}; кисть мимо ${(h.hold.distanceTo(c) * 1000).toFixed(0)} мм, локоть ${b.arm.r.elbow.toFixed(0)}, запястье ${wristOf(b, 'r').map((v) => v.toFixed(0)).join('/')}, локоть от середины ${cm(-h.elbow.x)}, кисть ${cm(-h.wrist.x)}, предплечье ${b.arm.r.supination.toFixed(0)}, ладонь ${h.palm.toArray().map((v) => v.toFixed(2)).join(' ')}, пол ${under(b).toFixed(0)}`);
       return { tracks: { ball: [...ball.toArray().map((v) => round(v)), round(Math.sin(a / 2), 1e5), 0, 0, round(Math.cos(a / 2), 1e5)] } };
     },
   });
+  log(`руке не хватает длины: ${miss.toFixed(1)} мм`);
   rows.slice(-res.frames.length).forEach((r, i) => { if (i % 3 === 0 || /НЕ ДОСТ/.test(r)) log(r); });
   res.extra.hull = hullOf(b, res.frames);
   return res;
