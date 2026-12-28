@@ -13,7 +13,7 @@ import { armSpan } from './yoga-floor.mjs';
 const turnOf = (m) => new THREE.Quaternion().setFromRotationMatrix(m);
 
 /**
- * back и front — формы на спине и на животе, side — на боку: { spine, neck — сгибы снизу вверх, °; hip — сгиб бёдер, °; arms — на сколько ° руки впереди линии корпуса }; у side ещё bend — изгиб спины вбок по суставам, neckBend, lift — на сколько ° подняты вбок обе ноги, lean — руки, °.
+ * back и front — формы на спине и на животе, side — на боку: { spine, neck — сгибы снизу вверх, °; hip — сгиб бёдер, °; arms — на сколько ° руки впереди линии корпуса }; у side ещё bend — изгиб спины вбок по суставам, neckBend, lift — на сколько ° подняты вбок обе ноги, apart — на сколько ° каждая дальше от другой, чем на спине и животе, lean — руки, °.
  * out — руки в стороны, °; volume — вмятина в коврике, м³. a — поворот тела: 0 — на спине, 90 — на правом боку, 180 — на животе.
  * На каждом повороте наклон тела такой, чтобы центр тяжести был над местом опоры. Возвращает { b, pose(a, вдох), report(a), way — путь вбок, м }.
  */
@@ -31,7 +31,7 @@ export function logRoll(fig, { back, side, front, out = 4, elevation = 12, volum
     const q = parts(a)[1], five = [0, 1, 2, 3, 4];
     b.spine = { flexion: five.map((i) => blend(a, 'spine', i) - [0, 0, 0.3, 0.4, 0.4][i] * air), side_bend: side.bend.map((v) => v * q) };
     b.neck = { flexion: [0, 1, 2].map((i) => blend(a, 'neck', i)), side_bend: side.neckBend * q };
-    for (const s of SIDES) b.leg[s] = { thigh: { flexion: blend(a, 'hip'), abduction: -2.6 + sign(s) * side.lift * q }, shin: { flexion: 3 }, foot: { dorsiflexion: -50 }, toes: { extension: -8 } };
+    for (const s of SIDES) b.leg[s] = { thigh: { flexion: blend(a, 'hip'), abduction: -2.6 + ((side.apart ?? 0) + sign(s) * side.lift) * q }, shin: { flexion: 3 }, foot: { dorsiflexion: -50 }, toes: { extension: -8 } };
     Q = spin(X, tilt).multiply(spin(Z, a)).multiply(spin(X, -90));
     const C = turnOf(b.world()[chest]), f = rad(blend(a, 'arms')), o = rad(out), l = spin(Z, -side.lean * q);
     const own = (v) => v.applyQuaternion(l).applyQuaternion(C);

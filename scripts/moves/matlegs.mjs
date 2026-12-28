@@ -31,7 +31,7 @@ export const moves = {
   // ---------- «лодочка»: удержания ----------
   // Облегчённый вариант: прямые руки тянутся вдоль тела к стопам
   'n100359': (fig, log) => {
-    const b = new Body(fig), rhythm = HOLD(), legs = (u) => straight(b, lerp(-1.6, 18, u), { x: 0.05, knee: 7 }), B = boat(b, { legs }, log), arms = straightArms(b), OUT = [8, 8];
+    const b = new Body(fig), rhythm = HOLD(), legs = (u) => straight(b, lerp(-1.6, 18, u), { x: 0.05, knee: 7 }), B = boat(b, { legs }, log), arms = straightArms(b), OUT = [14, 9];
     B.trunk(0); const low = arms.alongside(OUT[0]);
     const pose = (u, t = 0) => { for (const s of SIDES) Object.assign(b.arm[s], { protraction: lerp(0, 8, u), elevation: lerp(0, -6, u) }); B.trunk(u, breathing(t, 3.6)); return { r: arms.put(lerp(low[0], 1, u), lerp(...OUT, u), lerp(low[1], 0, u)) }; };
     for (const u of [0, 0.5, 1]) { pose(u); log(`u ${u}: ${liftsText(b, F)}; руки над ковриком ${cm(arms.over())} см; ${places(b)}`); }
@@ -157,7 +157,7 @@ export const moves = {
 
   // Прямые ноги вместе ходят из стороны в сторону, как дворники: таз поворачивается за ними, плечи и раскинутые руки лежат
   'n100385': (fig, log) => {
-    const HALF = 4.4, LEAN = 89, TURN = 64, L = hipRoll(fig, { turn: TURN, want: { loin: 0, ribs: 1 }, legs: (b, s) => { const k = Math.abs(s); return wiper(b, { lean: -LEAN * s, turn: -TURN * s, half: [0.053 + 0.004 * k, 0.046 + 0.006 * k] }); } }, log), { b } = L;
+    const HALF = 4.4, LEAN = 89, TURN = 64, L = hipRoll(fig, { turn: TURN, want: { loin: 0, ribs: 1 }, legs: (b, s) => { const k = Math.abs(s); return wiper(b, { lean: -LEAN * s, turn: -TURN * s, half: [0.053 + 0.014 * k, 0.046 + 0.018 * k] }); } }, log), { b } = L;
     const at = (t) => { const x = t / HALF, a = Math.PI * (x - (0.25 * Math.sin(2 * Math.PI * x)) / (2 * Math.PI)); return -Math.cos(a); }; // −1 — ноги справа, 0 — отвесно, 1 — слева; у пола ход медленнее
     const phases = [0, HALF].flatMap((o) => [['touch', 0, 0.3], ['up', 0.3, HALF / 2], ['down', HALF / 2, HALF]].map(([id, from, to]) => ({ id, from: round(o + from), to: round(o + to) })));
     const air = tide([0, 1, 2, 3, 4].map((i) => [(i * HALF) / 2, ...(i % 2 ? [-0.25, 0] : [0.35, 0.45])]));
@@ -184,7 +184,7 @@ export const moves = {
   'n100367': (fig, log) => {
     const L = logRoll(fig, {
       back: { spine: [12, 12, 12, 10, 8], neck: [5, 5, 4], hip: 3, arms: -14 },
-      side: { spine: [1, 1, 1, 1, 1], neck: [1, 1, 1], hip: 0, arms: 4, bend: [4, 5, 6, 7, 6], neckBend: 2, lift: 10, lean: 4 },
+      side: { spine: [1, 1, 1, 1, 1], neck: [1, 1, 1], hip: 0, arms: 4, bend: [4, 5, 6, 7, 6], neckBend: 2, lift: 11, apart: 1.1, lean: 4 },
       front: { spine: [-5, -6, -6, -5, -3], neck: [-1, -1, -1], hip: -14, arms: 18 },
     }, log), { b } = L, rhythm = pace([{ id: 'hold', dur: 1 }, { id: 'up', dur: 2.5 }, { id: 'top', dur: 1 }, { id: 'down', dur: 2.5 }]);
     for (let a = 0; a <= 180; a += 30) L.report(a);
