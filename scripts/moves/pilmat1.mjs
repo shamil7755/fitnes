@@ -11,7 +11,7 @@ import { lowThigh, pair, soleOver } from './lib/legraises.mjs';
 import { evenly, glide, step } from './lib/pilates-roll.mjs';
 import { CLOSED, armTo, floorReport, lay, layText, leg, legDir, overlap, trunkOf, trunkTo } from './lib/pilates-supine.mjs';
 import { air, alongside, backOf, behindEars, lieDown, liftsText, matGear } from './lib/supine.mjs';
-import { foot, sit, trunk } from './lib/still-yogab.mjs';
+import { sit, trunk } from './lib/still-yogab.mjs';
 import { armShape, armState, curling, lean, reachTo, rides, say, sitting, swingArm, turnOf, under } from './lib/crunches.mjs';
 import { armTo as armAt, wristOf } from './lib/flow-limbs.mjs';
 import { headClasp } from './lib/posterior2-prone.mjs';
@@ -21,6 +21,7 @@ import { minimize, root } from './lib/solve.mjs';
 import { F, TOGETHER, clock, fold, longArms, loop } from './lib/pilmat1-lying.mjs';
 import { ride, rocking, upToV } from './lib/pilmat1-rise.mjs';
 import { crossed, grasp, legCircle, mirrorHand, onFoot, onShoulders, regrip, scissor, shinSpot, stand } from './lib/pilmat1-roll.mjs';
+import { easySeat } from './lib/pilmat1-seat.mjs';
 import { holdShin } from './lib/pilates-hold.mjs';
 import { lay as layHand } from './lib/stretch-touch.mjs';
 
@@ -47,7 +48,7 @@ export const moves = {
   'n100271': (fig, log) => {
     const own = lungs(fig), b = new Body(own);
     trunk(b, { spine: { flexion: [1, 0, -1, -1, -1] }, neck: { flexion: 0 } });
-    sit(b, () => { foot(b, 'r', { p: V(0.06, 0, 0.32), toe: V(1, 0, -0.1), up: V(0, 0, 1), pole: V(-1, 0.32, 0.2) }); foot(b, 'l', { p: V(-0.05, 0, 0.21), toe: V(-1, 0, 0.1), up: V(0, 0.1, 1), pole: V(1, 0.32, 0.2) }); });
+    sit(b, easySeat(b));
     breathe(own, [-0.2, 0.4]);
     const spot = onSkin(b, 'r', { up: 0.245, turn: 54, dir: [1, -0.1], thumb: { flexion: -6, abduction: 24 } }, log), put = restingArm(b, 'r', spot, { pole: V(-1, -0.4, -0.3) }, log);
     b.fingers.l = b.fingers.r;
