@@ -9,6 +9,8 @@ import { around, bisect, feetApart, legsApart, pageArm, sweep, together, waistTe
 import { sideKneel } from './lib/pilmat2-kneel.mjs';
 import { hipText, threadPlank, wristOf } from './lib/pilmat2-twist.mjs';
 import { rockingBow, swanDive } from './lib/pilmat2-belly.mjs';
+import { heelsSquat, wallRoll } from './lib/pilmat2-stand.mjs';
+import { tell } from './lib/squat-body.mjs';
 
 const RAD = Math.PI / 180;
 
@@ -116,6 +118,29 @@ export const moves = {
       rhythm: { total: 2 * HALF, u: () => 1, phases: [{ id: 'hold', from: 0, to: HALF }, { id: 'top', from: HALF, to: 2 * HALF }] }, warm: false,
       levels: { lower_back: 1, gluteus_maximus: 0.9, hamstring: 0.6, quadriceps: 0.4 },
       pose: (_, t) => { R.set((1 - Math.cos((Math.PI * t) / HALF)) / 2); }, gear: () => [matGear(0, 1.6)],
+    });
+  },
+  // ---------- стоя ----------
+  // Спина у стены: подбородок к груди, позвонки отлепляются по одному сверху вниз, ягодицы остаются на стене; обратно — снизу вверх
+  'n90063': (fig, log) => {
+    const W = wallRoll(fig, {}, log), { b } = W;
+    for (const u of [0, 0.2, 0.4, 0.6, 0.8, 1]) log(`${u}: ${W.text(u)}`);
+    const { phases, ...rhythm } = pace([{ id: 'top', dur: 0.8 }, { id: 'down', dur: 3.7 }, { id: 'touch', dur: 0.6 }, { id: 'up', dur: 3.7 }]), names = { top: 'hang', down: 'stack', touch: 'hold', up: 'peel' };
+    return cycle(b, log, {
+      rhythm: { ...rhythm, phases: phases.map((p) => ({ ...p, id: names[p.id] })) },
+      levels: { lower_back: 1, rectus_abdominis: 0.8, hamstring: 0.4, trapezius: 0.3 },
+      pose: (u) => { W.pose(u); }, gear: () => [W.wall],
+    });
+  },
+
+  // Пятки вместе, носки врозь: колени расходятся по линии носков, корпус почти прямой, руки поднимаются вперёд для равновесия
+  'n100342': (fig, log) => {
+    const S = heelsSquat(fig, {}, log), { b } = S;
+    for (const u of [1, 0.75, 0.5, 0.25, 0]) { const l = S.pose(u); tell(b, log, `u ${u}`, S.feet(u)); log(`  не достаёт ${l.map((v) => v.miss.toFixed(1)).join(' и ')} мм, бёдра ${hipText(b, 'r')}, кисть ${xyz(b.joint('hand_r'))}, плечо ${xyz(b.joint('upper_arm_r'))}`); }
+    return cycle(b, log, {
+      rhythm: tempo([{ id: 'touch', dur: 0.4 }, { id: 'up', dur: 1.8 }, { id: 'top', dur: 0.4 }, { id: 'down', dur: 2.2 }]),
+      levels: { quadriceps: 1, gluteus_maximus: 0.9, adductor_magnus: 0.6, adductor_longus: 0.6, adductor_brevis: 0.6, gracilis: 0.6, gluteus_medius: 0.35, soleus: 0.3 },
+      pose: (u) => { S.pose(u); }, gear: () => [{ ...matGear(0.02, 1.2), width: 0.75 }],
     });
   },
 };
