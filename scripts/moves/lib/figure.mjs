@@ -24,6 +24,14 @@ export async function loadFigure(file = path.join(ROOT, 'public/models/body-rig.
   return new Figure(rig, meta, { P, N, J, W, ibm, index: prim.getIndices().getArray() });
 }
 
+/** Суставы, за которые держится участок: матрицы нужны только им. */
+const HELD = new WeakMap();
+function holders(J, W) {
+  let own = HELD.get(J);
+  if (!own) { const s = new Set(); for (let k = 0; k < J.length; k++) if (W[k]) s.add(J[k]); HELD.set(J, own = [...s]); }
+  return own;
+}
+
 export class Figure {
   constructor(rig, meta, mesh) {
     Object.assign(this, { rig, meta, ...mesh });
@@ -37,10 +45,14 @@ export class Figure {
 
   mats(world) { return world.map((m, i) => m.clone().multiply(this.ibm[i])); }
 
-  /** Поверхность в позе; part — участок из select(). */
+  /** Поверхность в позе; part — участок из select(). Нормали считаются, когда их спросят. */
   surface(world, part = this) {
-    const m = this.mats(world);
-    return { P: deform(part.P, part.J, part.W, m), N: deform(part.N, part.J, part.W, m, true) };
+    const { N, J, W } = part, m = new Array(world.length).fill(null);
+    for (const i of holders(J, W)) m[i] = world[i].clone().multiply(this.ibm[i]);
+    return {
+      P: deform(part.P, J, W, m),
+      get N() { const value = deform(N, J, W, m, true); Object.defineProperty(this, 'N', { value, writable: true, enumerable: true }); return value; },
+    };
   }
 
   /** Участок тела: keep(точка, нормаль, доля веса на суставах re) в позе покоя. */

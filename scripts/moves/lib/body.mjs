@@ -3,7 +3,9 @@
 // Упражнения лёжа и сидя, сделанные раньше, пользуются более простым Man из kit.mjs.
 import * as THREE from 'three';
 import { ARM, GRIP, V, across, deg, elbowTo, rad, round, s5 } from './kit.mjs';
+import { Figure } from './figure.mjs';
 import { minimize, root } from './solve.mjs';
+import { CHAINS } from '../../body/lib/rig.mjs';
 
 export const SIDES = ['r', 'l'];
 /** Знак x у этой стороны: справа минус. */
@@ -24,6 +26,45 @@ export const along = (d, axis, k = 57) => { const [u, w] = across(axis); return 
 /** Ошибки «поворот m равен q», примерно в градусах. */
 export const facing = (m, q, k = 57) => { const o = new THREE.Quaternion().setFromRotationMatrix(m).invert().premultiply(q), s = (o.w < 0 ? -2 : 2) * k; return [o.x * s, o.y * s, o.z * s]; };
 export { elbowTo };
+
+/** Имя сустава со стороной: 'hand' → 'hand_r'. Склеивается один раз — поза считается миллионы раз. */
+const NAMES = { r: new Map(), l: new Map() };
+const named = (n, s) => { let k = NAMES[s].get(n); if (!k) NAMES[s].set(n, k = `${n}_${s}`); return k; };
+const LEG = ['thigh', 'shin', 'foot', 'toes'];
+
+/** Номера суставов — ищутся один раз на скелет. */
+const NUMBERS = new WeakMap();
+function numbers(rig) {
+  let own = NUMBERS.get(rig);
+  if (own) return own;
+  const id = (n) => rig.index.get(n), side = (s) => ({
+    ...Object.fromEntries(['upper_arm', 'forearm', 'radius', 'hand', 'scapula', ...LEG].map((n) => [n, id(`${n}_${s}`)])),
+    fingers: new Map(rig.joints.filter((j) => new RegExp(`^(index|middle|ring|little|thumb)_0\\d_${s}$`).test(j.name)).map((j) => [j.name.slice(0, -2), j.i])),
+  });
+  own = { root: id('root'), pelvis: id('pelvis'), spine: CHAINS.spine.map(id), neck: CHAINS.neck.map(id), r: side('r'), l: side('l') };
+  NUMBERS.set(rig, own);
+  return own;
+}
+/** Повороты суставов тела: то же, что rig.solve(b.angles()), но углы идут сразу в скелет — без промежуточного объекта, вдвое быстрее. null — если в пальцах названо что-то ещё. */
+function turns(b) {
+  const { rig } = b, J = numbers(rig);
+  rig.clear();
+  rig.load(J.root, { quat: b.turn() });
+  rig.load(J.pelvis, b.pelvis);
+  rig.loadChain(J.spine, b.spine);
+  rig.loadChain(J.neck, b.neck);
+  for (const s of SIDES) {
+    const a = b.arm[s], l = b.leg[s], K = J[s], fingers = b.fingers[s];
+    rig.load(K.upper_arm, { quat: a.quat, flexion: a.flexion, abduction: a.abduction, rotation: a.rotation });
+    rig.load(K.forearm, { flexion: a.elbow });
+    rig.load(K.radius, { supination: a.supination });
+    rig.load(K.hand, a.fixed ? { quat: a.fixed } : { flexion: a.hand, deviation: a.deviation });
+    rig.load(K.scapula, { protraction: a.protraction, elevation: a.elevation });
+    rig.load(K.thigh, l.thigh); rig.load(K.shin, l.shin); rig.load(K.foot, l.foot); rig.load(K.toes, l.toes);
+    for (const n of Object.keys(fingers)) { const i = K.fingers.get(n); if (i === undefined) return null; rig.load(i, fingers[n]); }
+  }
+  return rig.turns();
+}
 
 const LIM = [[-200, 200], [-200, 200], [-200, 200], [2, 150], [-175, 10], [-60, 45], [-25, 32]];
 const SHOULDER = ['flexion', 'abduction', 'rotation'];
@@ -89,17 +130,20 @@ export class Body {
     const out = { root: { quat: this.turn() }, pelvis: this.pelvis, spine: this.spine, neck: this.neck };
     for (const s of SIDES) {
       const a = this.arm[s], l = this.leg[s];
-      out['upper_arm_' + s] = { quat: a.quat, flexion: a.flexion, abduction: a.abduction, rotation: a.rotation };
-      out['forearm_' + s] = { flexion: a.elbow };
-      out['radius_' + s] = { supination: a.supination };
-      out['hand_' + s] = a.fixed ? { quat: a.fixed } : { flexion: a.hand, deviation: a.deviation };
-      out['scapula_' + s] = { protraction: a.protraction, elevation: a.elevation };
-      for (const n of ['thigh', 'shin', 'foot', 'toes']) out[n + '_' + s] = l[n];
-      for (const [n, v] of Object.entries(this.fingers[s])) out[n + '_' + s] = v;
+      out[named('upper_arm', s)] = { quat: a.quat, flexion: a.flexion, abduction: a.abduction, rotation: a.rotation };
+      out[named('forearm', s)] = { flexion: a.elbow };
+      out[named('radius', s)] = { supination: a.supination };
+      out[named('hand', s)] = a.fixed ? { quat: a.fixed } : { flexion: a.hand, deviation: a.deviation };
+      out[named('scapula', s)] = { protraction: a.protraction, elevation: a.elevation };
+      for (const n of LEG) out[named(n, s)] = l[n];
+      for (const n of Object.keys(this.fingers[s])) out[named(n, s)] = this.fingers[s][n];
     }
     return out;
   }
-  world() { return this.fig.pose(this.angles(), this.shift).world; }
+  world() {
+    const q = this.angles === Body.prototype.angles && this.fig.pose === Figure.prototype.pose ? turns(this) : null; // у наследников со своими angles() — как раньше
+    return q ? this.rig.world(q, this.shift) : this.fig.pose(this.angles(), this.shift).world;
+  }
   joint(name, world = this.world()) { return this.fig.joint(world, name); }
   surface(part, world = this.world()) { return this.fig.surface(world, part).P; }
   id(name) { return this.rig.index.get(name); }

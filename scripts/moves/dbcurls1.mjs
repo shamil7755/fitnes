@@ -80,10 +80,10 @@ export const moves = {
   // ---------- наклонная скамья ----------
   // По очереди: ладонь по пути разворачивается вверх
   'n11': (fig, log) => {
-    const b = onBench(new Body(fig, held(fig, 12, log)), { ...LYING, feet: { x: 0.24, z: 0.72, yaw: 18 } }, log), u = hang(0.16, 0), m = square(u, V(-0.12, 0, 1));
+    const b = onBench(new Body(fig, held(fig, 12, log)), { ...LYING, feet: { x: 0.24, z: 0.72, yaw: 18 } }, log), u = hang(0.16, 0);
     const rhythm = taking([{ id: 'up', dur: 1.6 }, { id: 'top', dur: 0.6 }, { id: 'down', dur: 2.0 }, { id: 'touch', dur: 0.2 }], { first: 1 });
     return curling(fig, log, {
-      b, rhythm, turns: true, grips: 'rl', levels: BI, arm: (k) => { const bend = lerp(8, 126, k); return { u, m, bend, twist: lerp(4, 88, ease(bend, 8, 112)), wrist: 2 }; },
+      b, rhythm, turns: true, grips: 'rl', levels: BI, arm: (k) => { const bend = lerp(8, 126, k), out = ease(bend, 8, 52) * (1 - ease(bend, 62, 112)); return { u, m: square(u, V(-0.12 - 0.14 * out, 0, 1)), bend, twist: lerp(4, 88, ease(bend, 28, 118)), wrist: 2 }; }, // мимо бедра гантель идёт чуть в стороне, ладонь разворачивается, когда голова гантели его уже прошла
       gear: (body, frames) => [...dumbbells(10, { spinL: body.upright('l', frames[0].world) })(body, frames), inclined(body)],
     });
   },
