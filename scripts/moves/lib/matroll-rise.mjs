@@ -44,7 +44,7 @@ const lowPart = (b) => b.patch('таз и бёдра', /^(pelvis|spine_01|thigh(
 
 /**
  * Встать с пола. trunk(s, P) ставит корпус (P — наклон в миг отрыва), legs(s) — ноги, arms(s) — руки; from — с какого s начинается путь.
- * over — [над чем центр тяжести, когда таз отрывается; над чем — потом], z; top — на какой высоте таз стоя. Таз отрывается только тогда, когда вес уже над стопами;
+ * over — [над чем центр тяжести, когда таз отрывается (по этому подбирается P; null — P остаётся равным lean); над чем — потом], z; top — на какой высоте таз стоя. Таз отрывается только тогда, когда вес уже над стопами;
  * пока он на коврике, то наклоняется вперёд перекатом: slip — на сколько метров он при этом подаётся вперёд за радиан наклона.
  */
 export function riser(b, { trunk, legs, arms, over, top, from = 0, lean = 45, volume = 3e-5, slip = 0.045, knots = 10, side = () => 0 }) {
@@ -54,7 +54,7 @@ export function riser(b, { trunk, legs, arms, over, top, from = 0, lean = 45, vo
   const seat = (v) => { const z = slip * rad(-base() + tip(v)); arms(v); b.hipsAt(V(side(v), ys(own(v))[0], z)); return legs(v); };
   const plan = () => { for (let i = 0; i < 2; i++) ys = table(knots, (k) => { seat(from + (1 - from) * k); return [b.hips().y + bed.press().up]; }); };
   const weight = (v) => { seat(v); return b.com().z; };
-  P = root((p) => { P = p; plan(); return (weight(1) - over[0]) * 100; }, lean, lean + 3, 1e-3);
+  if (over[0] !== null) P = root((p) => { P = p; plan(); return (weight(1) - over[0]) * 100; }, lean, lean + 3, 1e-3);
   plan();
   const e = 0.01, d = (f) => (f(1) - f(1 - e)) / e, high = (v) => ys(own(v))[0], h = curve([[1, high(1), d(high)], [2, top, 0]]), c = curve([[1, weight(1), d(weight)], [1.4, over[1], 0], [2, over[1], 0]]);
   let z = (seat(1), b.hips().z);
@@ -130,13 +130,17 @@ export function crossRise(fig, log, { levels, gear, grip, over = [0.25, 0.31], b
   return cycle(b, log, { rhythm, pose: (_, t) => { R.pose(rhythm.s(t)); }, levels, gear });
 }
 
-/** Из положения сидя с прямыми ногами: стопы по одной ставятся близко к тазу (правая, потом левая), вес уходит на них — и только тогда таз отрывается. Вниз — тем же путём. */
-export function floorRise(fig, log, { levels, gear, grip, stand = { x: 0.2, z: 0.29, yaw: 30 }, over = [0.255, 0.32], out = 0.75 }) {
+/**
+ * Из положения сидя с прямыми ногами: стопы по одной ставятся близко к тазу (правая, потом левая), вес уходит на них — и только тогда таз отрывается. Вниз — тем же путём.
+ * Колени при этом высоко, поэтому вперёд уходит не таз, а грудь: спина округляется, таз же до отрыва отклонён назад — иначе бедро ушло бы за корпус.
+ * tilt — наклон таза, curl — сгиб спины по пути: ноги прямые; стопа в воздухе; обе стоят; отрыв; подъём.
+ */
+export function floorRise(fig, log, { levels, gear, grip, stand = { x: 0.23, z: 0.225, yaw: 32 }, over = 0.28, out = 1.1, tilt = [4, -10, -16, -4, 8, 24], curl = [6, 22, 34, 85, 30] }) {
   const b = new Upright(fig, { grip }), sole = b.patch('стопа', /^(foot|toes)_r$/), hold = footing(fig).place;
   const heel = b.heelOn('r', { x: 0.1, z: 0, y: F, yaw: 8, up: 76 }), long = { p: heel.p.clone().add(V(0, 0, 0.8163 - heel.p.z)), q: heel.q }, flat = hold('r', { ...stand, floor: F });
-  const bend = [6, 6, 5, 4, 2], none = [0, 0, 0, 0, 0], pitch = cached((P) => track([[-1, 6, 0], [-0.5, -3], [0, 4], [1, P], [1.25, P + 3, 0], [2, 3, 0]])), K = {
-    spine: track([[-1, [1, 1, 1, 1, 0], 0], [-0.5, [4, 5, 4, 3, 1]], [0, [4, 4, 4, 3, 1]], [1, bend], [1.25, bend, 0], [2, none, 0]]), neck: track([[-1, [-1, -1, -1], 0], [0, [-3, -3, -3]], [1, [-9, -9, -9]], [1.3, [-10, -10, -10], 0], [2, [-1, -1, -1], 0]]),
-    up: track([[-1, 72, 0], [0, 90], [1, 94], [1.3, 92, 0], [2, 24, 0]]), blade: track([[-1, 2, 0], [0, 7], [1, 10], [1.3, 10, 0], [2, 0, 0]]), pole: track([[-1, [-0.35, 1, 0.6], 0], [0, [-out, 1, 0.7]], [1.3, [-out, 0.8, 1], 0], [2, [-0.36, 0, 1], 0]]),
+  const SHARE = [0.24, 0.24, 0.22, 0.18, 0.12], round = cached((P) => track([[-1, curl[0], 0], [-0.5, curl[1]], [0, curl[2]], [1, P], [1.25, P * 0.9], [1.6, curl[4]], [2, 0, 0]])), K = {
+    pitch: track([[-1, tilt[0], 0], [-0.5, tilt[1]], [0, tilt[2], 0], [1, tilt[3]], [1.25, tilt[4]], [1.55, tilt[5], 0], [2, 3, 0]]), neck: track([[-1, [-1, -1, -1], 0], [0, [-4, -4, -4]], [1, [-11, -12, -12]], [1.3, [-10, -11, -11]], [2, [-1, -1, -1], 0]]),
+    up: track([[-1, 72, 0], [0, 88], [1, 92], [1.3, 92, 0], [2, 24, 0]]), blade: track([[-1, 2, 0], [0, 7], [1, 10], [1.3, 10, 0], [2, 0, 0]]), pole: track([[-1, [-0.35, 1, 0.6], 0], [0, [-out, 1, 0.7]], [1.3, [-out, 0.8, 1], 0], [2, [-0.36, 0, 1], 0]]),
   };
   /** Правая стопа на пути от вытянутой ноги (0) к месту у таза (1): поднимается, переносится и мягко ставится. */
   const carried = (e) => {
@@ -147,7 +151,7 @@ export function floorRise(fig, log, { levels, gear, grip, stand = { x: 0.2, z: 0
   };
   const when = { r: [-1, -0.42], l: [-0.58, 0] };
   const M = {
-    trunk(s, P) { b.pitch = pitch(P)(s); b.spine = { flexion: K.spine(s) }; b.neck = { flexion: K.neck(s) }; },
+    trunk(s, P) { const c = round(P)(s); b.pitch = K.pitch(s); b.spine = { flexion: SHARE.map((k) => k * c) }; b.neck = { flexion: K.neck(s) }; },
     arms(s) { swing(b, { up: K.up(s), side: 1, bend: 12, out: 0.5, twist: -58, protraction: K.blade(s) }); },
     legs(s) {
       const v = V(...K.pole(s)), put = (e) => {
@@ -161,8 +165,8 @@ export function floorRise(fig, log, { levels, gear, grip, stand = { x: 0.2, z: 0
       return out;
     },
   };
-  const top = standing(b, { ...M, over: over[1] }, 'r', 5), R = riser(b, { ...M, over, top, from: -1, knots: 16 });
-  log(`отрыв при наклоне ${R.lean.toFixed(1)}°, стоя таз на ${top.toFixed(3)}`);
+  const top = standing(b, { ...M, over }, 'r', 5), R = riser(b, { ...M, over: [null, over], top, from: -1, lean: curl[3], knots: 16 });
+  log(`стоя таз на ${top.toFixed(3)}`);
   for (const s of [-1, -0.75, -0.5, -0.25, 0, 0.5, 1, 1.1, 1.25, 1.5, 1.75, 2]) { log(say(b, R, s)); log('   кожа: ' + inside(b, ['предплечье r/бедро r', 'плечо r/бедро r', 'предплечье r/голень r', 'кисть r/голень r', 'корпус/бедро r', 'корпус/голень r', 'плечо r/голень r']) + '\n   коврик: ' + floors(b)); }
   const rhythm = route({ seat: 0.5, step: 1.5, lean: 0.95, rise: 1.7, top: 0.4, down: 2, back: 1, first: 1.3 });
   return cycle(b, log, { rhythm, pose: (_, t) => { R.pose(rhythm.s(t)); }, levels, gear });

@@ -72,29 +72,30 @@ export function crabWalk(fig, log, { way = 0.36, period = 1.7, duty = 0.58, firs
 
 /**
  * «Горилла»: глубокий присед, стопы шире ладоней, ладони между коленями. Ладони коротким прыжком переставляются вперёд, вес уходит на них — и стопы мягко прыгают следом и встают снаружи от рук.
+ * tilt — наклон таза, curl — сгиб спины по пути: спина чуть круглая, иначе в низком приседе бедро ушло бы за корпус.
  * way — путь за один прыжок. Всё задано по времени от отрыва ладоней: где плечи, как наклонён корпус и насколько подняты пятки; пол едет ровно.
  */
-export function gorilla(fig, log, { way = 0.4, T = 1.8, hand = { x: 0.12, yaw: 6, z: 0.2 }, foot = { x: 0.29, yaw: 34 }, levels }) {
+export function gorilla(fig, log, { way = 0.4, T = 1.8, hand = { x: 0.12, yaw: 6, z: 0.2, lift: 0.05, pole: [-0.15, 0.1, -1] }, foot = { x: 0.31, yaw: 38, knee: [-1.25, 0.35, 1] }, tilt = [42, 46, 60, 90, 84, 58, 40], curl = [28, 28, 22, 14, 24, 32, 32], levels }) {
   const AT = { hands: 13 / 30, off: 23 / 30, on: 35 / 30 }, hands = twoHands(fig, log), b = new OnHands(fig, { hand: hands.H, floor: F }), palm = palmDown(hands.H, { x: hand.x, z: 0, yaw: hand.yaw }), sole = footing(fig).place;
   const slip = (t) => (way * t) / T; // на сколько уехал пол
   const loop = (list) => curve(list, T), sz = loop([[0, 0.35], [0.21, 0.445], [AT.hands, 0.54], [AT.off, 0.685], [0.98, 0.728], [AT.on, 0.742], [1.46, 0.75]].map(([t, z]) => [t, z - slip(t)]));
-  const sy = loop([[0, 0.515], [0.21, 0.543], [AT.hands, 0.547], [AT.off, 0.545], [0.98, 0.54], [AT.on, 0.522], [1.46, 0.5]]), pitch = loop([[0, 70], [0.21, 73], [AT.hands, 82], [AT.off, 102], [0.98, 105], [AT.on, 88], [1.46, 71]]);
+  const sy = loop([[0, 0.515], [0.21, 0.543], [AT.hands, 0.547], [AT.off, 0.545], [0.98, 0.54], [AT.on, 0.522], [1.46, 0.5]]), at = [0, 0.21, AT.hands, AT.off, 0.98, AT.on, 1.46], pitch = loop(at.map((t, i) => [t, tilt[i]])), round = loop(at.map((t, i) => [t, curl[i]]));
   const neck = loop([[0, -11], [AT.hands, -13], [AT.off, -17], [0.98, -17], [AT.on, -14], [1.46, -11]]), heel = curve([[AT.on - T, 34, -190], [1.36 - T, 9], [1.6 - T, 2], [0, 4], [0.21, 12], [AT.hands, 28], [AT.off, 60, 60]]);
   const hop = (t, from, to) => Math.min(1, Math.max(0, (t - from) / (to - from))), arc = (k) => (4 * k * (1 - k)) ** 1.8;
   let arm, leg;
   const pose = (time) => {
     const t = ((time % T) + T) % T;
     b.blades(9, -2);
-    b.body({ at: V(0, sy(t), sz(t)), pitch: pitch(t), spine: [2, 2, 2, 1, 0], neck: Array(3).fill(neck(t)) });
+    b.body({ at: V(0, sy(t), sz(t)), pitch: pitch(t), spine: [0.26, 0.26, 0.24, 0.16, 0.08].map((k) => k * round(t)), neck: Array(3).fill(neck(t)) });
     { // ладони: в воздухе до AT.hands, потом стоят и едут с полом
       const k = hop(t, 0, AT.hands), z = hand.z + way * ease(k, 0, 1) - slip(t);
-      arm = handAt(b, 'r', hands, palm, z, { k: k < 1 ? arc(k) : 0, lift: 0.075, droop: 26, pole: V(-0.15, 0.1, -1) });
+      arm = handAt(b, 'r', hands, palm, z, { k: k < 1 ? arc(k) : 0, lift: hand.lift, droop: 18, pole: V(...hand.pole) });
     }
     b.mirror('r', ['arm']); b.fingers.l = b.fingers.r;
     { // стопы: стоят, поднимая пятки, прыгают и опускаются с носка на всю стопу
       const k = hop(t, AT.off, AT.on), air = t > AT.off && t < AT.on, phi = air ? lerp(60, 34, ease(k, 0, 1)) - 8 * Math.sin(Math.PI * k) : heel(t >= AT.on ? t - T : t), z = way * ease(k, 0, 1) - slip(t);
       const o = sole('r', { x: foot.x, z, yaw: foot.yaw, phi, floor: F, clear: air ? 0.075 * arc(k) : 0, loose: air ? 0.7 * Math.sin(Math.PI * k) : 0 });
-      leg = b.legTo('r', { p: o.p, q: o.q, toes: o.toes, pole: V(-0.95, 0.35, 1) });
+      leg = b.legTo('r', { p: o.p, q: o.q, toes: o.toes, pole: V(...foot.knee) });
     }
     b.mirror('r', ['leg']);
   };
