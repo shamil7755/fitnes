@@ -17,6 +17,7 @@ import { advancedTuck, archer, lowSit, spiderPush } from './lib/matroll-hands.mj
 import { crossRise, floorRise } from './lib/matroll-rise.mjs';
 import { logRoll, squatRoll } from './lib/matroll-roll.mjs';
 import { forearmStand } from './lib/matroll-stand.mjs';
+import { untwist } from './lib/matroll-twist.mjs';
 import { crabWalk, gorilla } from './lib/matroll-walk.mjs';
 
 const RISE = { quadriceps: 1, gluteus_maximus: 1, gluteus_medius: 0.6, adductor_magnus: 0.5, adductor_longus: 0.5, hamstring: 0.35, abs: 0.35, erector_spinae: 0.35, calves: 0.3 };
@@ -58,11 +59,14 @@ export const moves = {
   },
 
   // Турецкий подъём с пустой рукой: ладонь раскрыта, взгляд — на неё; на картинке — на колене и ладони
-  'n100456': (fig, log) => getup(fig, log, {
-    hold: { ...gripFor(fig, 0.02, 12, log), slant: 12, grip: openHand(fig, { spread: 3, curl: [4, 6, 6] }).fingers }, share: 0, first: 5, wrist: 0, bend: 5,
-    levels: { gluteus_maximus: 1, gluteus_medius: 0.8, abs: 0.9, obliques: 0.8, deltoid_anterior: 0.5, 'deltoid_lateral@r': 0.6, quadriceps: 0.6, serratus_anterior: 0.35, triceps: 0.3 },
-    gear: () => [mat(0.02, 1.9, 1.7)], // ладонь отставлена далеко в сторону: коврик широкий, как у подъёмов с весом
-  }),
+  'n100456': (fig, log) => {
+    const res = getup(fig, log, {
+      hold: { ...gripFor(fig, 0.02, 12, log), slant: 12, grip: openHand(fig, { spread: 3, curl: [4, 6, 6] }).fingers }, share: 0, first: 5, wrist: 0, bend: 5,
+      levels: { gluteus_maximus: 1, gluteus_medius: 0.8, abs: 0.9, obliques: 0.8, deltoid_anterior: 0.5, 'deltoid_lateral@r': 0.6, quadriceps: 0.6, serratus_anterior: 0.35, triceps: 0.3 },
+      gear: () => [mat(0.02, 1.9, 1.7)], // ладонь отставлена далеко в сторону: коврик широкий, как у подъёмов с весом
+    });
+    return { ...res, frames: untwist(fig, res.frames, 'l', { log }) }; // лёжа и на локте левое предплечье было вывернуто за предел
+  },
 
   // Присед на правой ноге до скамьи: левая вытянута вперёд и не касается пола, руки впереди для равновесия
   'n100694': (fig, log) => {
