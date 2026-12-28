@@ -1,6 +1,6 @@
 // Ползание и ходьба на четвереньках и «крабом»: пакет matcrawl.
 import { Crawler, V, bones, bound, sideways, elbow, flats, forearms, gait, instep, onElbows, own, ownQ, palm, palms, ring, shins, toes } from './lib/matcrawl.mjs';
-import { CRAB, CRABBY, crabArms, crabHold, crabKick, crabReach } from './lib/matcrawl-crab.mjs';
+import { CRABBY, crabArms, crabHold, crabKick, crabReach } from './lib/matcrawl-crab.mjs';
 import { kickThrough } from './lib/matcrawl-through.mjs';
 
 const CORE = { rectus_abdominis: 0.5, transversus_abdominis: 0.5, external_oblique: 0.5, internal_oblique: 0.5 };
@@ -48,7 +48,7 @@ export const moves = {
   },
   // «Тюлень»: прямые руки шагают, прямые ноги волочатся на тыле стоп
   'n100462': (fig, log) => {
-    const H = palm(fig, log, 6), b = new Crawler(fig, { hand: H }), wave = (f) => Math.cos(2 * Math.PI * f), O = instep(fig, { x: 0.085, z: 0, phi: 122 }), L = bones(fig, 'leg', 'r').span(4), LINE = 0.505, leg = (s) => {
+    const H = palm(fig, log, 6), b = new Crawler(fig, { hand: H }), wave = (f) => Math.cos(2 * Math.PI * f), O = instep(fig, { x: 0.085, phi: 128, tau: 165 }), L = bones(fig, 'leg', 'r').span(4), LINE = 0.505, leg = (s) => {
       const hip = b.joint('thigh_' + s), p = own(s, O.p), dy = hip.y - p.y, dx = hip.x - p.x;
       p.z = hip.z - Math.sqrt(L * L - dy * dy - dx * dx);
       return (b.info.legs[s] = b.legTo(s, { p, q: ownQ(s, O.q), toes: ownQ(s, O.toes), pole: V(0, -1, 0.3) }));

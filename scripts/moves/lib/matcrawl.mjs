@@ -164,8 +164,15 @@ export function shins(b, { x, out = 0.02, toe = 0.1, high = 0.02, sink = 0.005 }
   return { put, need, fit, K, A };
 }
 
-/** Прямая или согнутая нога, которая волочится: стопа лежит на тыле, носок назад. */
-export const instep = (fig, { x, z, yaw = 0, phi = 149, floor = MAT }) => footing(fig).place('r', { x, z, yaw, phi, floor });
+/**
+ * Стопа волочится на тыле пальцев, носок назад: phi — наклон подошвы (180 — стопа лежала бы плашмя), tau — наклон пальцев: они подвёрнуты и лежат на полу ногтями вниз.
+ * x — голеностоп от середины. Возвращает { p, q, toes } правой стопы для Body.legTo.
+ */
+export const instep = (fig, { x, z = 0, yaw = 0, phi = 128, tau = 165, floor = MAT, sink = 0.003 }) => {
+  const F = footing(fig), way = spin(Y, -yaw), foot = spin(X, phi), rest = F.place('r', { x: 0, z: 0 }).toes;
+  const p = F.ankle.clone().applyQuaternion(foot).add(V(0, floor - sink - F.low(phi, tau)[0], 0)).applyQuaternion(way).add(V(-x, 0, z));
+  return { p, q: way.clone().multiply(foot).multiply(rest), toes: way.clone().multiply(spin(X, tau)).multiply(rest) };
+};
 
 /**
  * Походка: way — на сколько тело проходит за цикл, м (минус — вперёд стопами или назад), period — цикл, с; hand и foot — { at — когда правая опора встаёт на пол, duty, land }, левая — на полцикла позже.

@@ -5,7 +5,7 @@ import { V, lerp, rad } from './kit.mjs';
 import { SIDES, Y, flip, xyz } from './body.mjs';
 import { armTo } from './flow-limbs.mjs';
 import { MAT, clock, ease, elbow, film, palm, placed } from './pushfloor.mjs';
-import { Crawler, THIGH, bones } from './matcrawl.mjs';
+import { Crawler, bones } from './matcrawl.mjs';
 import { arc } from './yoga-floor.mjs';
 import { turnHalf } from './matcrawl-crab.mjs';
 import { cruise } from './matplank.mjs';
