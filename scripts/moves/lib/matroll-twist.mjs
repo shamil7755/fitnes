@@ -1,8 +1,16 @@
-// Предплечье, скрученное больше чем на 180°: кожа между локтем и запястьем в один кадр перескакивает на другую сторону. Так бывает у руки, на которую
-// человек опирается, лёжа и на локте: ладонь на полу, а локоть смотрит вниз. Здесь готовые кадры правятся после решения: ладонь остаётся на месте.
+// Сустав, повёрнутый больше чем на 180°: косточки, которые повторяют долю его поворота (ease), идут уже в другую сторону, и кожа рядом с ним в один кадр
+// перескакивает. Сами суставы при этом движутся ровно, поэтому ни twitch.mjs, ни листы этого не показывают. Проверить готовые движения:
+//   node scripts/moves/lib/matroll-twist.mjs <id …|пакет|--all>
+// Чаще всего так скручено предплечье руки, на которую человек опирается, лёжа и на локте: ладонь на полу, а локоть смотрит вниз. Это лечит untwist():
+// она правит кадры после решения, ладонь остаётся на месте. Бедро и плечо надо лечить в самой позе.
+import fs from 'node:fs';
+import path from 'node:path';
+import { pathToFileURL } from 'node:url';
 import * as THREE from 'three';
+import { loadFigure, ROOT } from './figure.mjs';
 import { deg, rad } from './kit.mjs';
-import { ease } from './keys.mjs';
+import { decode, ease } from './keys.mjs';
+import { turn } from './queue.mjs';
 
 const smooth = (x, a, c) => { const k = Math.min(1, Math.max(0, (x - a) / (c - a))); return k * k * (3 - 2 * k); };
 const turnOf = (m) => new THREE.Quaternion().setFromRotationMatrix(m), about = (axis, angle) => new THREE.Quaternion().setFromAxisAngle(axis, angle);
@@ -36,4 +44,23 @@ export function untwist(fig, frames, s, { limit = 165, soft = 10, bent = [0.04, 
   });
   log(`предплечье ${s}: было скручено до ${Math.max(...angle.map(Math.abs)).toFixed(0)}°, теперь до ${Math.max(...angle.map((v, i) => Math.abs(v - over[i]))).toFixed(0)}°; локоть сдвинулся до ${(moved * 100).toFixed(1)} см, запястью досталось до ${wrist.toFixed(0)}°`);
   return out;
+}
+
+/** Где кожа перескакивает: [{ joint, times }] — у какого сустава и в какие секунды его поворот переходит через 180°. */
+export function flips(rig, move) {
+  const { poses } = decode(rig, move), eased = [...new Set(rig.joints.filter((j) => j.ease).map((j) => j.ease.of))], at = (i, k) => { const q = poses[i % poses.length][k]; return q.w < 0 ? new THREE.Quaternion(-q.x, -q.y, -q.z, -q.w) : q; };
+  return eased.map((k) => ({ joint: rig.joints[k].name, times: poses.map((_, i) => i + 1).filter((i) => at(i - 1, k).dot(at(i, k)) < 0).map((i) => (i % poses.length) / move.fps) })).filter((f) => f.times.length);
+}
+
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  const dir = path.join(ROOT, 'src/body/moves'), packs = JSON.parse(fs.readFileSync(path.join(ROOT, 'scripts/moves/packs.json'), 'utf8')), args = process.argv.slice(2);
+  const ids = (args.includes('--all') ? fs.readdirSync(dir).filter((f) => f.endsWith('.json')).map((f) => f.slice(0, -5)) : args.flatMap((a) => (packs[a] ? packs[a].map((n) => `n${n}`) : [a]))).filter((id) => fs.existsSync(path.join(dir, `${id}.json`)));
+  await turn('count');
+  const { rig } = await loadFigure();
+  let bad = 0;
+  for (const id of ids) {
+    const found = flips(rig, JSON.parse(fs.readFileSync(path.join(dir, `${id}.json`), 'utf8')));
+    if (found.length) { bad++; console.log(`${id}: ${found.map((f) => `${f.joint} ${f.times.map((t) => t.toFixed(2)).join(', ')} с`).join('; ')}`); }
+  }
+  console.log(bad ? `КОЖА ПЕРЕСКАКИВАЕТ: ${bad} из ${ids.length}` : `КОЖА НЕ ПЕРЕСКАКИВАЕТ: ${ids.length}`);
 }

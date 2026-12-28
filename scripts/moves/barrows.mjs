@@ -13,6 +13,7 @@ import { fromTop, held } from './lib/cablats1.mjs';
 import { oneSide } from './lib/cablats2.mjs';
 import { BENT, DOWN, LATS, PALMS_UP, UNDERHAND, UNDER_PAD, barRow, forearmOn, lean, leverRow, mineRow, onHigh, pinned, platesTo, rims } from './lib/barrows.mjs';
 import { leverDown, pullover, seatRow } from './lib/barrows-machines.mjs';
+import { untwist } from './lib/matroll-twist.mjs';
 
 const SHAFT = 0.0145, SLEEVE = 0.025, LEGS = /^(thigh|shin|foot|toes)/, FRONT = /^(pelvis|spine|clavicle|scapula)/;
 
@@ -127,8 +128,12 @@ export const moves = {
   // Ось ниже, на уровне груди: рукояти идут по диагонали, сверху-спереди к корпусу; груз — стопка плиток со штифтом
   'n422': (fig, log) => leverDown(fig, log, { axle: [1.07, 0.95], half: 0.3, tilt: 10, k: 0.2, gap: 0.05, pin: true, lean: -6, lift: 0.7, slant: 6, pole: [V(-0.8, -0.8, 0), V(-0.6, -1, -0.1)], rhythm: fromTop({ up: 1.45, top: 0.7 }) }),
   // Локти на подушках: рычаг ходит вокруг плеч от места над головой до живота
-  'n1263': (fig, log) => pullover(fig, log, {
-    seat: { top: 0.45, width: 0.3, thick: 0.07, tilt: 84, back: 0.72, seat: 0.34, rise: 0 }, feet: { x: 0.17, z: 0.47, yaw: 9 }, to: [64, -82], rhythm: tempo([{ id: 'touch', dur: 0.4 }, { id: 'up', dur: 1.75 }, { id: 'top', dur: 0.45 }, { id: 'down', dur: 2.3 }]),
-    levels: { latissimus_dorsi: 1, teres_major: 0.85, pectoralis_major_abdominal: 0.5, pectoralis_major_sternocostal: 0.45, deltoid_posterior: 0.45, trapezius_lower: 0.4, triceps_long: 0.35 },
-  }),
+  'n1263': (fig, log) => {
+    const res = pullover(fig, log, {
+      seat: { top: 0.45, width: 0.3, thick: 0.07, tilt: 84, back: 0.72, seat: 0.34, rise: 0 }, feet: { x: 0.17, z: 0.47, yaw: 9 }, to: [64, -82], rhythm: tempo([{ id: 'touch', dur: 0.4 }, { id: 'up', dur: 1.75 }, { id: 'top', dur: 0.45 }, { id: 'down', dur: 2.3 }]),
+      levels: { latissimus_dorsi: 1, teres_major: 0.85, pectoralis_major_abdominal: 0.5, pectoralis_major_sternocostal: 0.45, deltoid_posterior: 0.45, trapezius_lower: 0.4, triceps_long: 0.35 },
+    });
+    // ладони держат перекладину сверху: предплечья скручены почти до предела, часть поворота берёт запястье
+    return { ...res, frames: ['r', 'l'].reduce((f, s) => untwist(fig, f, s, { limit: 172, soft: 6, log }), res.frames) };
+  },
 };
