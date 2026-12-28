@@ -1,11 +1,14 @@
 // Пилатес на коврике, вторая часть: на боку, на коленях, на животе и стоя.
-import { V, lerp, tempo } from './lib/kit.mjs';
+import { lerp, tempo } from './lib/kit.mjs';
 import { Body, cm, xyz } from './lib/body.mjs';
 import { cycle } from './lib/cycle.mjs';
 import { bothWays } from './lib/breath-circles.mjs';
 import { pace } from './lib/pilates2-mat.mjs';
 import { floorText, legAlong, legDown, lieOnArm, matGear, palmAhead, ray } from './lib/sidelying.mjs';
 import { around, bisect, feetApart, legsApart, pageArm, sweep, together, waistText } from './lib/pilmat2-side.mjs';
+import { sideKneel } from './lib/pilmat2-kneel.mjs';
+import { hipText, threadPlank, wristOf } from './lib/pilmat2-twist.mjs';
+import { rockingBow, swanDive } from './lib/pilmat2-belly.mjs';
 
 const RAD = Math.PI / 180;
 
@@ -64,6 +67,55 @@ export const moves = {
       rhythm: tempo([{ id: 'top', dur: 0.8 }, { id: 'down', dur: 2.7 }, { id: 'touch', dur: 0.5 }, { id: 'up', dur: 2.7 }]),
       levels: { chest: 1, rhomboids: 0.6, trapezius_middle: 0.6, external_oblique: 0.5, 'deltoid_posterior@r': 0.5 },
       pose: (u) => void P.pose(u), gear: () => [{ ...matGear(0.05, 1.75), width: 1.2 }, P.pillow],
+    });
+  },
+
+  // ---------- боком на колене и на прямой руке ----------
+  // Левое колено и левая ладонь стоят, прямая правая нога на высоте таза ходит вперёд и назад; корпус неподвижен
+  'n100255': (fig, log) => {
+    const b = new Body(fig), B = sideKneel(b, {}, log), HALF = 1.7, AHEAD = 56, BACK = -18;
+    const swing = (t) => (AHEAD + BACK) / 2 + ((AHEAD - BACK) / 2) * Math.cos((Math.PI * t) / HALF);
+    const pose = (t) => { const a = swing(t), k = (a - BACK) / (AHEAD - BACK); B.kick(a, lerp(-42, -6, k)); B.put(); };
+    for (const t of [0, HALF / 2, HALF]) { pose(t); log(`${t}: нога ${swing(t).toFixed(0)}°, колено ${xyz(b.joint('shin_r'))}, стопа ${xyz(b.joint('foot_r'))}, таз ${xyz(b.joint('thigh_r'))}, колено согнуто на ${b.leg.r.shin.flexion.toFixed(1)}°`); }
+    return cycle(b, log, {
+      rhythm: { total: 2 * HALF, u: () => 1, phases: [{ id: 'top', from: 0, to: HALF }, { id: 'hold', from: HALF, to: 2 * HALF }] },
+      levels: { 'gluteus_medius@r': 1, 'gluteus_minimus@r': 1, 'gluteus_maximus@r': 0.8, obliques: 0.6, rectus_abdominis: 0.5, 'iliacus@r': 0.35, 'rectus_femoris@r': 0.35, 'deltoid_lateral@l': 0.3 },
+      pose: (_, t) => { pose(t); }, gear: () => [{ kind: 'mat', width: 1.75, length: 0.78, thick: 0.012, z: -0.21 }],
+    });
+  },
+
+  // Из боковой планки на прямой руке свободная рука уходит под корпус, таз поднимается и поворачивается к полу; ладонь и стопы стоят на месте
+  'n100256': (fig, log) => {
+    const T = threadPlank(fig, {}, log), { b } = T;
+    for (const u of [0, 0.25, 0.5, 0.75, 1]) { const r = T.place(u, 5); log(`${u}: наклон ${T.state().map((v) => v.toFixed(1)).join(' / ')}, ошибка ${r.e.toFixed(2)}; колени ${r.k.map((k) => `${k.knee.toFixed(0)}° мимо ${k.miss.toFixed(1)}`).join(', ')}, бёдра ${hipText(b, 'r')} и ${hipText(b, 'l')}; рука опоры ${r.l.bend.toFixed(0)}° мимо ${r.l.miss.toFixed(1)}, запястье ${wristOf(b, 'l').map((v) => v.toFixed(0)).join('/')}, супинация ${r.l.supination.toFixed(0)}; свободная ${xyz(b.joint('hand_r'))} супинация ${r.r.supination.toFixed(0)}, запястье ${wristOf(b, 'r').map((v) => v.toFixed(0)).join('/')}; таз ${xyz(b.joint('thigh_l'))} | ${xyz(b.joint('thigh_r'))}, плечи ${xyz(b.joint('upper_arm_l'))} | ${xyz(b.joint('upper_arm_r'))}, стопы ${xyz(b.joint('foot_l'))} | ${xyz(b.joint('foot_r'))}`); }
+    const { phases, ...rhythm } = pace([{ id: 'top', dur: 0.4 }, { id: 'down', dur: 3 }, { id: 'touch', dur: 0.6 }, { id: 'up', dur: 3 }], (k) => (1 - Math.cos(Math.PI * k)) / 2), names = { top: 'low', down: 'open', touch: 'hold', up: 'under' };
+    return cycle(b, log, {
+      rhythm: { ...rhythm, phases: phases.map((p) => ({ ...p, id: names[p.id] })) },
+      levels: { external_oblique: 1, internal_oblique: 1, rectus_abdominis: 0.8, 'deltoid_lateral@l': 0.6, 'deltoid_anterior@l': 0.6, serratus_anterior: 0.5, 'gluteus_medius@l': 0.5, 'triceps@l': 0.35 },
+      pose: (u) => { T.place(u); }, gear: () => [matGear(-0.5, 1.9)],
+    });
+  },
+
+  // ---------- на животе ----------
+  // «Лебедь» на прямых руках; ладони отпускают коврик, тело перекатывается вперёд по животу, прямые ноги взлетают — и обратно на ладони
+  'n100341': (fig, log) => {
+    const S = swanDive(fig, {}, log), BACK = 1.6, SWAN = 0.9, DIVE = 1.6, T = BACK + SWAN + DIVE, ease = (x) => (1 - Math.cos(Math.PI * Math.min(1, Math.max(0, x)))) / 2;
+    const at = (t) => (t < BACK ? [1 - ease(t / BACK), 1 - ease((t / BACK - 0.06) / 0.56)] : t < BACK + SWAN ? [0, 0] : [ease((t - BACK - SWAN) / DIVE), ease(((t - BACK - SWAN) / DIVE - 0.26) / 0.62)]);
+    for (let i = 0; i < 13; i++) { const t = (i * T) / 13, [k, free] = at(t); log(`${t.toFixed(2)} с, ${k.toFixed(2)}, руки ${free.toFixed(2)}: ${S.text(k, free)}`); }
+    return cycle(S.b, log, {
+      rhythm: { total: T, u: () => 1, phases: [{ id: 'back', from: 0, to: BACK }, { id: 'hold', from: BACK, to: BACK + SWAN }, { id: 'dive', from: BACK + SWAN, to: T }] }, warm: false,
+      levels: { lower_back: 1, gluteus_maximus: 0.9, hamstring: 0.6, trapezius_lower: 0.35, back_deltoids: 0.3, triceps: 0.3 },
+      pose: (_, t) => { S.pose(...at(t)); }, gear: () => [matGear(0.05, 2.1)],
+    });
+  },
+
+  // Лук: ладони держат ноги, тело целиком качается по животу вперёд и назад
+  'n100258': (fig, log) => {
+    const R = rockingBow(fig, {}, log), HALF = 1.2;
+    return cycle(R.b, log, {
+      rhythm: { total: 2 * HALF, u: () => 1, phases: [{ id: 'hold', from: 0, to: HALF }, { id: 'top', from: HALF, to: 2 * HALF }] }, warm: false,
+      levels: { lower_back: 1, gluteus_maximus: 0.9, hamstring: 0.6, quadriceps: 0.4, back_deltoids: 0.3 },
+      pose: (_, t) => { R.set((1 - Math.cos((Math.PI * t) / HALF)) / 2); }, gear: () => [matGear(0, 1.6)],
     });
   },
 };
