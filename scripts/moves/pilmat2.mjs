@@ -99,8 +99,8 @@ export const moves = {
   // ---------- на животе ----------
   // «Лебедь» на прямых руках; ладони отпускают коврик, тело перекатывается вперёд по животу, прямые ноги взлетают — и обратно на ладони
   'n100341': (fig, log) => {
-    const S = swanDive(fig, {}, log), BACK = 1.6, SWAN = 0.9, DIVE = 1.6, T = BACK + SWAN + DIVE, ease = (x) => (1 - Math.cos(Math.PI * Math.min(1, Math.max(0, x)))) / 2;
-    const at = (t) => (t < BACK ? [1 - ease(t / BACK), 1 - ease((t / BACK - 0.06) / 0.56)] : t < BACK + SWAN ? [0, 0] : [ease((t - BACK - SWAN) / DIVE), ease(((t - BACK - SWAN) / DIVE - 0.26) / 0.62)]);
+    const S = swanDive(fig, {}, log), BACK = 1.9, SWAN = 1, DIVE = 1.9, T = BACK + SWAN + DIVE, ease = (x) => (1 - Math.cos(Math.PI * Math.min(1, Math.max(0, x)))) / 2;
+    const at = (t) => (t < BACK ? [1 - ease(t / BACK), 1 - ease((t / BACK - 0.04) / 0.64)] : t < BACK + SWAN ? [0, 0] : [ease((t - BACK - SWAN) / DIVE), ease(((t - BACK - SWAN) / DIVE - 0.28) / 0.66)]);
     for (let i = 0; i < 13; i++) { const t = (i * T) / 13, [k, free] = at(t); log(`${t.toFixed(2)} с, ${k.toFixed(2)}, руки ${free.toFixed(2)}: ${S.text(k, free)}`); }
     return cycle(S.b, log, {
       rhythm: { total: T, u: () => 1, phases: [{ id: 'back', from: 0, to: BACK }, { id: 'hold', from: BACK, to: BACK + SWAN }, { id: 'dive', from: BACK + SWAN, to: T }] }, warm: false,
@@ -111,7 +111,7 @@ export const moves = {
 
   // Лук: ладони держат ноги, тело целиком качается по животу вперёд и назад
   'n100258': (fig, log) => {
-    const R = rockingBow(fig, {}, log), HALF = 1.2;
+    const R = rockingBow(fig, {}, log), HALF = 1.4;
     return cycle(R.b, log, {
       rhythm: { total: 2 * HALF, u: () => 1, phases: [{ id: 'hold', from: 0, to: HALF }, { id: 'top', from: HALF, to: 2 * HALF }] }, warm: false,
       levels: { lower_back: 1, gluteus_maximus: 0.9, hamstring: 0.6, quadriceps: 0.4, back_deltoids: 0.3 },
