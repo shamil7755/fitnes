@@ -104,7 +104,7 @@ export const moves = {
     for (let i = 0; i < 13; i++) { const t = (i * T) / 13, [k, free] = at(t); log(`${t.toFixed(2)} с, ${k.toFixed(2)}, руки ${free.toFixed(2)}: ${S.text(k, free)}`); }
     return cycle(S.b, log, {
       rhythm: { total: T, u: () => 1, phases: [{ id: 'back', from: 0, to: BACK }, { id: 'hold', from: BACK, to: BACK + SWAN }, { id: 'dive', from: BACK + SWAN, to: T }] }, warm: false,
-      levels: { lower_back: 1, gluteus_maximus: 0.9, hamstring: 0.6, trapezius_lower: 0.35, back_deltoids: 0.3, triceps: 0.3 },
+      levels: { lower_back: 1, gluteus_maximus: 0.9, hamstring: 0.6, trapezius_lower: 0.25, triceps: 0.25 },
       pose: (_, t) => { S.pose(...at(t)); }, gear: () => [matGear(0.05, 2.1)],
     });
   },
@@ -114,7 +114,7 @@ export const moves = {
     const R = rockingBow(fig, {}, log), HALF = 1.4;
     return cycle(R.b, log, {
       rhythm: { total: 2 * HALF, u: () => 1, phases: [{ id: 'hold', from: 0, to: HALF }, { id: 'top', from: HALF, to: 2 * HALF }] }, warm: false,
-      levels: { lower_back: 1, gluteus_maximus: 0.9, hamstring: 0.6, quadriceps: 0.4, back_deltoids: 0.3 },
+      levels: { lower_back: 1, gluteus_maximus: 0.9, hamstring: 0.6, quadriceps: 0.4 },
       pose: (_, t) => { R.set((1 - Math.cos((Math.PI * t) / HALF)) / 2); }, gear: () => [matGear(0, 1.6)],
     });
   },
