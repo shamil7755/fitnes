@@ -96,11 +96,11 @@ const fingersOf = (h) => {
 };
 /** Поверхность головы в осях её сустава: сколько до неё от точки p, м (минус — точка внутри). */
 function skull(b) {
-  if (b.fig._skull) return b.fig._skull;
+  if (b.fig._scalp) return b.fig._scalp;
   const { fig } = b, part = fig.select(/^(head|neck_02)/, undefined, 0.6), inv = fig.pose({}).world[b.id('head')].clone().invert(), n = part.ids.length;
   const P = new Float32Array(n * 3), N = new Float32Array(n * 3), v = V(0, 0, 0);
   part.ids.forEach((id, i) => { v.fromArray(fig.rest.P, id * 3).applyMatrix4(inv).toArray(P, i * 3); v.fromArray(fig.rest.N, id * 3).transformDirection(inv).toArray(N, i * 3); });
-  return (fig._skull = (p) => {
+  return (fig._scalp = (p) => {
     let best = Infinity, k = 0;
     for (let i = 0; i < n; i++) { const x = p.x - P[i * 3], y = p.y - P[i * 3 + 1], z = p.z - P[i * 3 + 2], d = x * x + y * y + z * z; if (d < best) { best = d; k = i; } }
     return (p.x - P[k * 3]) * N[k * 3] + (p.y - P[k * 3 + 1]) * N[k * 3 + 1] + (p.z - P[k * 3 + 2]) * N[k * 3 + 2];
