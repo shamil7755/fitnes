@@ -4,6 +4,7 @@ import { FPS, loop } from './lib/jumps-air.mjs';
 import { CROSS, HOOK, JAB, UPPER, back, curve, fighter, gloveSkin, intoBag, omit, put, round, skin, stance, swinging, track, xyz } from './lib/boxing.mjs';
 import { shrimp, sprawl } from './lib/boxing-floor.mjs';
 import { boxerSkip } from './lib/boxing-skip.mjs';
+import { ownGloves } from './lib/boxshadow-rival.mjs';
 
 /** Плечи, корпус и ноги; удар начинается от стопы. */
 const PUNCH = { deltoid_anterior: 1, deltoid_lateral: 0.5, triceps: 0.6, obliques: 0.75, abs: 0.35, quadriceps: 0.25, calves: 0.35 };
@@ -47,9 +48,14 @@ function sidestep(base, t, a, b) {
 }
 /** Та же поза после шага: центр тяжести сдвинут на dx. */
 const moved = (o, dx) => ({ ...o, cx: o.cx + dx });
-/** В перчатках кулаки держат на 3 см дальше от лица. */
-const gloved = (o) => { const c = structuredClone(o); for (const s of ['r', 'l']) if (c.arms[s]) c.arms[s].at[2] += 0.03; return c; };
+/** Стойка в перчатках: кулаки шире и чуть дальше от лица, локти прямо под ними — иначе перчатки зашли бы друг в друга. */
+const gloved = (o) => mix(structuredClone(o), { arms: { l: { at: [0.138, -0.128, 0.28], pole: [0.28, -1, 0.05] }, r: { at: [-0.122, -0.11, 0.2], pole: [-0.32, -1, -0.05] } } });
+/** Кросс в перчатках: передняя рука закрывает подбородок. */
+const RIGHT = mix(structuredClone(CROSS), { arms: { l: { at: [0.13, -0.12, 0.2] } } });
 const beats = (list) => list.map(([id, dur]) => ({ id, dur }));
+
+/** Самое тесное место за повтор: на сколько мм перчатки заходят друг в друга и в голову, шею, плечи и грудь (минус — просвет). */
+const own = () => { const best = { pair: [-1e3, 0], body: [-1e3, 0] }; return { add: (t, b) => { for (const [k, v] of Object.entries(ownGloves(b))) if (v > best[k][0]) best[k] = [v, t]; }, say: () => `свои перчатки: друг в друга ${best.pair[0].toFixed(0)} мм (${best.pair[1].toFixed(2)} с), в тело ${best.body[0].toFixed(0)} мм (${best.body[1].toFixed(2)} с)` }; };
 
 export const moves = {
   // Джеб и кросс: цикл начинается с вытянутой правой
@@ -91,8 +97,8 @@ export const moves = {
 
   // Мешок: джеб и кросс, после каждого мешок качается; цикл начинается с кросса
   'heavy-bag': (fig, log) => {
-    const b = fighter(fig), S = gloved(stance(b)), cross = gloved(CROSS), T = 3.2, B = { kind: 'swingbag', at: [0.015, 0], r: 0.165, y: [0.6, 1.8], hook: 2.16 };
-    const sway = swinging([[1.95, 0, 0.15], [T, 0, 0.24]], T), HIT = 0.012, home = back(S, cross), hits = {};
+    const b = fighter(fig), S = gloved(stance(b)), cross = mix(structuredClone(RIGHT), { arms: { l: { at: [0.16, -0.12, 0.18] }, r: { at: [-0.07, -0.1, 0.575] } } }), T = 3.2, B = { kind: 'swingbag', at: [0.015, 0], r: 0.165, y: [0.6, 1.8], hook: 2.16 };
+    const sway = swinging([[1.95, 0, 0.15], [T, 0, 0.24]], T), HIT = 0.012, home = back(S, cross), aside = { arms: { l: cross.arms.l } }, hits = {}; // aside — левая у подбородка, пока мимо неё проходит правая: иначе перчатки задели бы друг друга
     // мешок стоит там, куда достаёт кросс; джеб сам находит, докуда вытянуться
     const reach = (hit, s, t, z) => { const h = lunge(b, S, hit, s, z); return { h, deep: intoBag(gloveSkin(b, s), B, sway(t)) }; };
     let lo = 0.5, hi = 1.6;
@@ -102,26 +108,28 @@ export const moves = {
     for (let i = 0; i < 20; i++) { const z = (lo + hi) / 2; if (reach(JAB, 'l', 1.95, z).deep > HIT) hi = z; else lo = z; }
     hits.l = reach(JAB, 'l', 1.95, lo).h;
     log(`мешок в z ${B.at[1]}, джеб вытягивается на ${lo.toFixed(3)}`);
-    const near = [];
+    const near = [], tight = own();
     const res = fight(b, log, {
       T, base: S, levels: { ...PUNCH, chest: 0.4 }, phases: beats([['top', 0.1], ['down', 0.5], ['touch', 0.8], ['up', 1.8]]), gear: () => [{ kind: 'fistgloves' }, B], grips: 'rl',
       keys: [
-        [0, hits.r], [0.05, hits.r], [0.5, { arms: home.arms }], [0.65, omit(home, 'arms')], [1.0, { hip: S.hip - 0.012 }],
-        ...strike(S, hits.l, 'l', 1.4, 1.95, 0.04), [2.4, { arms: { l: S.arms.l } }], ...strike(S, hits.r, 'r', 2.4, T, 0).slice(0, -2),
+        [0, hits.r], [0.05, hits.r], [0.3, aside], [0.5, { arms: home.arms }], [0.65, omit(home, 'arms')], [1.0, { hip: S.hip - 0.012 }],
+        ...strike(S, hits.l, 'l', 1.4, 1.95, 0.04), [2.4, { arms: { l: S.arms.l } }], ...strike(S, hits.r, 'r', 2.4, T, 0).slice(0, -2), [2.8, aside],
       ],
       more: (t) => {
         const a = sway(t), body = Math.max(...[['head', /^(head|neck)/], ['trunk', /^(spine|clavicle|scapula|pelvis)/], ['ups', /^(upper_arm|forearm|radius)/], ['legs', /^(thigh|shin|foot|toes)/]].map(([n, re]) => intoBag(skin(b, n, re), B, a)));
         near.push(`${t.toFixed(2)} перчатки ${['r', 'l'].map((s) => (intoBag(gloveSkin(b, s), B, a) * 1000).toFixed(0)).join(' ')}, тело ${(body * 1000).toFixed(0)}, мешок ${(a[1] * 57.3).toFixed(1)}°`);
+        tight.add(t, b);
         return { tracks: { bag: a.map((v) => round(v, 1e5)) } };
       },
     });
+    log(tight.say());
     log(near.slice(-96).filter((x, i) => i % 2 === 0 || /перчатки \d| [0-9]+, тело/.test(x)).join('\n'));
     return res;
   },
 
   // Лапы: джеб в правую лапу партнёра, кросс — в левую; лапа чуть встречает удар и подаётся назад
   'focus-mitts': (fig, log) => {
-    const b = fighter(fig), S = gloved(stance(b)), cross = gloved(CROSS), T = 3.2, home = back(S, cross), SINK = 0.008, paw = {}, hits = {};
+    const b = fighter(fig), S = gloved(stance(b)), cross = RIGHT, T = 3.2, home = back(S, cross), SINK = 0.008, paw = {}, hits = {};
     const aim = (hit, s, x, z, name) => {
       const h = structuredClone(hit); h.arms[s].at[0] = x;
       hits[s] = lunge(b, S, h, s, z);
@@ -132,7 +140,7 @@ export const moves = {
     // партнёр держит обе лапы ровно: на одной высоте, ждёт удара чуть дальше
     log(`лапы ${JSON.stringify(paw)}`);
     const give = (t1) => curve([[t1 - 0.35, 0.025], [t1 - 0.02, 0, 0], [t1 + 0.05, 0.006, 0.3], [t1 + 0.14, 0.045], [t1 + 0.55, 0.025]], T), path = { pawR: give(1.95), pawL: give(T) }, idle = (t) => 0.006 * Math.sin((2 * Math.PI * t) / T);
-    const man = { kind: 'padman', at: [0.02, round(Math.max(paw.pawL[2], paw.pawR[2]) + 0.43)] }, near = [];
+    const man = { kind: 'padman', at: [0.02, round(Math.max(paw.pawL[2], paw.pawR[2]) + 0.43)] }, near = [], tight = own();
     const res = fight(b, log, {
       T, base: S, levels: { ...PUNCH, chest: 0.4 }, phases: beats([['top', 0.1], ['down', 0.5], ['touch', 0.8], ['up', 1.8]]), gear: () => [{ kind: 'fistgloves' }, man], grips: 'rl',
       keys: [
@@ -142,9 +150,11 @@ export const moves = {
       more: (t) => {
         const tracks = Object.fromEntries(Object.entries(paw).map(([n, p]) => [n, [round(p[0]), round(p[1] + idle(t)), round(p[2] + path[n](t))]]));
         near.push(`${t.toFixed(2)} ${[['l', 'pawR'], ['r', 'pawL']].map(([s, n]) => ((Math.max(...gloveSkin(b, s).map((p) => p.z)) - tracks[n][2]) * 1000).toFixed(0)).join(' ')}`);
+        tight.add(t, b);
         return { tracks };
       },
     });
+    log(tight.say());
     log(`перчатка заходит в лапу (левая, правая), мм: ${near.slice(-96).filter((x) => x.split(' ').slice(1).some((v) => v > -30)).join('; ')}`);
     return res;
   },
