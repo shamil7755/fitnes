@@ -12,6 +12,7 @@ const patch = (fig, re, keep) => fig.select(re, keep, 0.45);
  * Углы пальцев и поворот кисти: { hand, rotation(yaw), lift } — lift: высота сустава кисти над полом.
  * spread — насколько пальцы разведены, °.
  */
+const KNOWN = new WeakMap(); // уже подобранные ладони: фигура → разведение пальцев → ответ
 export function flatHand(fig, spread = 5, log) {
   const root = 'hand_r', hr = fig.joint(fig.pose({}).world, root);
   const parts = {
@@ -37,11 +38,12 @@ export function flatHand(fig, spread = 5, log) {
   };
   const x0 = [-5, -10, -5, -10, -5, -10, -5, -10, 0, 20, 0, 0, 0.03];
   const lim = [...Array(4).fill([[-35, 25], [-45, 15]]).flat(), [-20, 45], [-10, 60], [-50, 50], [-50, 50], [0, 0.08]];
-  const s = minimize(x0, (x) => {
+  const known = KNOWN.get(fig) ?? KNOWN.set(fig, new Map()).get(fig), s = known.get(spread) ?? minimize(x0, (x) => {
     const { low } = heights(x), e = [low(parts.heel) + 2, (low(parts.indexBase) + 1) * 0.7, (low(parts.littleBase) + 1) * 0.7, (low(parts.thumb) + 0.5) * 0.5];
     for (const f of FINGERS) e.push((low(parts[f + 1]) - 1) * 0.3, low(parts[f + 2]) * 0.7, low(parts[f + 3]) + 0.5);
     return e.concat(x.slice(0, 10).map((v, i) => (v - x0[i]) * 0.01));
   }, lim, { h: 0.05, iters: 60 });
+  known.set(spread, s);
   const { n, low } = heights(s.x);
   if (log) log('ладонь на полу, мм над полом:', Object.keys(parts).map((k) => `${k} ${low(parts[k]).toFixed(1)}`).join(', '));
   // пальцы вперёд: направление от запястья к основанию среднего пальца, проекция на пол
