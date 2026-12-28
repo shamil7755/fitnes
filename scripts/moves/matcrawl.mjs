@@ -84,7 +84,7 @@ export const moves = {
     const S = shins(b, { x: 0.5, out: 0.0, toe: 0.12, high: 0.022, sink: 0 });
     log(`колено и голеностоп лёжа: ${JSON.stringify(S.fit(-0.5))}`);
     return gait(b, log, {
-      way: 0.44, period: 3.2, first: 0, calm: 0.06, mark: 0.11, belt: { z: -0.38, length: 1.74, width: 1.24 },
+      way: 0.44, period: 3.2, first: 0, calm: 0.06, mark: 0.11, belt: { z: -0.37, length: 1.72, width: 1.44 },
       hand: { at: 0, duty: 0.55, land: 0.121 }, foot: { at: 0, duty: 0.7, land: -0.39 },
       trunk: (f) => ({ at: V(0.011 * wave(f - 0.28), 0.2, 0), hip: 0.137, twist: -8 * wave(f - 0.23), spine, neck: [-7, -8, -8], blades: 4, lift: { r: -2 + 7 * wave(f), l: -2 - 7 * wave(f) } }),
       arm: forearms(b, A, { x: 0.392, turn: 32, high: 0.022 }),
